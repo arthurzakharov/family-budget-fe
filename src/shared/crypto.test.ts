@@ -11,6 +11,7 @@ const tx = (over: Partial<CryptoTransaction>): CryptoTransaction => ({
   date: "2026-01-01",
   amount: 1,
   price: 100,
+  fee: 0,
   ...over,
 });
 
@@ -37,4 +38,13 @@ test("summary adds up coins, money and value per coin and per group", () => {
   expect(s.byGroup.g3!.value).toBe(0);
   expect(s.added).toBe(150);
   expect(s.value).toBe(350);
+});
+
+test("fees add to what buys cost and take from what sells bring back", () => {
+  const s = summarizeCrypto(
+    [tx({ amount: 2, price: 100, fee: 3 }), tx({ type: "sell", amount: 1, price: 150, fee: 2 })],
+    { BTC: 150 },
+  );
+  // 200 + 3 paid in, 150 - 2 taken out
+  expect(s.byCoin.BTC).toEqual({ bought: 2, sold: 1, held: 1, added: 55, value: 150 });
 });

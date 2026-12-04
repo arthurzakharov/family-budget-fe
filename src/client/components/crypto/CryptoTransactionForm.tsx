@@ -45,6 +45,8 @@ export function CryptoTransactionForm({ editing, groups, members, coins, onSaved
       date: editing?.date ?? todayText(),
       amount: editing ? String(editing.amount) : "",
       price: editing ? String(editing.price) : "",
+      // Most trades have no fee, so it starts at 0.
+      fee: editing ? String(editing.fee) : "0",
     },
     onSubmit: async ({ value }) => {
       let saved;
@@ -57,6 +59,8 @@ export function CryptoTransactionForm({ editing, groups, members, coins, onSaved
           date: value.date,
           amount: Number(value.amount),
           price: Number(value.price),
+          // An emptied field means no fee.
+          fee: Number(value.fee || 0),
           userId: value.userId || undefined,
         });
       } catch {
@@ -100,6 +104,9 @@ export function CryptoTransactionForm({ editing, groups, members, coins, onSaved
         </form.AppField>
         <form.AppField name="price">
           {field => <field.TextField label={t("crypto.rate")} type="number" required min="0" step="any" />}
+        </form.AppField>
+        <form.AppField name="fee">
+          {field => <field.TextField label={t("crypto.fee")} type="number" min="0" step="any" />}
         </form.AppField>
       </form.ModalForm>
     </form.AppForm>

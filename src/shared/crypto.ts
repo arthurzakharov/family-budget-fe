@@ -31,8 +31,9 @@ export const coinName = (symbol: string) => COINS.find(c => c.symbol === symbol)
 // Coins: buys add, sells take away.
 export const signedCoins = (t: CryptoTransaction) => (t.type === "sell" ? -t.amount : t.amount);
 
-// Money: buys put money in, sells take it out.
-export const signedMoney = (t: CryptoTransaction) => signedCoins(t) * t.price;
+// Money: buys put money in, sells take it out. The fee always costs money:
+// it adds to what a buy cost and takes from what a sell brought back.
+export const signedMoney = (t: CryptoTransaction) => signedCoins(t) * t.price + t.fee;
 
 // The price each coin is worth now, keyed by symbol.
 export type Prices = Record<string, number>;
@@ -55,7 +56,7 @@ export type Holding = {
   bought: number;
   sold: number;
   held: number;
-  // Money put in (buys minus sells)
+  // Money put in (buys minus sells, fees included)
   added: number;
   // What the coins still held are worth now
   value: number;

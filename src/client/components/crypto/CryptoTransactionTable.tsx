@@ -65,6 +65,13 @@ export function CryptoTransactionTable({ transactions, groups, members, onEdit, 
         header: t("crypto.rate"),
         cell: ({ getValue }) => <Money cents={getValue()} format={formatMoney} />,
       }),
+      column.accessor("fee", {
+        id: "fee",
+        header: t("crypto.fee"),
+        enableSorting: true,
+        sortFn: "basic",
+        cell: ({ getValue }) => <Money cents={getValue()} format={formatMoney} />,
+      }),
       column.accessor(tx => signedMoney(tx), {
         id: "money",
         header: t("crypto.money"),
