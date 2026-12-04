@@ -71,6 +71,9 @@ export const ru: Record<TranslationKey, string> = {
 
   "type.buy": "Покупка",
   "type.sell": "Продажа",
+  "type.receive": "Получение",
+  "type.send": "Отправка",
+  "type.reward": "Награда",
 
   "type.expense": "Расход",
   "type.income": "Доход",
@@ -148,14 +151,15 @@ export const ru: Record<TranslationKey, string> = {
   "crypto.pricesFailed": "Не удалось получить актуальные курсы. Попробуйте через минуту.",
   "crypto.bought": "Куплено",
   "crypto.sold": "Продано",
+  "crypto.received": "Получено",
+  "crypto.sent": "Отправлено",
   "crypto.held": "В наличии",
   "crypto.rateNow": "Текущий курс",
   "crypto.added": "Вложено денег",
   "crypto.value": "Текущая стоимость",
   "crypto.gain": "Прибыль / убыток",
   "crypto.noHoldings": "Монет пока нет",
-  "crypto.confirmDeleteBuy": "Удалить покупку {amount} {coin} от {date}?",
-  "crypto.confirmDeleteSell": "Удалить продажу {amount} {coin} от {date}?",
+  "crypto.confirmDelete": "Удалить запись «{type}»: {amount} {coin} от {date}?",
 
   "common.edit": "Изменить",
   "common.delete": "Удалить",
@@ -238,7 +242,7 @@ export const ru: Record<TranslationKey, string> = {
   "groups.remove": "Убрать из группы",
 
   "errors.coin": "Выберите доступную монету",
-  "errors.cryptoType": "Тип должен быть покупкой или продажей",
+  "errors.cryptoType": "Тип должен быть покупкой, продажей, получением, отправкой или наградой",
   "errors.cryptoRate": "Курс должен быть положительным числом",
   "errors.cryptoFee": "Комиссия должна быть 0 или положительным числом",
   "errors.category": "Выберите видимую категорию",

@@ -5,7 +5,7 @@ import { useCurrentUser } from "@client/context/auth";
 import { todayText, useAppForm } from "@client/components/form";
 import { UserSelect } from "@client/components/UserSelect";
 import { defaultGroup, GroupSelect } from "@client/components/GroupSelect";
-import { coinName } from "@shared/crypto";
+import { coinName, CRYPTO_TYPES, isIncoming } from "@shared/crypto";
 import type { CoinSymbol, CryptoTransaction, Group, Member } from "@arthurzakharov/family-budget-be-client";
 
 type Json = Parameters<typeof api.crypto.transactions.$post>[0]["json"];
@@ -20,7 +20,7 @@ type Props = {
   onSaved: (saved: CryptoTransaction) => void;
 };
 
-// Adds a buy or sell, or edits `editing` when given. Shown inside a FormModal,
+// Adds a crypto transaction (buy, sell, transfer or reward), or edits `editing` when given. Shown inside a FormModal,
 // which mounts it afresh each time it opens.
 export function CryptoTransactionForm({ editing, groups, members, coins, onSaved }: Props) {
   const { t } = useI18n();
@@ -77,10 +77,11 @@ export function CryptoTransactionForm({ editing, groups, members, coins, onSaved
           {field => (
             <field.ToggleField
               label={t("transactions.type")}
-              options={[
-                { id: "buy", label: t("type.buy"), tone: "success" },
-                { id: "sell", label: t("type.sell"), tone: "danger" },
-              ]}
+              options={CRYPTO_TYPES.map(type => ({
+                id: type,
+                label: t(`type.${type}`),
+                tone: isIncoming(type) ? "success" : "danger",
+              }))}
             />
           )}
         </form.AppField>

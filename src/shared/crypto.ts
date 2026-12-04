@@ -29,12 +29,22 @@ export const coinName = (symbol: string) => COINS.find(c => c.symbol === symbol)
 
 // Crypto money stays in euros (not cents): prices need fractions of a cent.
 
-// Coins: buys add, sells take away.
-export const signedCoins = (t: CryptoTransaction) => (t.type === "sell" ? -t.amount : t.amount);
+export type CryptoType = CryptoTransaction["type"];
 
-// Money: buys put money in, sells take it out. The fee always costs money:
-// it adds to what a buy cost and takes from what a sell brought back.
-export const signedMoney = (t: CryptoTransaction) => signedCoins(t) * t.price + t.fee;
+// Every transaction type, coins coming in first. Buys and sells trade coins for euros, receives
+// and sends move them from or to another wallet, rewards (learn & earn, staking) come for free.
+export const CRYPTO_TYPES: CryptoType[] = ["buy", "receive", "reward", "sell", "send"];
+
+// Whether a transaction brings coins in (buy, receive, reward) or takes them out (sell, send).
+export const isIncoming = (type: CryptoType) => type === "buy" || type === "receive" || type === "reward";
+
+// Coins: incoming ones add, outgoing ones take away.
+export const signedCoins = (t: CryptoTransaction) => (isIncoming(t.type) ? t.amount : -t.amount);
+
+// Money put in: buys cost money, sells bring it back. Coins received or sent count at what they
+// were worth that day, as if brought in or taken out as money; rewards cost nothing. The fee always
+// costs money: it adds to what came in and takes from what went out.
+export const signedMoney = (t: CryptoTransaction) => (t.type === "reward" ? 0 : signedCoins(t) * t.price) + t.fee;
 
 // The price each coin is worth now, keyed by symbol.
 export type Prices = Record<string, number>;
@@ -53,9 +63,11 @@ export function latestPrices(transactions: CryptoTransaction[]): Prices {
 }
 
 export type Holding = {
-  // Coins bought, sold and still held
+  // Coins bought and sold for euros, received (transfers in and rewards) and sent, and still held
   bought: number;
   sold: number;
+  received: number;
+  sent: number;
   held: number;
   // Money put in (buys minus sells, fees included)
   added: number;
@@ -70,7 +82,16 @@ export type CryptoSummary = {
   value: number;
 };
 
-const empty = (): Holding => ({ bought: 0, sold: 0, held: 0, added: 0, value: 0 });
+const empty = (): Holding => ({ bought: 0, sold: 0, received: 0, sent: 0, held: 0, added: 0, value: 0 });
+
+// Which count of a Holding each transaction type adds to.
+const counted: Record<CryptoType, "bought" | "sold" | "received" | "sent"> = {
+  buy: "bought",
+  sell: "sold",
+  receive: "received",
+  reward: "received",
+  send: "sent",
+};
 
 // Adds up what each coin and each group holds and is worth at `prices`.
 // `groupIds` lists groups to report even when they have no transactions yet.
@@ -83,8 +104,7 @@ export function summarizeCrypto(
   const byGroup: CryptoSummary["byGroup"] = Object.fromEntries(groupIds.map(id => [id, { ...empty(), coins: {} }]));
 
   const add = (h: Holding, t: CryptoTransaction) => {
-    if (t.type === "sell") h.sold += t.amount;
-    else h.bought += t.amount;
+    h[counted[t.type]] += t.amount;
     h.held += signedCoins(t);
     h.added += signedMoney(t);
   };

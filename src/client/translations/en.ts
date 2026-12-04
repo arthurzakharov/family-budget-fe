@@ -68,6 +68,9 @@ export const en = {
 
   "type.buy": "Buy",
   "type.sell": "Sell",
+  "type.receive": "Receive",
+  "type.send": "Send",
+  "type.reward": "Reward",
 
   "type.expense": "Expense",
   "type.income": "Income",
@@ -145,14 +148,15 @@ export const en = {
   "crypto.pricesFailed": "Couldn't get current prices. Try again in a minute.",
   "crypto.bought": "Bought",
   "crypto.sold": "Sold",
+  "crypto.received": "Received",
+  "crypto.sent": "Sent",
   "crypto.held": "Held",
   "crypto.rateNow": "Rate now",
   "crypto.added": "Money added",
   "crypto.value": "Current value",
   "crypto.gain": "Gain / loss",
   "crypto.noHoldings": "No coins yet",
-  "crypto.confirmDeleteBuy": "Delete buy of {amount} {coin} on {date}?",
-  "crypto.confirmDeleteSell": "Delete sell of {amount} {coin} on {date}?",
+  "crypto.confirmDelete": "Delete the “{type}” record of {amount} {coin} on {date}?",
 
   "common.edit": "Edit",
   "common.delete": "Delete",
@@ -235,7 +239,7 @@ export const en = {
   "groups.remove": "Remove from group",
 
   "errors.coin": "Select an available coin",
-  "errors.cryptoType": "Type must be buy or sell",
+  "errors.cryptoType": "Type must be buy, sell, receive, send or reward",
   "errors.cryptoRate": "Rate must be a positive number",
   "errors.cryptoFee": "Fee must be 0 or a positive number",
   "errors.category": "Select a visible category",

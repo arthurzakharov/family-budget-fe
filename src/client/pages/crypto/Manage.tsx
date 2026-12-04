@@ -29,8 +29,8 @@ export function Manage() {
 
   const open = (record: CryptoTransaction | null) => setDialog({ open: true, record });
 
-  // A buy or sell's coins and date, naming it in toasts
-  const describe = (tx: CryptoTransaction) => `${t(tx.type === "sell" ? "type.sell" : "type.buy")} ${tx.amount} ${tx.coin} · ${tx.date}`;
+  // A transaction's type, coins and date, naming it in toasts
+  const describe = (tx: CryptoTransaction) => `${t(`type.${tx.type}`)} ${tx.amount} ${tx.coin} · ${tx.date}`;
 
   // The form has already put the saved record in the list.
   const onSaved = (tx: CryptoTransaction) => {
@@ -40,8 +40,8 @@ export function Manage() {
   };
 
   const onDelete = async (tx: CryptoTransaction) => {
-    const message = tx.type === "sell" ? "crypto.confirmDeleteSell" : "crypto.confirmDeleteBuy";
-    if (!(await confirmDelete(t(message, { amount: tx.amount, coin: tx.coin, date: tx.date })))) return;
+    const params = { type: t(`type.${tx.type}`), amount: tx.amount, coin: tx.coin, date: tx.date };
+    if (!(await confirmDelete(t("crypto.confirmDelete", params)))) return;
     try {
       await deleting.track(tx.id, () => remove.mutateAsync(tx.id));
     } catch {

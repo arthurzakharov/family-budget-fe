@@ -7,7 +7,7 @@ import { PricesError, PricesUpdater } from "@client/components/crypto/PricesUpda
 import { GroupHoldingsTable } from "@client/components/crypto/GroupHoldingsTable";
 import { CryptoTransactionTable } from "@client/components/crypto/CryptoTransactionTable";
 import { Section, Stat, StatGrid } from "@client/components/ui";
-import { formatMoney } from "@client/utils/format";
+import { formatEuro } from "@client/utils/format";
 import { summarizeCrypto } from "@shared/crypto";
 
 type Props = {
@@ -33,9 +33,9 @@ export function Overview({ groupIds }: Props) {
   return (
     <>
       <StatGrid>
-        <Stat label={t("crypto.added")} value={formatMoney(summary.added)} />
-        <Stat label={t("crypto.value")} value={formatMoney(summary.value)} tone="accent" />
-        <Stat label={t("crypto.gain")} value={formatMoney(gain)} tone={gain < 0 ? "danger" : gain > 0 ? "success" : undefined} />
+        <Stat label={t("crypto.added")} value={formatEuro(summary.added)} />
+        <Stat label={t("crypto.value")} value={formatEuro(summary.value)} tone="accent" />
+        <Stat label={t("crypto.gain")} value={formatEuro(gain)} tone={gain < 0 ? "danger" : gain > 0 ? "success" : undefined} />
       </StatGrid>
 
       <Section

@@ -3,10 +3,10 @@ import { Chip } from "@heroui/react";
 import { useI18n } from "@client/context/i18n";
 import { useCurrentUser } from "@client/context/auth";
 import { hasSeveralGroups } from "@client/utils/access";
-import { addedBy, formatCoins, formatMoney, nameOf } from "@client/utils/format";
+import { addedBy, formatCoins, formatEuro, nameOf } from "@client/utils/format";
 import { editingRow, Money, RowActions } from "@client/components/ui";
 import { RecordTable, recordColumns } from "@client/components/RecordTable";
-import { signedCoins, signedMoney } from "@shared/crypto";
+import { isIncoming, signedCoins, signedMoney } from "@shared/crypto";
 import type { CryptoTransaction, Group, Member } from "@arthurzakharov/family-budget-be-client";
 
 type Props = {
@@ -23,7 +23,7 @@ type Props = {
 
 const column = recordColumns<CryptoTransaction>();
 
-// Sortable, paged list of buys and sells.
+// Sortable, paged list of crypto transactions.
 export function CryptoTransactionTable({ transactions, groups, members, onEdit, onDelete, editingId, isDeleting }: Props) {
   const { t } = useI18n();
   // A user in one group always sees that group, so the column would say nothing.
@@ -46,10 +46,10 @@ export function CryptoTransactionTable({ transactions, groups, members, onEdit, 
         id: "type",
         header: t("transactions.type"),
         cell: ({ row }) => {
-          const sell = row.original.type === "sell";
+          const { type } = row.original;
           return (
-            <Chip size="sm" color={sell ? "danger" : "success"} variant="soft">
-              {t(sell ? "type.sell" : "type.buy")}
+            <Chip size="sm" color={isIncoming(type) ? "success" : "danger"} variant="soft">
+              {t(`type.${type}`)}
             </Chip>
           );
         },
@@ -63,21 +63,21 @@ export function CryptoTransactionTable({ transactions, groups, members, onEdit, 
       }),
       column.accessor("price", {
         header: t("crypto.rate"),
-        cell: ({ getValue }) => <Money cents={getValue()} format={formatMoney} />,
+        cell: ({ getValue }) => <Money cents={getValue()} format={formatEuro} />,
       }),
       column.accessor("fee", {
         id: "fee",
         header: t("crypto.fee"),
         enableSorting: true,
         sortFn: "basic",
-        cell: ({ getValue }) => <Money cents={getValue()} format={formatMoney} />,
+        cell: ({ getValue }) => <Money cents={getValue()} format={formatEuro} />,
       }),
       column.accessor(tx => signedMoney(tx), {
         id: "money",
         header: t("crypto.money"),
         enableSorting: true,
         sortFn: "basic",
-        cell: ({ getValue }) => <Money cents={getValue()} format={formatMoney} signed />,
+        cell: ({ getValue }) => <Money cents={getValue()} format={formatEuro} signed />,
       }),
       ...(editable
         ? [

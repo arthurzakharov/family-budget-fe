@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { useI18n } from "@client/context/i18n";
-import { formatMoney, nameOf } from "@client/utils/format";
+import { formatEuro, nameOf } from "@client/utils/format";
 import { moneyColumn, RecordTable, recordColumns } from "@client/components/RecordTable";
 import type { CryptoSummary } from "@shared/crypto";
 import type { Group } from "@arthurzakharov/family-budget-be-client";
@@ -32,9 +32,9 @@ export function GroupHoldingsTable({ summary, groupIds, groups }: Props) {
   const columns = useMemo(
     () => [
       column.accessor("name", { header: t("transactions.group"), enableSorting: true, sortFn: "text", meta: { isRowHeader: true } }),
-      column.accessor("added", moneyColumn(t("crypto.added"), formatMoney)),
-      column.accessor("value", moneyColumn(t("crypto.value"), formatMoney)),
-      column.accessor("gain", moneyColumn(t("crypto.gain"), formatMoney, true)),
+      column.accessor("added", moneyColumn(t("crypto.added"), formatEuro)),
+      column.accessor("value", moneyColumn(t("crypto.value"), formatEuro)),
+      column.accessor("gain", moneyColumn(t("crypto.gain"), formatEuro, true)),
     ],
     [t],
   );
