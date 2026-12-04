@@ -22,6 +22,7 @@ export const COINS: { symbol: CoinSymbol; name: string }[] = [
   { symbol: "TON", name: "Toncoin" },
   { symbol: "SHIB", name: "Shiba Inu" },
   { symbol: "DOT", name: "Polkadot" },
+  { symbol: "PYTH", name: "Pyth Network" },
 ];
 
 export const coinName = (symbol: string) => COINS.find(c => c.symbol === symbol)?.name ?? symbol;
