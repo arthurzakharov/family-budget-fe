@@ -15,7 +15,7 @@ type Row = Holding & { coin: string; price: number; gain: number };
 
 const column = recordColumns<Row>();
 
-// Per coin: how many were bought, sold, received, sent and are still held, the money put in and what it is worth now.
+// Per coin: how many are still held, the money put in and what it is worth now.
 export function HoldingsTable({ summary, prices }: Props) {
   const { t } = useI18n();
 
@@ -45,10 +45,6 @@ export function HoldingsTable({ summary, prices }: Props) {
           </>
         ),
       }),
-      column.accessor("bought", coins(t("crypto.bought"))),
-      column.accessor("sold", coins(t("crypto.sold"))),
-      column.accessor("received", coins(t("crypto.received"))),
-      column.accessor("sent", coins(t("crypto.sent"))),
       column.accessor("held", coins(t("crypto.held"))),
       column.accessor("price", moneyColumn(t("crypto.rateNow"), formatEuro)),
       column.accessor("added", moneyColumn(t("crypto.added"), formatEuro)),
@@ -67,7 +63,7 @@ export function HoldingsTable({ summary, prices }: Props) {
       paged={false}
       footer={
         <Table.Row key="total" id="total" className="[&>td]:font-semibold">
-          <Table.Cell colSpan={7}>{t("common.total")}</Table.Cell>
+          <Table.Cell colSpan={3}>{t("common.total")}</Table.Cell>
           <Table.Cell>
             <Money cents={summary.added} format={formatEuro} />
           </Table.Cell>
