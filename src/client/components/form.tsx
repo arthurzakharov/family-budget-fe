@@ -200,6 +200,8 @@ const toggleTones = {
     "bg-success-soft text-success-soft-foreground data-[selected=true]:bg-success data-[selected=true]:text-success-foreground",
   danger:
     "bg-danger-soft text-danger-soft-foreground data-[selected=true]:bg-danger data-[selected=true]:text-danger-foreground",
+  accent:
+    "bg-accent-soft text-accent-soft-foreground data-[selected=true]:bg-accent data-[selected=true]:text-accent-foreground",
 };
 
 export type ToggleOption = { id: string; label: ReactNode; tone: keyof typeof toggleTones };

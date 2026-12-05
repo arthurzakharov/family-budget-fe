@@ -1,4 +1,10 @@
-import type { Category, CategoryKind, ExpenseEntry } from "@arthurzakharov/family-budget-be-client";
+import type { Category, CategoryKind, ExpenseEntry, IntervalMonths, MoneySource } from "@arthurzakharov/family-budget-be-client";
+
+// How often a planned payment can repeat, in months.
+export const intervals: IntervalMonths[] = [1, 3, 4, 6, 12];
+
+// Where money came from or went to.
+export const moneySources: MoneySource[] = ["bank", "cash"];
 
 // Every category is in one of two lists.
 export const categoryKinds: CategoryKind[] = ["expense", "income"];

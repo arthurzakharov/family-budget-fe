@@ -64,7 +64,32 @@ export function EntryTable({ entries, onEdit, onDelete, editingId, isDeleting }:
         sortFn: "basic",
         cell: ({ getValue }) => <Money cents={getValue()} format={formatCents} signed />,
       }),
-      column.accessor("note", { header: t("expenses.note"), meta: { className: "text-muted" } }),
+      column.accessor(e => t(`source.${e.source}`), {
+        id: "source",
+        header: t("source.label"),
+        enableSorting: true,
+        sortFn: "text",
+      }),
+      column.display({
+        id: "note",
+        header: t("expenses.note"),
+        cell: ({ row }) => (
+          <div className="flex flex-wrap items-center gap-1 text-muted">
+            {row.original.needsConfirmation ? (
+              <Chip size="sm" color="warning" variant="soft">
+                {t("expenses.unconfirmed")}
+              </Chip>
+            ) : (
+              row.original.plannedPaymentId !== null && (
+                <Chip size="sm" variant="soft">
+                  {t("expenses.planned")}
+                </Chip>
+              )
+            )}
+            {row.original.note}
+          </div>
+        ),
+      }),
       ...(editable
         ? [
             column.display({

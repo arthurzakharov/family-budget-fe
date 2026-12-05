@@ -22,8 +22,11 @@ export function Manage() {
   const { entries } = useExpenses();
   const categoryName = useCategoryName();
   const [dialog, setDialog] = useState<RecordDialog<ExpenseEntry>>(closedDialog);
-  const remove = useDeleteMutation(queries.expenseEntries, id =>
-    request(api.expenses.entries[":id"].$delete({ param: { id } })),
+  const remove = useDeleteMutation(
+    queries.expenseEntries,
+    id => request(api.expenses.entries[":id"].$delete({ param: { id } })),
+    // A deleted entry's notification goes with it.
+    { invalidates: [queries.notifications.queryKey] },
   );
   // Rows whose delete request is running; their buttons show a spinner meanwhile.
   const deleting = usePendingIds();

@@ -1,10 +1,11 @@
 import type { ComponentType, SVGProps } from "react";
 import { Link, Outlet, type LinkProps } from "@tanstack/react-router";
 import { Avatar, Button, Tooltip } from "@heroui/react";
-import { ChartLine, Folder, House, Moon, Persons, Receipt, Sun, Vault } from "@gravity-ui/icons";
+import { ChartLine, Folder, House, Moon, Persons, Receipt, Sun, Vault, Wallet } from "@gravity-ui/icons";
 import { useI18n, type TranslationKey } from "@client/context/i18n";
 import { useCurrentUser } from "@client/context/auth";
 import { useTheme } from "@client/context/theme";
+import { Notifications } from "@client/components/Notifications";
 import logoLight from "@client/assets/logos/familienbudget-light.svg";
 import logoDark from "@client/assets/logos/familienbudget-dark.svg";
 
@@ -20,6 +21,7 @@ const navItems: NavItem[] = [
   { to: "/crypto", label: "nav.crypto", icon: ChartLine },
   { to: "/deposit", label: "nav.deposit", icon: Vault },
   { to: "/expenses", label: "nav.expenses", icon: Receipt },
+  { to: "/budget", label: "nav.budget", icon: Wallet },
   { to: "/users", label: "nav.users", icon: Persons, adminOnly: true },
   { to: "/groups", label: "nav.groups", icon: Folder, adminOnly: true },
 ];
@@ -82,6 +84,7 @@ export function Layout() {
       </header>
 
       <main className="mx-auto min-w-0 max-w-6xl px-4 py-6 sm:py-8">
+        <Notifications />
         <Outlet />
       </main>
     </div>

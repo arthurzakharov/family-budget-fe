@@ -17,6 +17,8 @@ import { General as ExpensesGeneral } from "@client/pages/expenses/General";
 import { GroupTab as ExpensesGroupTab } from "@client/pages/expenses/GroupTab";
 import { Manage as ExpensesManage } from "@client/pages/expenses/Manage";
 import { Categories } from "@client/pages/expenses/Categories";
+import { Planned } from "@client/pages/expenses/Planned";
+import { Budget } from "@client/pages/budget/Budget";
 import { Deposit } from "@client/pages/deposit/Deposit";
 import { General } from "@client/pages/deposit/General";
 import { GroupTab } from "@client/pages/deposit/GroupTab";
@@ -84,6 +86,7 @@ const homeRoute = createRoute({ getParentRoute: () => protectedRoute, path: "/",
 const cryptoRoute = createRoute({ getParentRoute: () => protectedRoute, path: "/crypto", component: Crypto });
 const expensesRoute = createRoute({ getParentRoute: () => protectedRoute, path: "/expenses", component: Expenses });
 const depositRoute = createRoute({ getParentRoute: () => protectedRoute, path: "/deposit", component: Deposit });
+const budgetRoute = createRoute({ getParentRoute: () => protectedRoute, path: "/budget", component: Budget });
 
 // Shared by the deposit and crypto tabs.
 
@@ -157,6 +160,12 @@ const expensesManageRoute = createRoute({
   beforeLoad: editorGuard,
   component: ExpensesManage,
 });
+const expensesPlannedRoute = createRoute({
+  getParentRoute: () => expensesRoute,
+  path: "/planned",
+  beforeLoad: editorGuard,
+  component: Planned,
+});
 const expensesCategoriesRoute = createRoute({
   getParentRoute: () => expensesRoute,
   path: "/categories",
@@ -183,7 +192,14 @@ const routeTree = rootRoute.addChildren([
   protectedRoute.addChildren([
     homeRoute,
     cryptoRoute.addChildren([cryptoGeneralRoute, cryptoGroupRoute, cryptoManageRoute, cryptoCoinsRoute]),
-    expensesRoute.addChildren([expensesGeneralRoute, expensesGroupRoute, expensesManageRoute, expensesCategoriesRoute]),
+    expensesRoute.addChildren([
+      expensesGeneralRoute,
+      expensesGroupRoute,
+      expensesManageRoute,
+      expensesPlannedRoute,
+      expensesCategoriesRoute,
+    ]),
+    budgetRoute,
     depositRoute.addChildren([depositGeneralRoute, depositGroupRoute, depositManageRoute]),
     settingsRoute,
     adminRoute.addChildren([usersRoute, groupsRoute]),

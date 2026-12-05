@@ -40,6 +40,18 @@ export const queries = {
     queryFn: () => request(api.expenses.categories.$get()),
   }),
   expenseEntries: queryOptions({ queryKey: ["expenses", "entries"], queryFn: () => request(api.expenses.entries.$get()) }),
+  plannedPayments: queryOptions({ queryKey: ["expenses", "planned"], queryFn: () => request(api.expenses.planned.$get()) }),
+  // Planned payments still to come between two days; the server works them out from the
+  // planned payments, so it is fetched again when they change.
+  upcomingPayments: (from: string, to: string) =>
+    queryOptions({
+      queryKey: ["expenses", "upcoming", from, to],
+      queryFn: () => request(api.expenses.planned.upcoming.$get({ query: { from, to } })),
+    }),
+  // Entries planned payments made that this user has not closed yet. Fetching them also makes
+  // the entries of payments that came due, so the entry list is fetched again after them.
+  notifications: queryOptions({ queryKey: ["notifications"], queryFn: () => request(api.notifications.$get()) }),
+  savingsGoals: queryOptions({ queryKey: ["budget", "goals"], queryFn: () => request(api.budget.goals.$get()) }),
 
   depositTransactions: queryOptions({
     queryKey: ["deposit", "transactions"],

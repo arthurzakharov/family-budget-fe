@@ -4,11 +4,12 @@ import { queries, useSaveMutation } from "@client/queries";
 import { useI18n } from "@client/context/i18n";
 import { useCurrentUser } from "@client/context/auth";
 import { useCategoryName, useExpenses } from "@client/context/expenses";
-import { todayText, useAppForm } from "@client/components/form";
+import { todayText, useAppForm, type ToggleOption } from "@client/components/form";
+import type { ReactNode } from "react";
 import { UserSelect } from "@client/components/UserSelect";
 import { defaultGroup, GroupSelect } from "@client/components/GroupSelect";
-import { kindOf, MAX_NOTE_LENGTH } from "@shared/expenses";
-import type { CategoryKind, ExpenseEntry } from "@arthurzakharov/family-budget-be-client";
+import { kindOf, MAX_NOTE_LENGTH, moneySources } from "@shared/expenses";
+import type { CategoryKind, ExpenseEntry, MoneySource } from "@arthurzakharov/family-budget-be-client";
 
 type Json = Parameters<typeof api.expenses.entries.$post>[0]["json"];
 
@@ -25,12 +26,16 @@ export function EntryForm({ editing, onSaved }: Props) {
   const me = useCurrentUser();
   const { groups, members, categories } = useExpenses();
   const categoryName = useCategoryName();
-  const save = useSaveMutation(queries.expenseEntries, (json: Json) =>
-    request(
-      editing
-        ? api.expenses.entries[":id"].$put({ param: { id: editing.id }, json })
-        : api.expenses.entries.$post({ json }),
-    ),
+  const save = useSaveMutation(
+    queries.expenseEntries,
+    (json: Json) =>
+      request(
+        editing
+          ? api.expenses.entries[":id"].$put({ param: { id: editing.id }, json })
+          : api.expenses.entries.$post({ json }),
+      ),
+    // Saving confirms an estimated amount, which its notification shows.
+    { invalidates: [queries.notifications.queryKey] },
   );
 
   const form = useAppForm({
@@ -43,6 +48,7 @@ export function EntryForm({ editing, onSaved }: Props) {
       // New records are dated today.
       date: editing?.date ?? todayText(),
       amount: editing ? String(editing.amountCents / 100) : "",
+      source: (editing?.source ?? "bank") as MoneySource,
       note: editing?.note ?? "",
     },
     onSubmit: async ({ value }) => {
@@ -53,6 +59,7 @@ export function EntryForm({ editing, onSaved }: Props) {
           categoryId: value.categoryId,
           date: value.date,
           amountCents: toCents(value.amount),
+          source: value.source,
           note: value.note,
           userId: value.userId || undefined,
         });
@@ -99,6 +106,7 @@ export function EntryForm({ editing, onSaved }: Props) {
         <form.AppField name="amount">
           {field => <field.TextField label={t("transactions.amount")} type="number" required min="0.01" step="0.01" />}
         </form.AppField>
+        <form.AppField name="source">{field => <SourceToggle field={field} />}</form.AppField>
         <form.AppField name="note">
           {field => (
             <field.TextField
@@ -111,5 +119,16 @@ export function EntryForm({ editing, onSaved }: Props) {
         </form.AppField>
       </form.ModalForm>
     </form.AppForm>
+  );
+}
+
+// Bank account or cash, as joined buttons.
+export function SourceToggle({ field }: { field: { ToggleField: (props: { label: string; options: ToggleOption[] }) => ReactNode } }) {
+  const { t } = useI18n();
+  return (
+    <field.ToggleField
+      label={t("source.label")}
+      options={moneySources.map(source => ({ id: source, label: t(`source.${source}`), tone: "accent" }))}
+    />
   );
 }

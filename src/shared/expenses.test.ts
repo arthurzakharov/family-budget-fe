@@ -15,7 +15,10 @@ const entry = (over: Partial<ExpenseEntry>): ExpenseEntry => ({
   categoryId: "groceries",
   date: "2026-01-01",
   amountCents: 1000,
+  source: "bank",
   note: "",
+  plannedPaymentId: null,
+  needsConfirmation: false,
   ...over,
 });
 
