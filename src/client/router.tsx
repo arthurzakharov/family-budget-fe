@@ -19,7 +19,7 @@ import { Manage as ExpensesManage } from "@client/pages/expenses/Manage";
 import { Categories } from "@client/pages/expenses/Categories";
 import { Planned } from "@client/pages/expenses/Planned";
 import { Transfers } from "@client/pages/expenses/Transfers";
-import { Banks } from "@client/pages/expenses/Banks";
+import { Accounts } from "@client/pages/expenses/Accounts";
 import { Currencies } from "@client/pages/expenses/Currencies";
 import { Budget } from "@client/pages/budget/Budget";
 import { Deposit } from "@client/pages/deposit/Deposit";
@@ -175,11 +175,11 @@ const expensesTransfersRoute = createRoute({
   beforeLoad: editorGuard,
   component: Transfers,
 });
-const expensesBanksRoute = createRoute({
+const expensesAccountsRoute = createRoute({
   getParentRoute: () => expensesRoute,
-  path: "/banks",
+  path: "/accounts",
   beforeLoad: adminGuard,
-  component: Banks,
+  component: Accounts,
 });
 const expensesCurrenciesRoute = createRoute({
   getParentRoute: () => expensesRoute,
@@ -220,7 +220,7 @@ const routeTree = rootRoute.addChildren([
       expensesPlannedRoute,
       expensesTransfersRoute,
       expensesCategoriesRoute,
-      expensesBanksRoute,
+      expensesAccountsRoute,
       expensesCurrenciesRoute,
     ]),
     budgetRoute,

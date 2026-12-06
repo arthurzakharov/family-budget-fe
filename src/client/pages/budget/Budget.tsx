@@ -195,7 +195,7 @@ function UpcomingList({ month, groupId }: { month: string; groupId: string }) {
                   <span className="font-medium">{categoryName(t, u.categoryId)}</span>
                   {u.note && <span className="text-muted"> · {u.note}</span>}
                   <div className="text-sm text-muted">
-                    {u.date} · {sourceName(t, u)} · {t(u.fixedAmount ? "planned.fixed" : "planned.estimate")}
+                    {u.date} · {sourceName(u)} · {t(u.fixedAmount ? "planned.fixed" : "planned.estimate")}
                   </div>
                 </div>
                 <Money cents={income ? u.amountCents : -u.amountCents} format={c => formatCents(c, u.currency)} signed />

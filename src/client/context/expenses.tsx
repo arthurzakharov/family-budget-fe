@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { none, queries } from "@client/queries";
 import { DEFAULT_CURRENCY } from "@shared/currencies";
-import type { BankAccount, CurrencyCode, MoneySource, TransferSide } from "@arthurzakharov/family-budget-be-client";
+import type { Account, CurrencyCode, TransferSide } from "@arthurzakharov/family-budget-be-client";
 
 const defaultCurrencies: CurrencyCode[] = [DEFAULT_CURRENCY];
 
@@ -12,7 +12,7 @@ export function useExpenses() {
   const members = useQuery(queries.members);
   const expenseCategories = useQuery(queries.expenseCategories);
   const expenseEntries = useQuery(queries.expenseEntries);
-  const bankAccounts = useQuery(queries.bankAccounts);
+  const accounts = useQuery(queries.accounts);
   const currencies = useQuery(queries.currencies);
   return {
     // Some of the data has not arrived yet (e.g. while the backend wakes up)
@@ -21,7 +21,7 @@ export function useExpenses() {
       members.isPending ||
       expenseCategories.isPending ||
       expenseEntries.isPending ||
-      bankAccounts.isPending ||
+      accounts.isPending ||
       currencies.isPending,
     groups: groups.data ?? none,
     members: members.data ?? none,
@@ -29,7 +29,8 @@ export function useExpenses() {
     categories: expenseCategories.data ?? none,
     // Only the records of groups this user may see; the server leaves out the rest.
     entries: expenseEntries.data ?? none,
-    banks: bankAccounts.data ?? none,
+    // Bank and cash accounts
+    accounts: accounts.data ?? none,
     // The currencies that are on, in list order
     currencies: currencies.data ?? defaultCurrencies,
   };
@@ -45,26 +46,29 @@ export function useCategoryName() {
   };
 }
 
-// A transfer side's name: its bank account's, or "Cash", "Crypto" or "Deposit".
+// A transfer side's name: its account's, or "Crypto" or "Deposit".
 export function useTransferSideName() {
-  const { banks } = useExpenses();
+  const accountName = useAccountName();
   return (t: (key: string) => string, side: TransferSide, accountId: string | null) =>
-    side === "bank" ? (banks.find(b => b.id === accountId)?.name ?? "?") : t(`transferSide.${side}`);
+    accountId === null ? t(`transferSide.${side}`) : accountName(accountId);
 }
 
-// Where a record's money came from or went to: its bank account's name, or "Cash".
-export function useSourceName() {
-  const { banks } = useExpenses();
-  return (t: (key: string) => string, record: { source: MoneySource; bankAccountId: string | null }) =>
-    record.source === "cash"
-      ? t("source.cash")
-      : (banks.find(b => b.id === record.bankAccountId)?.name ?? t("source.bank"));
+// The name of the account a record's money came from or went to.
+export function useAccountName() {
+  const { accounts } = useExpenses();
+  return (accountId: string) => accounts.find(a => a.id === accountId)?.name ?? "?";
 }
 
-// A bank account's name for pickers and tables, with its currency once there is more than one
+// An account's name for pickers and tables, with its currency once there is more than one
 // currency around, e.g. "Mono · UAH".
-export function useBankLabel() {
-  const { banks, currencies } = useExpenses();
-  const several = currencies.length > 1 || banks.some(b => b.currency !== DEFAULT_CURRENCY);
-  return (bank: BankAccount) => (several ? `${bank.name} · ${bank.currency}` : bank.name);
+export function useAccountLabel() {
+  const { accounts, currencies } = useExpenses();
+  const several = currencies.length > 1 || accounts.some(a => a.currency !== DEFAULT_CURRENCY);
+  return (account: Account) => (several ? `${account.name} · ${account.currency}` : account.name);
+}
+
+// Where a record's money came from or went to: its bank or cash account's name.
+export function useSourceName() {
+  const accountName = useAccountName();
+  return (record: { accountId: string }) => accountName(record.accountId);
 }

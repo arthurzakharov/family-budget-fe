@@ -34,7 +34,7 @@ function Tabs() {
       ]}
       adminTabs={[
         { to: "/expenses/categories", label: "expenses.categories" },
-        { to: "/expenses/banks", label: "banks.tab" },
+        { to: "/expenses/accounts", label: "accounts.tab" },
         { to: "/expenses/currencies", label: "currency.tab" },
       ]}
     />

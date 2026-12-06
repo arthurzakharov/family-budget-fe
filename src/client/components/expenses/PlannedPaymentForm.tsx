@@ -7,8 +7,7 @@ import { useCategoryName, useExpenses } from "@client/context/expenses";
 import { todayText, useAppForm } from "@client/components/form";
 import { UserSelect } from "@client/components/UserSelect";
 import { defaultGroup, GroupSelect } from "@client/components/GroupSelect";
-import { BankAccountField, CurrencyField, SourceToggle } from "@client/components/expenses/EntryForm";
-import { DEFAULT_CURRENCY } from "@shared/currencies";
+import { AccountField, firstAccount, SourceToggle } from "@client/components/expenses/EntryForm";
 import { intervals, kindOf, MAX_NOTE_LENGTH } from "@shared/expenses";
 import type { CategoryKind, IntervalMonths, MoneySource, PlannedPayment } from "@arthurzakharov/family-budget-be-client";
 
@@ -25,7 +24,7 @@ type Props = {
 export function PlannedPaymentForm({ editing, onSaved }: Props) {
   const { t } = useI18n();
   const me = useCurrentUser();
-  const { groups, members, categories, banks } = useExpenses();
+  const { groups, members, categories, accounts } = useExpenses();
   const categoryName = useCategoryName();
   const save = useSaveMutation(
     queries.plannedPayments,
@@ -49,9 +48,8 @@ export function PlannedPaymentForm({ editing, onSaved }: Props) {
       amount: editing ? String(editing.amountCents / 100) : "",
       fixedAmount: editing?.fixedAmount ?? true,
       source: (editing?.source ?? "bank") as MoneySource,
-      bankAccountId: editing?.bankAccountId ?? banks[0]?.id ?? "",
-      // Only cash picks its currency; bank money is in its account's.
-      currency: editing?.currency ?? DEFAULT_CURRENCY,
+      // The payment is in its account's currency.
+      accountId: editing?.accountId ?? firstAccount(accounts, "bank"),
       note: editing?.note ?? "",
       startDate: editing?.startDate ?? todayText(),
       intervalMonths: String(editing?.intervalMonths ?? 1),
@@ -66,8 +64,7 @@ export function PlannedPaymentForm({ editing, onSaved }: Props) {
           amountCents: toCents(value.amount),
           fixedAmount: value.fixedAmount,
           source: value.source,
-          bankAccountId: value.source === "bank" ? value.bankAccountId || null : null,
-          ...(value.source === "cash" && { currency: value.currency }),
+          accountId: value.accountId,
           note: value.note,
           startDate: value.startDate,
           // The select only offers allowed intervals.
@@ -117,12 +114,13 @@ export function PlannedPaymentForm({ editing, onSaved }: Props) {
           {field => <field.TextField label={t("transactions.amount")} type="number" required min="0.01" step="0.01" />}
         </form.AppField>
         <form.AppField name="fixedAmount">{field => <field.CheckboxField label={t("planned.fixedAmount")} />}</form.AppField>
-        <form.AppField name="source">{field => <SourceToggle field={field} />}</form.AppField>
-        {source === "bank" ? (
-          <form.AppField name="bankAccountId">{field => <BankAccountField field={field} />}</form.AppField>
-        ) : (
-          <form.AppField name="currency">{field => <CurrencyField field={field} keep={editing?.currency} />}</form.AppField>
-        )}
+        <form.AppField
+          name="source"
+          listeners={{ onChange: ({ value }) => form.setFieldValue("accountId", firstAccount(accounts, value)) }}
+        >
+          {field => <SourceToggle field={field} />}
+        </form.AppField>
+        <form.AppField name="accountId">{field => <AccountField field={field} kind={source} />}</form.AppField>
         <form.AppField name="intervalMonths">
           {field => (
             <field.SelectField

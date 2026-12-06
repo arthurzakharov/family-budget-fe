@@ -7,48 +7,53 @@ import { none, queries, useDeleteMutation, useSaveMutation } from "@client/queri
 import { useI18n } from "@client/context/i18n";
 import { usePendingIds } from "@client/utils/pending";
 import { notify } from "@client/utils/notify";
-import { closedDialog, FormModal, useAppForm, type RecordDialog } from "@client/components/form";
+import { FormModal, useAppForm } from "@client/components/form";
 import { RecordTable, recordColumns } from "@client/components/RecordTable";
 import { editingRow, Message, RowActions, Section } from "@client/components/ui";
 import { useConfirmDelete } from "@client/components/ConfirmDelete";
+import { moneySources } from "@shared/expenses";
 import { DEFAULT_CURRENCY } from "@shared/currencies";
-import type { BankAccount, CurrencyCode } from "@arthurzakharov/family-budget-be-client";
+import type { Account, CurrencyCode, MoneySource } from "@arthurzakharov/family-budget-be-client";
 
-const column = recordColumns<BankAccount>();
+const column = recordColumns<Account>();
 
-// Admin only: the bank accounts records can name. An account some record uses cannot be deleted.
-export function Banks() {
+// The account being added (of `kind`) or edited (`record`).
+type Dialog = { open: boolean; kind: MoneySource; record: Account | null };
+
+// Admin only: the bank and cash accounts records can name, one list for each. An account some
+// record uses cannot be deleted.
+export function Accounts() {
   const { t } = useI18n();
   // Whether an account is in use changes with every record, so the list is fetched afresh here.
-  const accounts = useQuery({ ...queries.bankAccounts, refetchOnMount: "always" });
-  const [dialog, setDialog] = useState<RecordDialog<BankAccount>>(closedDialog);
-  const remove = useDeleteMutation(queries.bankAccounts, id =>
-    request(api.expenses.banks[":id"].$delete({ param: { id } })),
+  const accounts = useQuery({ ...queries.accounts, refetchOnMount: "always" });
+  const [dialog, setDialog] = useState<Dialog>({ open: false, kind: "bank", record: null });
+  const remove = useDeleteMutation(queries.accounts, id =>
+    request(api.expenses.accounts[":id"].$delete({ param: { id } })),
   );
   const deleting = usePendingIds();
   const { confirmDelete, dialog: confirmDialog } = useConfirmDelete();
 
-  const open = (record: BankAccount | null) => setDialog({ open: true, record });
+  const open = (kind: MoneySource, record: Account | null) => setDialog({ open: true, kind, record });
 
-  const onSaved = (account: BankAccount) => {
-    if (dialog.record) notify.updated(t("banks.renamed"), account.name);
-    else notify.created(t("banks.added"), account.name);
+  const onSaved = (account: Account) => {
+    if (dialog.record) notify.updated(t("accounts.renamed"), account.name);
+    else notify.created(t("accounts.added"), account.name);
     setDialog(d => ({ ...d, open: false }));
   };
 
-  const onDelete = async (account: BankAccount) => {
-    if (!(await confirmDelete(t("banks.confirmDelete", { name: `«${account.name}»` })))) return;
+  const onDelete = async (account: Account) => {
+    if (!(await confirmDelete(t("accounts.confirmDelete", { name: `«${account.name}»` })))) return;
     try {
       await deleting.track(account.id, () => remove.mutateAsync(account.id));
     } catch {
       return; // shown from remove.error
     }
-    notify.deleted(t("banks.deleted"), account.name);
+    notify.deleted(t("accounts.deleted"), account.name);
   };
 
   const columns = [
     column.accessor("name", {
-      header: t("banks.name"),
+      header: t("accounts.name"),
       enableSorting: true,
       sortFn: "text",
       meta: { isRowHeader: true },
@@ -57,7 +62,7 @@ export function Banks() {
           {getValue()}
           {row.original.inUse && (
             <Chip size="sm" variant="soft" className="ml-2">
-              {t("banks.inUse")}
+              {t("accounts.inUse")}
             </Chip>
           )}
         </>
@@ -70,7 +75,7 @@ export function Banks() {
       meta: { ariaLabel: t("common.edit") },
       cell: ({ row: { original: account } }) => (
         <RowActions
-          onEdit={() => open(account)}
+          onEdit={() => open(account.kind, account)}
           // An account with records stays; the server would refuse anyway.
           {...(!account.inUse && { onDelete: () => onDelete(account) })}
           isDeleting={deleting.isPending(account.id)}
@@ -79,38 +84,43 @@ export function Banks() {
     }),
   ];
 
+  const all = accounts.data ?? none;
+
   return (
     <>
-      <Section
-        title={t("banks.title")}
-        description={t("banks.hint")}
-        actions={
-          <Button onPress={() => open(null)}>
-            <Plus className="size-4" />
-            {t("banks.add")}
-          </Button>
-        }
-      >
-        <Message error={errorCode(remove.error ?? accounts.error)} />
-        <RecordTable
-          label={t("banks.title")}
-          emptyText={t("banks.empty")}
-          data={accounts.data ?? none}
-          columns={columns}
-          getRowId={a => a.id}
-          paged={false}
-          rowClassName={a => editingRow(dialog.open && a.id === dialog.record?.id)}
-        />
-      </Section>
+      <Message error={errorCode(remove.error ?? accounts.error)} />
+      {moneySources.map(kind => (
+        <Section
+          key={kind}
+          title={t(`accounts.title.${kind}`)}
+          description={t(`accounts.hint.${kind}`)}
+          actions={
+            <Button onPress={() => open(kind, null)}>
+              <Plus className="size-4" />
+              {t(`accounts.add.${kind}`)}
+            </Button>
+          }
+        >
+          <RecordTable
+            label={t(`accounts.title.${kind}`)}
+            emptyText={t(`accounts.empty.${kind}`)}
+            data={all.filter(a => a.kind === kind)}
+            columns={columns}
+            getRowId={a => a.id}
+            paged={false}
+            rowClassName={a => editingRow(dialog.open && a.id === dialog.record?.id)}
+          />
+        </Section>
+      ))}
 
       <FormModal
         isOpen={dialog.open}
         onOpenChange={isOpen => setDialog(d => ({ ...d, open: isOpen }))}
-        title={dialog.record ? t("common.edit") : t("banks.add")}
+        title={dialog.record ? t("common.edit") : t(`accounts.add.${dialog.kind}`)}
         icon={dialog.record ? <Pencil className="size-5" /> : <Plus className="size-5" />}
         size="sm"
       >
-        <BankForm editing={dialog.record} onSaved={onSaved} />
+        <AccountForm kind={dialog.kind} editing={dialog.record} onSaved={onSaved} />
       </FormModal>
 
       {confirmDialog}
@@ -118,14 +128,26 @@ export function Banks() {
   );
 }
 
-// Adds a bank account, or renames `editing` when given.
+type AccountJson = { name: string; kind?: MoneySource; currency?: CurrencyCode };
+
+// Adds an account of `kind`, or renames `editing` when given.
 // Its currency is picked once, when it is added; renaming keeps it.
-function BankForm({ editing, onSaved }: { editing: BankAccount | null; onSaved: (saved: BankAccount) => void }) {
+function AccountForm({
+  kind,
+  editing,
+  onSaved,
+}: {
+  kind: MoneySource;
+  editing: Account | null;
+  onSaved: (saved: Account) => void;
+}) {
   const { t } = useI18n();
   const currencies = useQuery(queries.currencies).data ?? [DEFAULT_CURRENCY];
-  const save = useSaveMutation(queries.bankAccounts, (json: { name: string; currency?: CurrencyCode }) =>
+  const save = useSaveMutation(queries.accounts, (json: AccountJson) =>
     request(
-      editing ? api.expenses.banks[":id"].$put({ param: { id: editing.id }, json }) : api.expenses.banks.$post({ json }),
+      editing
+        ? api.expenses.accounts[":id"].$put({ param: { id: editing.id }, json: { name: json.name } })
+        : api.expenses.accounts.$post({ json: { name: json.name, kind, currency: json.currency } }),
     ),
   );
   const form = useAppForm({
@@ -133,7 +155,7 @@ function BankForm({ editing, onSaved }: { editing: BankAccount | null; onSaved: 
     onSubmit: async ({ value }) => {
       let saved;
       try {
-        saved = await save.mutateAsync(editing ? { name: value.name } : value);
+        saved = await save.mutateAsync(value);
       } catch {
         return; // shown from save.error
       }
@@ -143,12 +165,15 @@ function BankForm({ editing, onSaved }: { editing: BankAccount | null; onSaved: 
 
   return (
     <form.AppForm>
-      <form.ModalForm error={errorCode(save.error)} submitLabel={editing ? t("common.saveChanges") : t("banks.add")}>
+      <form.ModalForm
+        error={errorCode(save.error)}
+        submitLabel={editing ? t("common.saveChanges") : t(`accounts.add.${kind}`)}
+      >
         <form.AppField name="name">
-          {field => <field.TextField label={t("banks.name")} type="text" required autoFocus maxLength={100} />}
+          {field => <field.TextField label={t("accounts.name")} type="text" required autoFocus maxLength={100} />}
         </form.AppField>
         {editing ? (
-          <p className="text-sm text-muted">{t("banks.currencyFixed", { currency: editing.currency })}</p>
+          <p className="text-sm text-muted">{t("accounts.currencyFixed", { currency: editing.currency })}</p>
         ) : (
           <form.AppField name="currency">
             {field => (

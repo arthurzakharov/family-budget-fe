@@ -3,14 +3,19 @@ import { api, errorCode, request, toCents } from "@client/api";
 import { queries, useSaveMutation } from "@client/queries";
 import { useI18n } from "@client/context/i18n";
 import { useCurrentUser } from "@client/context/auth";
-import { useBankLabel, useCategoryName, useExpenses } from "@client/context/expenses";
+import { useAccountLabel, useCategoryName, useExpenses } from "@client/context/expenses";
 import { todayText, useAppForm, type ToggleOption } from "@client/components/form";
 import type { ReactNode } from "react";
 import { UserSelect } from "@client/components/UserSelect";
 import { defaultGroup, GroupSelect } from "@client/components/GroupSelect";
 import { kindOf, MAX_NOTE_LENGTH, moneySources } from "@shared/expenses";
-import { DEFAULT_CURRENCY } from "@shared/currencies";
-import type { CategoryKind, CurrencyCode, ExpenseEntry, MoneySource } from "@arthurzakharov/family-budget-be-client";
+import type {
+  Account,
+  CategoryKind,
+  CurrencyCode,
+  ExpenseEntry,
+  MoneySource,
+} from "@arthurzakharov/family-budget-be-client";
 
 type Json = Parameters<typeof api.expenses.entries.$post>[0]["json"];
 
@@ -25,7 +30,7 @@ type Props = {
 export function EntryForm({ editing, onSaved }: Props) {
   const { t } = useI18n();
   const me = useCurrentUser();
-  const { groups, members, categories, banks } = useExpenses();
+  const { groups, members, categories, accounts } = useExpenses();
   const categoryName = useCategoryName();
   const save = useSaveMutation(
     queries.expenseEntries,
@@ -50,9 +55,8 @@ export function EntryForm({ editing, onSaved }: Props) {
       date: editing?.date ?? todayText(),
       amount: editing ? String(editing.amountCents / 100) : "",
       source: (editing?.source ?? "bank") as MoneySource,
-      bankAccountId: editing?.bankAccountId ?? banks[0]?.id ?? "",
-      // Only cash picks its currency; bank money is in its account's.
-      currency: editing?.currency ?? DEFAULT_CURRENCY,
+      // The money is in its account's currency.
+      accountId: editing?.accountId ?? firstAccount(accounts, "bank"),
       note: editing?.note ?? "",
     },
     onSubmit: async ({ value }) => {
@@ -64,8 +68,7 @@ export function EntryForm({ editing, onSaved }: Props) {
           date: value.date,
           amountCents: toCents(value.amount),
           source: value.source,
-          bankAccountId: value.source === "bank" ? value.bankAccountId || null : null,
-          ...(value.source === "cash" && { currency: value.currency }),
+          accountId: value.accountId,
           note: value.note,
           userId: value.userId || undefined,
         });
@@ -113,12 +116,14 @@ export function EntryForm({ editing, onSaved }: Props) {
         <form.AppField name="amount">
           {field => <field.TextField label={t("transactions.amount")} type="number" required min="0.01" step="0.01" />}
         </form.AppField>
-        <form.AppField name="source">{field => <SourceToggle field={field} />}</form.AppField>
-        {source === "bank" ? (
-          <form.AppField name="bankAccountId">{field => <BankAccountField field={field} />}</form.AppField>
-        ) : (
-          <form.AppField name="currency">{field => <CurrencyField field={field} keep={editing?.currency} />}</form.AppField>
-        )}
+        {/* The account picked for the other kind no longer fits; the first of this kind takes its place. */}
+        <form.AppField
+          name="source"
+          listeners={{ onChange: ({ value }) => form.setFieldValue("accountId", firstAccount(accounts, value)) }}
+        >
+          {field => <SourceToggle field={field} />}
+        </form.AppField>
+        <form.AppField name="accountId">{field => <AccountField field={field} kind={source} />}</form.AppField>
         <form.AppField name="note">
           {field => (
             <field.TextField
@@ -143,22 +148,26 @@ type SelectFieldApi = {
   }) => ReactNode;
 };
 
-// Which bank account the money went through; the admin keeps the list on the Banks tab.
-export function BankAccountField({ field }: { field: SelectFieldApi }) {
+// The first account of a kind, or "" when there is none yet.
+export const firstAccount = (accounts: Account[], kind: MoneySource) => accounts.find(a => a.kind === kind)?.id ?? "";
+
+// Which bank or cash account the money went through; the admin keeps the lists on the Accounts tab.
+export function AccountField({ field, kind }: { field: SelectFieldApi; kind: MoneySource }) {
   const { t } = useI18n();
-  const { banks } = useExpenses();
-  const bankLabel = useBankLabel();
+  const { accounts } = useExpenses();
+  const accountLabel = useAccountLabel();
+  const options = accounts.filter(a => a.kind === kind);
   return (
     <field.SelectField
-      label={t("banks.label")}
+      label={t(`accounts.label.${kind}`)}
       isRequired
-      placeholder={t(banks.length > 0 ? "banks.select" : "banks.noneYet")}
-      options={banks.map(b => ({ id: b.id, label: bankLabel(b) }))}
+      placeholder={t(options.length > 0 ? "accounts.select" : `accounts.noneYet.${kind}`)}
+      options={options.map(a => ({ id: a.id, label: accountLabel(a) }))}
     />
   );
 }
 
-// The currency of money that is not in a bank account; only shown once the admin has turned on
+// The currency of money that is in no account (crypto, the deposit); only shown once the admin has turned on
 // more than the euro. A record keeps its currency even after the admin turns it off (`keep`).
 export function CurrencyField({ field, keep }: { field: SelectFieldApi; keep?: CurrencyCode | undefined }) {
   const { t } = useI18n();

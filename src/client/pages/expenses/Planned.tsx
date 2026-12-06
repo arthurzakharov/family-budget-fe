@@ -30,7 +30,7 @@ export function Planned() {
   const { t } = useI18n();
   const me = useCurrentUser();
   const showGroup = hasSeveralGroups(me);
-  const { groups, categories, banks } = useExpenses();
+  const { groups, categories, accounts } = useExpenses();
   const categoryName = useCategoryName();
   const sourceName = useSourceName();
   const payments = useQuery(queries.plannedPayments);
@@ -109,7 +109,7 @@ export function Planned() {
           </div>
         ),
       }),
-      column.accessor(p => sourceName(t, p), { id: "source", header: t("source.label") }),
+      column.accessor(p => sourceName(p), { id: "source", header: t("source.label") }),
       column.accessor(p => t(`planned.interval.${p.intervalMonths}`), { id: "repeats", header: t("planned.repeats") }),
       column.accessor("startDate", {
         header: t("planned.startDate"),
@@ -145,9 +145,9 @@ export function Planned() {
         ),
       }),
     ],
-    // categoryName and sourceName are rebuilt on every render, so `categories` and `banks` stand in for them.
+    // categoryName and sourceName are rebuilt on every render, so `categories` and `accounts` stand in for them.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [t, groups, categories, banks, showGroup, deleting.isPending],
+    [t, groups, categories, accounts, showGroup, deleting.isPending],
   );
 
   return (

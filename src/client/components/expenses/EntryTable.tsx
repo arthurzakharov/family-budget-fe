@@ -30,7 +30,7 @@ export function EntryTable({ entries, onEdit, onDelete, editingId, isDeleting }:
   const { groups, members, categories } = useExpenses();
   const categoryName = useCategoryName();
   const sourceName = useSourceName();
-  const { banks } = useExpenses();
+  const { accounts } = useExpenses();
   const editable = onEdit !== undefined && onDelete !== undefined;
 
   const columns = useMemo(
@@ -68,7 +68,7 @@ export function EntryTable({ entries, onEdit, onDelete, editingId, isDeleting }:
           <Money cents={getValue()} format={c => formatCents(c, row.original.currency)} signed />
         ),
       }),
-      column.accessor(e => sourceName(t, e), {
+      column.accessor(e => sourceName(e), {
         id: "source",
         header: t("source.label"),
         enableSorting: true,
@@ -111,9 +111,9 @@ export function EntryTable({ entries, onEdit, onDelete, editingId, isDeleting }:
           ]
         : []),
     ],
-    // categoryName and sourceName are rebuilt on every render, so `categories` and `banks` stand in for them.
+    // categoryName and sourceName are rebuilt on every render, so `categories` and `accounts` stand in for them.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [t, groups, members, categories, banks, showGroup, editable, onEdit, onDelete, isDeleting],
+    [t, groups, members, categories, accounts, showGroup, editable, onEdit, onDelete, isDeleting],
   );
 
   return (

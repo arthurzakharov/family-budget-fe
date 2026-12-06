@@ -2,28 +2,29 @@ import { api, errorCode, request, toCents } from "@client/api";
 import { queries, useSaveMutation } from "@client/queries";
 import { useI18n } from "@client/context/i18n";
 import { useCurrentUser } from "@client/context/auth";
-import { useBankLabel, useExpenses } from "@client/context/expenses";
+import { useAccountLabel, useExpenses } from "@client/context/expenses";
 import { useStore } from "@tanstack/react-form";
-import { CurrencyField } from "@client/components/expenses/EntryForm";
+import { CurrencyField, firstAccount } from "@client/components/expenses/EntryForm";
 import { DEFAULT_CURRENCY } from "@shared/currencies";
 import { todayText, useAppForm } from "@client/components/form";
 import { UserSelect } from "@client/components/UserSelect";
 import { defaultGroup, GroupSelect } from "@client/components/GroupSelect";
 import { MAX_NOTE_LENGTH } from "@shared/expenses";
-import type { BankTransfer, TransferSide } from "@arthurzakharov/family-budget-be-client";
+import type { Account, BankTransfer, TransferSide } from "@arthurzakharov/family-budget-be-client";
 
 type Json = Parameters<typeof api.expenses.transfers.$post>[0]["json"];
 
-// A side as one select value: a bank account's id, or "cash", "crypto" or "deposit".
-const others: TransferSide[] = ["cash", "crypto", "deposit"];
-const toField = (side: TransferSide, accountId: string | null) => (side === "bank" ? (accountId ?? "") : side);
-const fromField = (value: string) =>
-  others.includes(value as TransferSide)
-    ? { side: value as TransferSide, accountId: null }
-    : { side: "bank" as const, accountId: value };
-// Whether a side is a bank account, which then fixes the currency.
-const hasBank = (value: { from: string; to: string }) =>
-  fromField(value.from).side === "bank" || fromField(value.to).side === "bank";
+// A side as one select value: a bank or cash account's id, or "crypto" or "deposit".
+const others: TransferSide[] = ["crypto", "deposit"];
+const toField = (side: TransferSide, accountId: string | null) => accountId ?? side;
+const fromField = (accounts: Account[], value: string) => {
+  if (others.includes(value as TransferSide)) return { side: value as TransferSide, accountId: null };
+  // An account that has gone missing reads as a bank account; the server then says so.
+  return { side: accounts.find(a => a.id === value)?.kind ?? ("bank" as const), accountId: value };
+};
+// Whether a side is an account, which then fixes the currency.
+const hasAccount = (value: { from: string; to: string }) =>
+  !others.includes(value.from as TransferSide) || !others.includes(value.to as TransferSide);
 
 type Props = {
   editing: BankTransfer | null;
@@ -31,12 +32,12 @@ type Props = {
   onSaved: (saved: BankTransfer) => void;
 };
 
-// Records money moved between bank accounts, cash, crypto and the deposit in any direction (a
+// Records money moved between bank and cash accounts, crypto and the deposit in any direction (a
 // withdrawal, money sent to crypto, put into the deposit...), or edits `editing` when given.
 export function TransferForm({ editing, onSaved }: Props) {
   const { t } = useI18n();
   const me = useCurrentUser();
-  const { groups, members, banks } = useExpenses();
+  const { groups, members, accounts } = useExpenses();
   const save = useSaveMutation(queries.bankTransfers, (json: Json) =>
     request(
       editing
@@ -50,12 +51,11 @@ export function TransferForm({ editing, onSaved }: Props) {
       userId: editing?.userId ?? "",
       groupId: defaultGroup(me, editing?.groupId),
       date: editing?.date ?? todayText(),
-      // A new transfer starts as a cash withdrawal from the first bank.
       // A new transfer starts as money sent from the first bank to crypto.
-      from: editing ? toField(editing.fromSide, editing.fromAccountId) : (banks[0]?.id ?? ""),
+      from: editing ? toField(editing.fromSide, editing.fromAccountId) : firstAccount(accounts, "bank"),
       to: editing ? toField(editing.toSide, editing.toAccountId) : "crypto",
       amount: editing ? String(editing.amountCents / 100) : "",
-      // Only picked when no side is a bank account; otherwise the account's currency.
+      // Only picked when no side is an account; otherwise the account's currency.
       currency: editing?.currency ?? DEFAULT_CURRENCY,
       note: editing?.note ?? "",
     },
@@ -65,11 +65,11 @@ export function TransferForm({ editing, onSaved }: Props) {
         saved = await save.mutateAsync({
           groupId: value.groupId,
           date: value.date,
-          fromSide: fromField(value.from).side,
-          fromAccountId: fromField(value.from).accountId,
-          toSide: fromField(value.to).side,
-          toAccountId: fromField(value.to).accountId,
-          ...(!hasBank(value) && { currency: value.currency }),
+          fromSide: fromField(accounts, value.from).side,
+          fromAccountId: fromField(accounts, value.from).accountId,
+          toSide: fromField(accounts, value.to).side,
+          toAccountId: fromField(accounts, value.to).accountId,
+          ...(!hasAccount(value) && { currency: value.currency }),
           amountCents: toCents(value.amount),
           note: value.note,
           userId: value.userId || undefined,
@@ -80,10 +80,12 @@ export function TransferForm({ editing, onSaved }: Props) {
       onSaved(saved);
     },
   });
-  const bankLabel = useBankLabel();
-  const withBank = useStore(form.store, state => hasBank(state.values));
+  const accountLabel = useAccountLabel();
+  const withAccount = useStore(form.store, state => hasAccount(state.values));
+  // Banks first, then cash, then crypto and the deposit.
   const options = [
-    ...banks.map(b => ({ id: b.id, label: bankLabel(b) })),
+    ...accounts.filter(a => a.kind === "bank").map(a => ({ id: a.id, label: accountLabel(a) })),
+    ...accounts.filter(a => a.kind === "cash").map(a => ({ id: a.id, label: `${t("source.cash")}: ${accountLabel(a)}` })),
     ...others.map(side => ({ id: side, label: t(`transferSide.${side}`) })),
   ];
 
@@ -105,7 +107,7 @@ export function TransferForm({ editing, onSaved }: Props) {
         <form.AppField name="date">
           {field => <field.DatePickerField label={t("common.date")} isRequired quickPicks />}
         </form.AppField>
-        {!withBank && (
+        {!withAccount && (
           <form.AppField name="currency">{field => <CurrencyField field={field} keep={editing?.currency} />}</form.AppField>
         )}
         <form.AppField name="amount">

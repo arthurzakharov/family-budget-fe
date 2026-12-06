@@ -26,7 +26,7 @@ export function Transfers() {
   const { t } = useI18n();
   const me = useCurrentUser();
   const showGroup = hasSeveralGroups(me);
-  const { groups, members, banks } = useExpenses();
+  const { groups, members, accounts } = useExpenses();
   const transfers = useQuery(queries.bankTransfers);
   const [dialog, setDialog] = useState<RecordDialog<BankTransfer>>(closedDialog);
   const remove = useDeleteMutation(queries.bankTransfers, id =>
@@ -99,9 +99,9 @@ export function Transfers() {
         ),
       }),
     ],
-    // fromName, toName and onDelete are rebuilt from `banks` on every render, so `banks` stands in for them.
+    // fromName, toName and onDelete are rebuilt from `accounts` on every render, so `accounts` stands in for them.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [t, groups, members, banks, showGroup, deleting.isPending],
+    [t, groups, members, accounts, showGroup, deleting.isPending],
   );
 
   return (

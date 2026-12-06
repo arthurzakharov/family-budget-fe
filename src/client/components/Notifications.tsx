@@ -108,7 +108,7 @@ function NotificationRow({ entry, onClose, isClosing }: { entry: ExpenseEntry; o
           )}
         </div>
         <div className="text-sm text-muted">
-          {entry.date} · {t(income ? "type.income" : "type.expense")} · {sourceName(t, entry)}
+          {entry.date} · {t(income ? "type.income" : "type.expense")} · {sourceName(entry)}
           {hasSeveralGroups(me) && ` · ${nameOf(groups, entry.groupId)}`}
         </div>
         <Message error={errorCode(confirm.error)} />
