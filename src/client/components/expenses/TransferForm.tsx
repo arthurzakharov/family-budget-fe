@@ -7,14 +7,17 @@ import { todayText, useAppForm } from "@client/components/form";
 import { UserSelect } from "@client/components/UserSelect";
 import { defaultGroup, GroupSelect } from "@client/components/GroupSelect";
 import { MAX_NOTE_LENGTH } from "@shared/expenses";
-import type { BankTransfer } from "@arthurzakharov/family-budget-be-client";
+import type { BankTransfer, TransferSide } from "@arthurzakharov/family-budget-be-client";
 
 type Json = Parameters<typeof api.expenses.transfers.$post>[0]["json"];
 
-// Cash in the account selects, which need a string; the server gets `null`.
-const CASH = "cash";
-const toField = (accountId: string | null) => accountId ?? CASH;
-const fromField = (value: string) => (value === CASH ? null : value);
+// A side as one select value: a bank account's id, or "cash" or "crypto".
+const others: TransferSide[] = ["cash", "crypto"];
+const toField = (side: TransferSide, accountId: string | null) => (side === "bank" ? (accountId ?? "") : side);
+const fromField = (value: string) =>
+  others.includes(value as TransferSide)
+    ? { side: value as TransferSide, accountId: null }
+    : { side: "bank" as const, accountId: value };
 
 type Props = {
   editing: BankTransfer | null;
@@ -22,8 +25,8 @@ type Props = {
   onSaved: (saved: BankTransfer) => void;
 };
 
-// Records money moved between bank accounts and cash (a withdrawal or a cash deposit), or
-// edits `editing` when given.
+// Records money moved between bank accounts, cash and crypto in any direction (a withdrawal,
+// money sent to crypto, a crypto payout...), or edits `editing` when given.
 export function TransferForm({ editing, onSaved }: Props) {
   const { t } = useI18n();
   const me = useCurrentUser();
@@ -42,8 +45,9 @@ export function TransferForm({ editing, onSaved }: Props) {
       groupId: defaultGroup(me, editing?.groupId),
       date: editing?.date ?? todayText(),
       // A new transfer starts as a cash withdrawal from the first bank.
-      fromAccountId: editing ? toField(editing.fromAccountId) : (banks[0]?.id ?? ""),
-      toAccountId: editing ? toField(editing.toAccountId) : CASH,
+      // A new transfer starts as money sent from the first bank to crypto.
+      from: editing ? toField(editing.fromSide, editing.fromAccountId) : (banks[0]?.id ?? ""),
+      to: editing ? toField(editing.toSide, editing.toAccountId) : "crypto",
       amount: editing ? String(editing.amountCents / 100) : "",
       note: editing?.note ?? "",
     },
@@ -53,8 +57,10 @@ export function TransferForm({ editing, onSaved }: Props) {
         saved = await save.mutateAsync({
           groupId: value.groupId,
           date: value.date,
-          fromAccountId: fromField(value.fromAccountId),
-          toAccountId: fromField(value.toAccountId),
+          fromSide: fromField(value.from).side,
+          fromAccountId: fromField(value.from).accountId,
+          toSide: fromField(value.to).side,
+          toAccountId: fromField(value.to).accountId,
           amountCents: toCents(value.amount),
           note: value.note,
           userId: value.userId || undefined,
@@ -65,19 +71,22 @@ export function TransferForm({ editing, onSaved }: Props) {
       onSaved(saved);
     },
   });
-  const options = [...banks.map(b => ({ id: b.id, label: b.name })), { id: CASH, label: t("source.cash") }];
+  const options = [
+    ...banks.map(b => ({ id: b.id, label: b.name })),
+    ...others.map(side => ({ id: side, label: t(`transferSide.${side}`) })),
+  ];
 
   return (
     <form.AppForm>
       <form.ModalForm error={errorCode(save.error)} submitLabel={editing ? t("common.saveChanges") : t("transfers.add")}>
         {me.role === "admin" && <form.AppField name="userId">{() => <UserSelect members={members} />}</form.AppField>}
         <form.AppField name="groupId">{() => <GroupSelect groups={groups} />}</form.AppField>
-        <form.AppField name="fromAccountId">
+        <form.AppField name="from">
           {field => (
             <field.SelectField label={t("transfers.from")} isRequired placeholder={t("transfers.select")} options={options} />
           )}
         </form.AppField>
-        <form.AppField name="toAccountId">
+        <form.AppField name="to">
           {field => (
             <field.SelectField label={t("transfers.to")} isRequired placeholder={t("transfers.select")} options={options} />
           )}

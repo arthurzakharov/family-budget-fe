@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { none, queries } from "@client/queries";
-import type { MoneySource } from "@arthurzakharov/family-budget-be-client";
+import type { MoneySource, TransferSide } from "@arthurzakharov/family-budget-be-client";
 
 // The expenses page's data, shared by all of its tabs. Each list comes from the query cache, so
 // switching tabs (or coming back to the page) needs no new requests.
@@ -38,11 +38,11 @@ export function useCategoryName() {
   };
 }
 
-// A transfer side's name: the bank account's, or "Cash" for `null`.
-export function useAccountName() {
+// A transfer side's name: its bank account's, or "Cash" or "Crypto".
+export function useTransferSideName() {
   const { banks } = useExpenses();
-  return (t: (key: string) => string, accountId: string | null) =>
-    accountId === null ? t("source.cash") : (banks.find(b => b.id === accountId)?.name ?? "?");
+  return (t: (key: string) => string, side: TransferSide, accountId: string | null) =>
+    side === "bank" ? (banks.find(b => b.id === accountId)?.name ?? "?") : t(`transferSide.${side}`);
 }
 
 // Where a record's money came from or went to: its bank account's name, or "Cash".

@@ -6,7 +6,7 @@ import { api, errorCode, request } from "@client/api";
 import { none, queries, useDeleteMutation } from "@client/queries";
 import { useI18n } from "@client/context/i18n";
 import { useCurrentUser } from "@client/context/auth";
-import { useAccountName, useExpenses } from "@client/context/expenses";
+import { useExpenses, useTransferSideName } from "@client/context/expenses";
 import { usePendingIds } from "@client/utils/pending";
 import { notify } from "@client/utils/notify";
 import { hasSeveralGroups } from "@client/utils/access";
@@ -20,7 +20,7 @@ import type { BankTransfer } from "@arthurzakharov/family-budget-be-client";
 
 const column = recordColumns<BankTransfer>();
 
-// Money moved between the family's bank accounts and cash (withdrawals, cash deposits). It is neither income nor expense, so the cash
+// Money moved between the family's bank accounts, cash and crypto, in any direction. It is neither income nor expense, so the cash
 // flow totals leave it out. Only for admins and contributors, within the groups they may see.
 export function Transfers() {
   const { t } = useI18n();
@@ -35,11 +35,12 @@ export function Transfers() {
   const deleting = usePendingIds();
   const { confirmDelete, dialog: confirmDialog } = useConfirmDelete();
 
-  const accountName = useAccountName();
-  const bankName = (id: string | null) => accountName(t, id);
+  const sideName = useTransferSideName();
+  const fromName = (tr: BankTransfer) => sideName(t, tr.fromSide, tr.fromAccountId);
+  const toName = (tr: BankTransfer) => sideName(t, tr.toSide, tr.toAccountId);
   const open = (record: BankTransfer | null) => setDialog({ open: true, record });
   const describe = (tr: BankTransfer) =>
-    `${bankName(tr.fromAccountId)} → ${bankName(tr.toAccountId)} · ${formatCents(tr.amountCents)} · ${tr.date}`;
+    `${fromName(tr)} → ${toName(tr)} · ${formatCents(tr.amountCents)} · ${tr.date}`;
 
   const onSaved = (tr: BankTransfer) => {
     if (dialog.record) notify.updated(t("transfers.updated"), describe(tr));
@@ -64,7 +65,7 @@ export function Transfers() {
         : []),
       column.display({ id: "addedBy", header: t("common.addedBy"), cell: ({ row }) => addedBy(members, row.original.userId, t) }),
       column.accessor("date", { header: t("common.date"), enableSorting: true, sortFn: "basic", meta: { className: "whitespace-nowrap" } }),
-      column.accessor(tr => `${bankName(tr.fromAccountId)} → ${bankName(tr.toAccountId)}`, {
+      column.accessor(tr => `${fromName(tr)} → ${toName(tr)}`, {
         id: "accounts",
         header: `${t("transfers.from")} → ${t("transfers.to")}`,
         enableSorting: true,
@@ -72,9 +73,9 @@ export function Transfers() {
         meta: { isRowHeader: true },
         cell: ({ row }) => (
           <span className="flex items-center gap-1 whitespace-nowrap">
-            {bankName(row.original.fromAccountId)}
+            {fromName(row.original)}
             <ArrowRight className="size-3.5 text-muted" />
-            {bankName(row.original.toAccountId)}
+            {toName(row.original)}
           </span>
         ),
       }),
@@ -98,7 +99,7 @@ export function Transfers() {
         ),
       }),
     ],
-    // bankName and onDelete are rebuilt from `banks` on every render, so `banks` stands in for them.
+    // fromName, toName and onDelete are rebuilt from `banks` on every render, so `banks` stands in for them.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [t, groups, members, banks, showGroup, deleting.isPending],
   );
@@ -109,13 +110,12 @@ export function Transfers() {
         title={t("transfers.title")}
         description={t("transfers.description")}
         actions={
-          <Button onPress={() => open(null)} isDisabled={banks.length === 0}>
+          <Button onPress={() => open(null)}>
             <Plus className="size-4" />
             {t("transfers.add")}
           </Button>
         }
       >
-        {banks.length === 0 && <p className="text-sm text-muted">{t("transfers.needBank")}</p>}
         <Message error={errorCode(remove.error ?? transfers.error)} />
         <RecordTable
           label={t("transfers.title")}
