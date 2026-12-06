@@ -6,7 +6,7 @@ import { api, errorCode, request, toCents } from "@client/api";
 import { none, queries } from "@client/queries";
 import { useI18n } from "@client/context/i18n";
 import { useCurrentUser } from "@client/context/auth";
-import { useCategoryName, useExpenses } from "@client/context/expenses";
+import { useCategoryName, useExpenses, useSourceName } from "@client/context/expenses";
 import { todayText } from "@client/components/form";
 import { visibleGroups } from "@client/utils/access";
 import { formatCents } from "@client/utils/format";
@@ -177,6 +177,7 @@ function UpcomingList({ month, groupId }: { month: string; groupId: string }) {
   const { t } = useI18n();
   const { categories } = useExpenses();
   const categoryName = useCategoryName();
+  const sourceName = useSourceName();
   const upcoming = useQuery(queries.upcomingPayments(firstDay(month), lastDay(month)));
   const list = (upcoming.data ?? none).filter(u => u.groupId === groupId);
 
@@ -194,7 +195,7 @@ function UpcomingList({ month, groupId }: { month: string; groupId: string }) {
                   <span className="font-medium">{categoryName(t, u.categoryId)}</span>
                   {u.note && <span className="text-muted"> · {u.note}</span>}
                   <div className="text-sm text-muted">
-                    {u.date} · {t(`source.${u.source}`)} · {t(u.fixedAmount ? "planned.fixed" : "planned.estimate")}
+                    {u.date} · {sourceName(t, u)} · {t(u.fixedAmount ? "planned.fixed" : "planned.estimate")}
                   </div>
                 </div>
                 <Money cents={income ? u.amountCents : -u.amountCents} format={formatCents} signed />

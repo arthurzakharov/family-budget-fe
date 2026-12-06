@@ -7,7 +7,7 @@ import { useCategoryName, useExpenses } from "@client/context/expenses";
 import { todayText, useAppForm } from "@client/components/form";
 import { UserSelect } from "@client/components/UserSelect";
 import { defaultGroup, GroupSelect } from "@client/components/GroupSelect";
-import { SourceToggle } from "@client/components/expenses/EntryForm";
+import { BankAccountField, SourceToggle } from "@client/components/expenses/EntryForm";
 import { intervals, kindOf, MAX_NOTE_LENGTH } from "@shared/expenses";
 import type { CategoryKind, IntervalMonths, MoneySource, PlannedPayment } from "@arthurzakharov/family-budget-be-client";
 
@@ -24,7 +24,7 @@ type Props = {
 export function PlannedPaymentForm({ editing, onSaved }: Props) {
   const { t } = useI18n();
   const me = useCurrentUser();
-  const { groups, members, categories } = useExpenses();
+  const { groups, members, categories, banks } = useExpenses();
   const categoryName = useCategoryName();
   const save = useSaveMutation(
     queries.plannedPayments,
@@ -48,6 +48,7 @@ export function PlannedPaymentForm({ editing, onSaved }: Props) {
       amount: editing ? String(editing.amountCents / 100) : "",
       fixedAmount: editing?.fixedAmount ?? true,
       source: (editing?.source ?? "bank") as MoneySource,
+      bankAccountId: editing?.bankAccountId ?? banks[0]?.id ?? "",
       note: editing?.note ?? "",
       startDate: editing?.startDate ?? todayText(),
       intervalMonths: String(editing?.intervalMonths ?? 1),
@@ -62,6 +63,7 @@ export function PlannedPaymentForm({ editing, onSaved }: Props) {
           amountCents: toCents(value.amount),
           fixedAmount: value.fixedAmount,
           source: value.source,
+          bankAccountId: value.source === "bank" ? value.bankAccountId || null : null,
           note: value.note,
           startDate: value.startDate,
           // The select only offers allowed intervals.
@@ -76,6 +78,7 @@ export function PlannedPaymentForm({ editing, onSaved }: Props) {
     },
   });
   const kind = useStore(form.store, state => state.values.kind);
+  const source = useStore(form.store, state => state.values.source);
   // A payment keeps its category even after the admin hides it.
   const options = categories.filter(c => c.kind === kind && (!c.hidden || c.id === editing?.categoryId));
 
@@ -111,6 +114,9 @@ export function PlannedPaymentForm({ editing, onSaved }: Props) {
         </form.AppField>
         <form.AppField name="fixedAmount">{field => <field.CheckboxField label={t("planned.fixedAmount")} />}</form.AppField>
         <form.AppField name="source">{field => <SourceToggle field={field} />}</form.AppField>
+        {source === "bank" && (
+          <form.AppField name="bankAccountId">{field => <BankAccountField field={field} />}</form.AppField>
+        )}
         <form.AppField name="intervalMonths">
           {field => (
             <field.SelectField

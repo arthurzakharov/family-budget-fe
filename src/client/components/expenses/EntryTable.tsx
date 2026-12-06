@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { Chip } from "@heroui/react";
 import { useI18n } from "@client/context/i18n";
-import { useCategoryName, useExpenses } from "@client/context/expenses";
+import { useCategoryName, useExpenses, useSourceName } from "@client/context/expenses";
 import { useCurrentUser } from "@client/context/auth";
 import { hasSeveralGroups } from "@client/utils/access";
 import { addedBy, formatCents, nameOf } from "@client/utils/format";
@@ -29,6 +29,8 @@ export function EntryTable({ entries, onEdit, onDelete, editingId, isDeleting }:
   const showGroup = hasSeveralGroups(useCurrentUser());
   const { groups, members, categories } = useExpenses();
   const categoryName = useCategoryName();
+  const sourceName = useSourceName();
+  const { banks } = useExpenses();
   const editable = onEdit !== undefined && onDelete !== undefined;
 
   const columns = useMemo(
@@ -64,7 +66,7 @@ export function EntryTable({ entries, onEdit, onDelete, editingId, isDeleting }:
         sortFn: "basic",
         cell: ({ getValue }) => <Money cents={getValue()} format={formatCents} signed />,
       }),
-      column.accessor(e => t(`source.${e.source}`), {
+      column.accessor(e => sourceName(t, e), {
         id: "source",
         header: t("source.label"),
         enableSorting: true,
@@ -107,9 +109,9 @@ export function EntryTable({ entries, onEdit, onDelete, editingId, isDeleting }:
           ]
         : []),
     ],
-    // categoryName is rebuilt from `categories` on every render, so `categories` stands in for it.
+    // categoryName and sourceName are rebuilt on every render, so `categories` and `banks` stand in for them.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [t, groups, members, categories, showGroup, editable, onEdit, onDelete, isDeleting],
+    [t, groups, members, categories, banks, showGroup, editable, onEdit, onDelete, isDeleting],
   );
 
   return (

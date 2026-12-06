@@ -1,0 +1,104 @@
+import { api, errorCode, request, toCents } from "@client/api";
+import { queries, useSaveMutation } from "@client/queries";
+import { useI18n } from "@client/context/i18n";
+import { useCurrentUser } from "@client/context/auth";
+import { useExpenses } from "@client/context/expenses";
+import { todayText, useAppForm } from "@client/components/form";
+import { UserSelect } from "@client/components/UserSelect";
+import { defaultGroup, GroupSelect } from "@client/components/GroupSelect";
+import { MAX_NOTE_LENGTH } from "@shared/expenses";
+import type { BankTransfer } from "@arthurzakharov/family-budget-be-client";
+
+type Json = Parameters<typeof api.expenses.transfers.$post>[0]["json"];
+
+// Cash in the account selects, which need a string; the server gets `null`.
+const CASH = "cash";
+const toField = (accountId: string | null) => accountId ?? CASH;
+const fromField = (value: string) => (value === CASH ? null : value);
+
+type Props = {
+  editing: BankTransfer | null;
+  // Called after the server has saved the transfer
+  onSaved: (saved: BankTransfer) => void;
+};
+
+// Records money moved between bank accounts and cash (a withdrawal or a cash deposit), or
+// edits `editing` when given.
+export function TransferForm({ editing, onSaved }: Props) {
+  const { t } = useI18n();
+  const me = useCurrentUser();
+  const { groups, members, banks } = useExpenses();
+  const save = useSaveMutation(queries.bankTransfers, (json: Json) =>
+    request(
+      editing
+        ? api.expenses.transfers[":id"].$put({ param: { id: editing.id }, json })
+        : api.expenses.transfers.$post({ json }),
+    ),
+  );
+
+  const form = useAppForm({
+    defaultValues: {
+      userId: editing?.userId ?? "",
+      groupId: defaultGroup(me, editing?.groupId),
+      date: editing?.date ?? todayText(),
+      // A new transfer starts as a cash withdrawal from the first bank.
+      fromAccountId: editing ? toField(editing.fromAccountId) : (banks[0]?.id ?? ""),
+      toAccountId: editing ? toField(editing.toAccountId) : CASH,
+      amount: editing ? String(editing.amountCents / 100) : "",
+      note: editing?.note ?? "",
+    },
+    onSubmit: async ({ value }) => {
+      let saved;
+      try {
+        saved = await save.mutateAsync({
+          groupId: value.groupId,
+          date: value.date,
+          fromAccountId: fromField(value.fromAccountId),
+          toAccountId: fromField(value.toAccountId),
+          amountCents: toCents(value.amount),
+          note: value.note,
+          userId: value.userId || undefined,
+        });
+      } catch {
+        return; // shown from save.error
+      }
+      onSaved(saved);
+    },
+  });
+  const options = [...banks.map(b => ({ id: b.id, label: b.name })), { id: CASH, label: t("source.cash") }];
+
+  return (
+    <form.AppForm>
+      <form.ModalForm error={errorCode(save.error)} submitLabel={editing ? t("common.saveChanges") : t("transfers.add")}>
+        {me.role === "admin" && <form.AppField name="userId">{() => <UserSelect members={members} />}</form.AppField>}
+        <form.AppField name="groupId">{() => <GroupSelect groups={groups} />}</form.AppField>
+        <form.AppField name="fromAccountId">
+          {field => (
+            <field.SelectField label={t("transfers.from")} isRequired placeholder={t("transfers.select")} options={options} />
+          )}
+        </form.AppField>
+        <form.AppField name="toAccountId">
+          {field => (
+            <field.SelectField label={t("transfers.to")} isRequired placeholder={t("transfers.select")} options={options} />
+          )}
+        </form.AppField>
+        <form.AppField name="date">
+          {field => <field.DatePickerField label={t("common.date")} isRequired quickPicks />}
+        </form.AppField>
+        <form.AppField name="amount">
+          {field => <field.TextField label={t("transactions.amount")} type="number" required min="0.01" step="0.01" />}
+        </form.AppField>
+        <form.AppField name="note">
+          {field => (
+            <field.TextField
+              label={t("expenses.note")}
+              type="text"
+              maxLength={MAX_NOTE_LENGTH}
+              className="sm:col-span-2 lg:col-span-3"
+            />
+          )}
+        </form.AppField>
+      </form.ModalForm>
+    </form.AppForm>
+  );
+}

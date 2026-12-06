@@ -9,7 +9,7 @@ import { useCurrentUser } from "@client/context/auth";
 import { usePendingIds } from "@client/utils/pending";
 import { notify } from "@client/utils/notify";
 import { hasSeveralGroups } from "@client/utils/access";
-import { useCategoryName, useExpenses } from "@client/context/expenses";
+import { useCategoryName, useExpenses, useSourceName } from "@client/context/expenses";
 import { closedDialog, FormModal, todayText, type RecordDialog } from "@client/components/form";
 import { PlannedPaymentForm } from "@client/components/expenses/PlannedPaymentForm";
 import { RecordTable, recordColumns } from "@client/components/RecordTable";
@@ -30,8 +30,9 @@ export function Planned() {
   const { t } = useI18n();
   const me = useCurrentUser();
   const showGroup = hasSeveralGroups(me);
-  const { groups, categories } = useExpenses();
+  const { groups, categories, banks } = useExpenses();
   const categoryName = useCategoryName();
+  const sourceName = useSourceName();
   const payments = useQuery(queries.plannedPayments);
   // The next date of each payment: a yearly one comes within 13 months.
   const today = todayText();
@@ -108,7 +109,7 @@ export function Planned() {
           </div>
         ),
       }),
-      column.accessor(p => t(`source.${p.source}`), { id: "source", header: t("source.label") }),
+      column.accessor(p => sourceName(t, p), { id: "source", header: t("source.label") }),
       column.accessor(p => t(`planned.interval.${p.intervalMonths}`), { id: "repeats", header: t("planned.repeats") }),
       column.accessor("startDate", {
         header: t("planned.startDate"),
@@ -144,9 +145,9 @@ export function Planned() {
         ),
       }),
     ],
-    // categoryName is rebuilt from `categories` on every render, so `categories` stands in for it.
+    // categoryName and sourceName are rebuilt on every render, so `categories` and `banks` stand in for them.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [t, groups, categories, showGroup, deleting.isPending],
+    [t, groups, categories, banks, showGroup, deleting.isPending],
   );
 
   return (

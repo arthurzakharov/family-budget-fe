@@ -50,6 +50,12 @@ export const queries = {
     }),
   // Entries planned payments made that this user has not closed yet. Fetching them also makes
   // the entries of payments that came due, so the entry list is fetched again after them.
+  // The workspace's bank accounts, each saying whether a record uses it (then it cannot be deleted).
+  bankAccounts: queryOptions({ queryKey: ["expenses", "banks"], queryFn: () => request(api.expenses.banks.$get()) }),
+  bankTransfers: queryOptions({
+    queryKey: ["expenses", "transfers"],
+    queryFn: () => request(api.expenses.transfers.$get()),
+  }),
   notifications: queryOptions({ queryKey: ["notifications"], queryFn: () => request(api.notifications.$get()) }),
   savingsGoals: queryOptions({ queryKey: ["budget", "goals"], queryFn: () => request(api.budget.goals.$get()) }),
 

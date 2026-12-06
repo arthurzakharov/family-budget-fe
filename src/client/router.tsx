@@ -18,6 +18,8 @@ import { GroupTab as ExpensesGroupTab } from "@client/pages/expenses/GroupTab";
 import { Manage as ExpensesManage } from "@client/pages/expenses/Manage";
 import { Categories } from "@client/pages/expenses/Categories";
 import { Planned } from "@client/pages/expenses/Planned";
+import { Transfers } from "@client/pages/expenses/Transfers";
+import { Banks } from "@client/pages/expenses/Banks";
 import { Budget } from "@client/pages/budget/Budget";
 import { Deposit } from "@client/pages/deposit/Deposit";
 import { General } from "@client/pages/deposit/General";
@@ -166,6 +168,18 @@ const expensesPlannedRoute = createRoute({
   beforeLoad: editorGuard,
   component: Planned,
 });
+const expensesTransfersRoute = createRoute({
+  getParentRoute: () => expensesRoute,
+  path: "/transfers",
+  beforeLoad: editorGuard,
+  component: Transfers,
+});
+const expensesBanksRoute = createRoute({
+  getParentRoute: () => expensesRoute,
+  path: "/banks",
+  beforeLoad: adminGuard,
+  component: Banks,
+});
 const expensesCategoriesRoute = createRoute({
   getParentRoute: () => expensesRoute,
   path: "/categories",
@@ -197,7 +211,9 @@ const routeTree = rootRoute.addChildren([
       expensesGroupRoute,
       expensesManageRoute,
       expensesPlannedRoute,
+      expensesTransfersRoute,
       expensesCategoriesRoute,
+      expensesBanksRoute,
     ]),
     budgetRoute,
     depositRoute.addChildren([depositGeneralRoute, depositGroupRoute, depositManageRoute]),

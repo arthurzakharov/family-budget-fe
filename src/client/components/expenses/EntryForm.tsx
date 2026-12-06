@@ -24,7 +24,7 @@ type Props = {
 export function EntryForm({ editing, onSaved }: Props) {
   const { t } = useI18n();
   const me = useCurrentUser();
-  const { groups, members, categories } = useExpenses();
+  const { groups, members, categories, banks } = useExpenses();
   const categoryName = useCategoryName();
   const save = useSaveMutation(
     queries.expenseEntries,
@@ -49,6 +49,7 @@ export function EntryForm({ editing, onSaved }: Props) {
       date: editing?.date ?? todayText(),
       amount: editing ? String(editing.amountCents / 100) : "",
       source: (editing?.source ?? "bank") as MoneySource,
+      bankAccountId: editing?.bankAccountId ?? banks[0]?.id ?? "",
       note: editing?.note ?? "",
     },
     onSubmit: async ({ value }) => {
@@ -60,6 +61,7 @@ export function EntryForm({ editing, onSaved }: Props) {
           date: value.date,
           amountCents: toCents(value.amount),
           source: value.source,
+          bankAccountId: value.source === "bank" ? value.bankAccountId || null : null,
           note: value.note,
           userId: value.userId || undefined,
         });
@@ -70,6 +72,7 @@ export function EntryForm({ editing, onSaved }: Props) {
     },
   });
   const kind = useStore(form.store, state => state.values.kind);
+  const source = useStore(form.store, state => state.values.source);
   // A record keeps its category even after the admin hides it.
   const options = categories.filter(c => c.kind === kind && (!c.hidden || c.id === editing?.categoryId));
 
@@ -107,6 +110,9 @@ export function EntryForm({ editing, onSaved }: Props) {
           {field => <field.TextField label={t("transactions.amount")} type="number" required min="0.01" step="0.01" />}
         </form.AppField>
         <form.AppField name="source">{field => <SourceToggle field={field} />}</form.AppField>
+        {source === "bank" && (
+          <form.AppField name="bankAccountId">{field => <BankAccountField field={field} />}</form.AppField>
+        )}
         <form.AppField name="note">
           {field => (
             <field.TextField
@@ -119,6 +125,29 @@ export function EntryForm({ editing, onSaved }: Props) {
         </form.AppField>
       </form.ModalForm>
     </form.AppForm>
+  );
+}
+
+type SelectFieldApi = {
+  SelectField: (props: {
+    label: string;
+    isRequired?: boolean;
+    placeholder?: string;
+    options: { id: string; label: string }[];
+  }) => ReactNode;
+};
+
+// Which bank account the money went through; the admin keeps the list on the Banks tab.
+export function BankAccountField({ field }: { field: SelectFieldApi }) {
+  const { t } = useI18n();
+  const { banks } = useExpenses();
+  return (
+    <field.SelectField
+      label={t("banks.label")}
+      isRequired
+      placeholder={t(banks.length > 0 ? "banks.select" : "banks.noneYet")}
+      options={banks.map(b => ({ id: b.id, label: b.name }))}
+    />
   );
 }
 

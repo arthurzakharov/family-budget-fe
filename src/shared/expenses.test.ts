@@ -16,6 +16,7 @@ const entry = (over: Partial<ExpenseEntry>): ExpenseEntry => ({
   date: "2026-01-01",
   amountCents: 1000,
   source: "bank",
+  bankAccountId: "b1",
   note: "",
   plannedPaymentId: null,
   needsConfirmation: false,

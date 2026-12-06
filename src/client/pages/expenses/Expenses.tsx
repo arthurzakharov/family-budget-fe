@@ -5,8 +5,8 @@ import { SectionTabs } from "@client/components/SectionTabs";
 import { PageHeader } from "@client/components/ui";
 import { TablesLoading } from "@client/components/RecordTable";
 
-// The cash flow page (income and expenses): the same tabs as the deposit, plus planned payments
-// and the admin's category lists.
+// The cash flow page (income and expenses): the same tabs as the deposit, plus planned payments,
+// transfers between bank accounts, and the admin's category and bank lists.
 export function Expenses() {
   const { t } = useI18n();
   const { isLoading } = useExpenses();
@@ -28,8 +28,14 @@ function Tabs() {
     <SectionTabs
       section="expenses"
       groups={groups}
-      editorTabs={[{ to: "/expenses/planned", label: "planned.tab" }]}
-      adminTabs={[{ to: "/expenses/categories", label: "expenses.categories" }]}
+      editorTabs={[
+        { to: "/expenses/planned", label: "planned.tab" },
+        { to: "/expenses/transfers", label: "transfers.tab" },
+      ]}
+      adminTabs={[
+        { to: "/expenses/categories", label: "expenses.categories" },
+        { to: "/expenses/banks", label: "banks.tab" },
+      ]}
     />
   );
 }
