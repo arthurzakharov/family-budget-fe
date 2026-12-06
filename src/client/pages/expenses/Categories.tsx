@@ -70,9 +70,11 @@ export function Categories() {
               isDisabled={busy}
               onChange={visible => toggle(c, visible)}
             >
-              <Switch.Control>
-                <Switch.Thumb />
-              </Switch.Control>
+              <Switch.Content>
+                <Switch.Control>
+                  <Switch.Thumb />
+                </Switch.Control>
+              </Switch.Content>
             </Switch>
             {busy && <Spinner size="sm" aria-label={t("common.loading")} />}
           </div>

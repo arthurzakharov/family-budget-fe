@@ -65,9 +65,11 @@ export function Currencies() {
               isDisabled={busy || code === DEFAULT_CURRENCY || enabled.isPending}
               onChange={turnOn => toggle(code, turnOn)}
             >
-              <Switch.Control>
-                <Switch.Thumb />
-              </Switch.Control>
+              <Switch.Content>
+                <Switch.Control>
+                  <Switch.Thumb />
+                </Switch.Control>
+              </Switch.Content>
             </Switch>
             {busy && <Spinner size="sm" aria-label={t("common.loading")} />}
           </div>
