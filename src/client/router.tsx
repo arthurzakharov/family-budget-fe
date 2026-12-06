@@ -20,6 +20,7 @@ import { Categories } from "@client/pages/expenses/Categories";
 import { Planned } from "@client/pages/expenses/Planned";
 import { Transfers } from "@client/pages/expenses/Transfers";
 import { Banks } from "@client/pages/expenses/Banks";
+import { Currencies } from "@client/pages/expenses/Currencies";
 import { Budget } from "@client/pages/budget/Budget";
 import { Deposit } from "@client/pages/deposit/Deposit";
 import { General } from "@client/pages/deposit/General";
@@ -180,6 +181,12 @@ const expensesBanksRoute = createRoute({
   beforeLoad: adminGuard,
   component: Banks,
 });
+const expensesCurrenciesRoute = createRoute({
+  getParentRoute: () => expensesRoute,
+  path: "/currencies",
+  beforeLoad: adminGuard,
+  component: Currencies,
+});
 const expensesCategoriesRoute = createRoute({
   getParentRoute: () => expensesRoute,
   path: "/categories",
@@ -214,6 +221,7 @@ const routeTree = rootRoute.addChildren([
       expensesTransfersRoute,
       expensesCategoriesRoute,
       expensesBanksRoute,
+      expensesCurrenciesRoute,
     ]),
     budgetRoute,
     depositRoute.addChildren([depositGeneralRoute, depositGroupRoute, depositManageRoute]),

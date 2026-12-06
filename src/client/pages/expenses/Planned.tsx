@@ -47,7 +47,7 @@ export function Planned() {
   const { confirmDelete, dialog: confirmDialog } = useConfirmDelete();
 
   const open = (record: PlannedPayment | null) => setDialog({ open: true, record });
-  const describe = (p: PlannedPayment) => `${categoryName(t, p.categoryId)} · ${formatCents(p.amountCents)}`;
+  const describe = (p: PlannedPayment) => `${categoryName(t, p.categoryId)} · ${formatCents(p.amountCents, p.currency)}`;
   const name = (p: PlannedPayment) => (p.note ? `«${p.note}»` : `«${categoryName(t, p.categoryId)}»`);
 
   const onSaved = (p: PlannedPayment) => {
@@ -102,7 +102,7 @@ export function Planned() {
         sortFn: "basic",
         cell: ({ row, getValue }) => (
           <div className="flex flex-col items-start gap-0.5">
-            <Money cents={getValue()} format={formatCents} signed />
+            <Money cents={getValue()} format={c => formatCents(c, row.original.currency)} signed />
             <Chip size="sm" variant="soft" color={row.original.fixedAmount ? "default" : "warning"}>
               {t(row.original.fixedAmount ? "planned.fixed" : "planned.estimate")}
             </Chip>

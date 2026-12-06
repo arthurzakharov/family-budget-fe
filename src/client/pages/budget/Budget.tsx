@@ -51,7 +51,7 @@ export function Budget() {
     <>
       <PageHeader
         title={t("nav.budget")}
-        description={t("budget.description")}
+        description={`${t("budget.description")} ${t("currency.totalsInEur")}`}
         actions={
           <div className="flex flex-wrap items-end gap-3">
             {shownGroups.length > 1 && (
@@ -198,7 +198,7 @@ function UpcomingList({ month, groupId }: { month: string; groupId: string }) {
                     {u.date} · {sourceName(t, u)} · {t(u.fixedAmount ? "planned.fixed" : "planned.estimate")}
                   </div>
                 </div>
-                <Money cents={income ? u.amountCents : -u.amountCents} format={formatCents} signed />
+                <Money cents={income ? u.amountCents : -u.amountCents} format={c => formatCents(c, u.currency)} signed />
               </li>
             );
           })}

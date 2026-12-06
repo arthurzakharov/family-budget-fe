@@ -36,7 +36,7 @@ export function Manage() {
 
   // A record's category, amount and date, naming it in toasts
   const describe = (entry: ExpenseEntry) =>
-    `${categoryName(t, entry.categoryId)} · ${formatCents(entry.amountCents)} · ${entry.date}`;
+    `${categoryName(t, entry.categoryId)} · ${formatCents(entry.amountCents, entry.currency)} · ${entry.date}`;
 
   // The form has already put the saved record in the list.
   const onSaved = (entry: ExpenseEntry) => {
@@ -46,7 +46,7 @@ export function Manage() {
   };
 
   const onDelete = async (entry: ExpenseEntry) => {
-    const params = { category: categoryName(t, entry.categoryId), amount: formatCents(entry.amountCents), date: entry.date };
+    const params = { category: categoryName(t, entry.categoryId), amount: formatCents(entry.amountCents, entry.currency), date: entry.date };
     if (!(await confirmDelete(t("expenses.confirmDelete", params)))) return;
     try {
       await deleting.track(entry.id, () => remove.mutateAsync(entry.id));

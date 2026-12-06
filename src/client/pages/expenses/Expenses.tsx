@@ -6,7 +6,7 @@ import { PageHeader } from "@client/components/ui";
 import { TablesLoading } from "@client/components/RecordTable";
 
 // The cash flow page (income and expenses): the same tabs as the deposit, plus planned payments,
-// transfers between bank accounts, and the admin's category and bank lists.
+// transfers between bank accounts, and the admin's category, bank and currency lists.
 export function Expenses() {
   const { t } = useI18n();
   const { isLoading } = useExpenses();
@@ -35,6 +35,7 @@ function Tabs() {
       adminTabs={[
         { to: "/expenses/categories", label: "expenses.categories" },
         { to: "/expenses/banks", label: "banks.tab" },
+        { to: "/expenses/currencies", label: "currency.tab" },
       ]}
     />
   );

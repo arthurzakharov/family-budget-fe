@@ -2,7 +2,10 @@ import { api, errorCode, request, toCents } from "@client/api";
 import { queries, useSaveMutation } from "@client/queries";
 import { useI18n } from "@client/context/i18n";
 import { useCurrentUser } from "@client/context/auth";
-import { useExpenses } from "@client/context/expenses";
+import { useBankLabel, useExpenses } from "@client/context/expenses";
+import { useStore } from "@tanstack/react-form";
+import { CurrencyField } from "@client/components/expenses/EntryForm";
+import { DEFAULT_CURRENCY } from "@shared/currencies";
 import { todayText, useAppForm } from "@client/components/form";
 import { UserSelect } from "@client/components/UserSelect";
 import { defaultGroup, GroupSelect } from "@client/components/GroupSelect";
@@ -18,6 +21,9 @@ const fromField = (value: string) =>
   others.includes(value as TransferSide)
     ? { side: value as TransferSide, accountId: null }
     : { side: "bank" as const, accountId: value };
+// Whether a side is a bank account, which then fixes the currency.
+const hasBank = (value: { from: string; to: string }) =>
+  fromField(value.from).side === "bank" || fromField(value.to).side === "bank";
 
 type Props = {
   editing: BankTransfer | null;
@@ -49,6 +55,8 @@ export function TransferForm({ editing, onSaved }: Props) {
       from: editing ? toField(editing.fromSide, editing.fromAccountId) : (banks[0]?.id ?? ""),
       to: editing ? toField(editing.toSide, editing.toAccountId) : "crypto",
       amount: editing ? String(editing.amountCents / 100) : "",
+      // Only picked when no side is a bank account; otherwise the account's currency.
+      currency: editing?.currency ?? DEFAULT_CURRENCY,
       note: editing?.note ?? "",
     },
     onSubmit: async ({ value }) => {
@@ -61,6 +69,7 @@ export function TransferForm({ editing, onSaved }: Props) {
           fromAccountId: fromField(value.from).accountId,
           toSide: fromField(value.to).side,
           toAccountId: fromField(value.to).accountId,
+          ...(!hasBank(value) && { currency: value.currency }),
           amountCents: toCents(value.amount),
           note: value.note,
           userId: value.userId || undefined,
@@ -71,8 +80,10 @@ export function TransferForm({ editing, onSaved }: Props) {
       onSaved(saved);
     },
   });
+  const bankLabel = useBankLabel();
+  const withBank = useStore(form.store, state => hasBank(state.values));
   const options = [
-    ...banks.map(b => ({ id: b.id, label: b.name })),
+    ...banks.map(b => ({ id: b.id, label: bankLabel(b) })),
     ...others.map(side => ({ id: side, label: t(`transferSide.${side}`) })),
   ];
 
@@ -94,6 +105,9 @@ export function TransferForm({ editing, onSaved }: Props) {
         <form.AppField name="date">
           {field => <field.DatePickerField label={t("common.date")} isRequired quickPicks />}
         </form.AppField>
+        {!withBank && (
+          <form.AppField name="currency">{field => <CurrencyField field={field} keep={editing?.currency} />}</form.AppField>
+        )}
         <form.AppField name="amount">
           {field => <field.TextField label={t("transactions.amount")} type="number" required min="0.01" step="0.01" />}
         </form.AppField>

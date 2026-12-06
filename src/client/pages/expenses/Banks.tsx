@@ -11,7 +11,8 @@ import { closedDialog, FormModal, useAppForm, type RecordDialog } from "@client/
 import { RecordTable, recordColumns } from "@client/components/RecordTable";
 import { editingRow, Message, RowActions, Section } from "@client/components/ui";
 import { useConfirmDelete } from "@client/components/ConfirmDelete";
-import type { BankAccount } from "@arthurzakharov/family-budget-be-client";
+import { DEFAULT_CURRENCY } from "@shared/currencies";
+import type { BankAccount, CurrencyCode } from "@arthurzakharov/family-budget-be-client";
 
 const column = recordColumns<BankAccount>();
 
@@ -62,6 +63,7 @@ export function Banks() {
         </>
       ),
     }),
+    column.accessor("currency", { header: t("currency.label"), enableSorting: true, sortFn: "text" }),
     column.display({
       id: "actions",
       header: " ",
@@ -117,19 +119,21 @@ export function Banks() {
 }
 
 // Adds a bank account, or renames `editing` when given.
+// Its currency is picked once, when it is added; renaming keeps it.
 function BankForm({ editing, onSaved }: { editing: BankAccount | null; onSaved: (saved: BankAccount) => void }) {
   const { t } = useI18n();
-  const save = useSaveMutation(queries.bankAccounts, (json: { name: string }) =>
+  const currencies = useQuery(queries.currencies).data ?? [DEFAULT_CURRENCY];
+  const save = useSaveMutation(queries.bankAccounts, (json: { name: string; currency?: CurrencyCode }) =>
     request(
       editing ? api.expenses.banks[":id"].$put({ param: { id: editing.id }, json }) : api.expenses.banks.$post({ json }),
     ),
   );
   const form = useAppForm({
-    defaultValues: { name: editing?.name ?? "" },
+    defaultValues: { name: editing?.name ?? "", currency: editing?.currency ?? DEFAULT_CURRENCY },
     onSubmit: async ({ value }) => {
       let saved;
       try {
-        saved = await save.mutateAsync(value);
+        saved = await save.mutateAsync(editing ? { name: value.name } : value);
       } catch {
         return; // shown from save.error
       }
@@ -143,6 +147,19 @@ function BankForm({ editing, onSaved }: { editing: BankAccount | null; onSaved: 
         <form.AppField name="name">
           {field => <field.TextField label={t("banks.name")} type="text" required autoFocus maxLength={100} />}
         </form.AppField>
+        {editing ? (
+          <p className="text-sm text-muted">{t("banks.currencyFixed", { currency: editing.currency })}</p>
+        ) : (
+          <form.AppField name="currency">
+            {field => (
+              <field.SelectField
+                label={t("currency.label")}
+                isRequired
+                options={currencies.map(c => ({ id: c, label: c }))}
+              />
+            )}
+          </form.AppField>
+        )}
       </form.ModalForm>
     </form.AppForm>
   );

@@ -12,6 +12,7 @@ const tx = (over: Partial<CryptoTransaction>): CryptoTransaction => ({
   amount: 1,
   price: 100,
   fee: 0,
+  currency: "EUR",
   ...over,
 });
 

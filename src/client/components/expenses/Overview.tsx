@@ -8,6 +8,7 @@ import { EntryTable } from "@client/components/expenses/EntryTable";
 import { Section, Stat, StatGrid } from "@client/components/ui";
 import { formatCents } from "@client/utils/format";
 import { summarizeEntries } from "@shared/expenses";
+import { inDefaultCurrency } from "@shared/currencies";
 
 // Read-only view of income and expenses, narrowed to some groups.
 export function Overview({ groupIds }: { groupIds: string[] }) {
@@ -20,9 +21,12 @@ export function Overview({ groupIds }: { groupIds: string[] }) {
     return <NoRecords icon={Receipt} title="empty.expenses" manage="/expenses/manage" />;
   }
   const summary = summarizeEntries(shown, categories, groupIds);
+  // Totals are in euros; other currencies wait for exchange rates.
+  const otherCurrencies = shown.some(e => !inDefaultCurrency(e));
 
   return (
     <>
+      {otherCurrencies && <p className="mb-4 text-sm text-muted">{t("currency.totalsInEur")}</p>}
       <StatGrid>
         <Stat label={t("expenses.income")} value={formatCents(summary.income)} tone="success" />
         <Stat label={t("expenses.expenses")} value={formatCents(summary.expenses)} tone="danger" />

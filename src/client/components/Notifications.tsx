@@ -91,7 +91,7 @@ function NotificationRow({ entry, onClose, isClosing }: { entry: ExpenseEntry; o
     } catch {
       return; // shown from confirm.error
     }
-    notify.updated(t("notifications.confirmed"), `${categoryName(t, entry.categoryId)} · ${formatCents(toCents(amount))}`);
+    notify.updated(t("notifications.confirmed"), `${categoryName(t, entry.categoryId)} · ${formatCents(toCents(amount), entry.currency)}`);
     onClose();
   };
 
@@ -131,7 +131,7 @@ function NotificationRow({ entry, onClose, isClosing }: { entry: ExpenseEntry; o
         </div>
       ) : (
         <div className="flex items-center gap-3">
-          <Money cents={income ? entry.amountCents : -entry.amountCents} format={formatCents} signed />
+          <Money cents={income ? entry.amountCents : -entry.amountCents} format={c => formatCents(c, entry.currency)} signed />
           <Button variant="ghost" onPress={onClose} isPending={isClosing}>
             <Xmark className="size-4" />
             {t("notifications.close")}

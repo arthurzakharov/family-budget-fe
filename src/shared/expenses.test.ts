@@ -15,6 +15,7 @@ const entry = (over: Partial<ExpenseEntry>): ExpenseEntry => ({
   categoryId: "groceries",
   date: "2026-01-01",
   amountCents: 1000,
+  currency: "EUR",
   source: "bank",
   bankAccountId: "b1",
   note: "",
@@ -30,6 +31,8 @@ test("summary splits income and expenses per category and group, in cents", () =
       entry({ amountCents: 20 }),
       entry({ categoryId: "salary", amountCents: 100000, groupId: "g2" }),
       entry({ categoryId: "c1", amountCents: 500 }),
+      // Totals are in euros until there are exchange rates.
+      entry({ amountCents: 99999, currency: "UAH" }),
     ],
     categories,
     ["g1", "g2", "g3"],

@@ -64,7 +64,9 @@ export function EntryTable({ entries, onEdit, onDelete, editingId, isDeleting }:
         header: t("transactions.amount"),
         enableSorting: true,
         sortFn: "basic",
-        cell: ({ getValue }) => <Money cents={getValue()} format={formatCents} signed />,
+        cell: ({ row, getValue }) => (
+          <Money cents={getValue()} format={c => formatCents(c, row.original.currency)} signed />
+        ),
       }),
       column.accessor(e => sourceName(t, e), {
         id: "source",

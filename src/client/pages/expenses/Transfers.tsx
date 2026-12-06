@@ -40,7 +40,7 @@ export function Transfers() {
   const toName = (tr: BankTransfer) => sideName(t, tr.toSide, tr.toAccountId);
   const open = (record: BankTransfer | null) => setDialog({ open: true, record });
   const describe = (tr: BankTransfer) =>
-    `${fromName(tr)} → ${toName(tr)} · ${formatCents(tr.amountCents)} · ${tr.date}`;
+    `${fromName(tr)} → ${toName(tr)} · ${formatCents(tr.amountCents, tr.currency)} · ${tr.date}`;
 
   const onSaved = (tr: BankTransfer) => {
     if (dialog.record) notify.updated(t("transfers.updated"), describe(tr));
@@ -83,7 +83,7 @@ export function Transfers() {
         header: t("transactions.amount"),
         enableSorting: true,
         sortFn: "basic",
-        cell: ({ getValue }) => <Money cents={getValue()} format={formatCents} />,
+        cell: ({ row, getValue }) => <Money cents={getValue()} format={c => formatCents(c, row.original.currency)} />,
       }),
       column.accessor("note", { header: t("expenses.note"), meta: { className: "text-muted" } }),
       column.display({

@@ -50,6 +50,8 @@ export const queries = {
     }),
   // Entries planned payments made that this user has not closed yet. Fetching them also makes
   // the entries of payments that came due, so the entry list is fetched again after them.
+  // The currencies new bank accounts and cash records can be in; EUR always among them.
+  currencies: queryOptions({ queryKey: ["currencies"], queryFn: () => request(api.currencies.$get()) }),
   // The workspace's bank accounts, each saying whether a record uses it (then it cannot be deleted).
   bankAccounts: queryOptions({ queryKey: ["expenses", "banks"], queryFn: () => request(api.expenses.banks.$get()) }),
   bankTransfers: queryOptions({

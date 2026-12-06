@@ -15,6 +15,7 @@ const entry = (over: Partial<ExpenseEntry>): ExpenseEntry => ({
   categoryId: "groceries",
   date: "2026-03-05",
   amountCents: 1000,
+  currency: "EUR",
   source: "bank",
   bankAccountId: "b1",
   note: "",
@@ -28,6 +29,7 @@ const upcoming = (over: Partial<UpcomingPayment>): UpcomingPayment => ({
   groupId: "g1",
   categoryId: "housing",
   amountCents: 90000,
+  currency: "EUR",
   fixedAmount: true,
   source: "bank",
   bankAccountId: "b1",
@@ -65,11 +67,14 @@ test("free money is spread over the days left in the month", () => {
       // Other months and groups do not count.
       entry({ date: "2026-02-28", amountCents: 7777 }),
       entry({ groupId: "g2", amountCents: 7777 }),
+      // Until there are exchange rates, nor does money in other currencies.
+      entry({ currency: "UAH", amountCents: 7777 }),
     ],
     upcoming: [
       upcoming({}),
       upcoming({ categoryId: "salary", amountCents: 20000, date: "2026-03-20" }),
       upcoming({ date: "2026-04-30" }),
+      upcoming({ currency: "UAH" }),
     ],
     goals: [{ groupId: "g1", month: "2026-01", amountCents: 50000 }],
   });

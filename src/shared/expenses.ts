@@ -1,3 +1,4 @@
+import { inDefaultCurrency } from "@shared/currencies";
 import type { Category, CategoryKind, ExpenseEntry, IntervalMonths, MoneySource } from "@arthurzakharov/family-budget-be-client";
 
 // How often a planned payment can repeat, in months.
@@ -30,7 +31,7 @@ export type EntrySummary = Totals & {
   byGroup: Record<string, Totals>;
 };
 
-// Adds up income and expenses, in total, per category and per group. Amounts are whole
+// Adds up income and expenses (in the default currency only), in total, per category and per group. Amounts are whole
 // cents, so the sums are exact.
 // `groupIds` lists groups to report even when they have no records yet.
 export function summarizeEntries(
@@ -50,6 +51,7 @@ export function summarizeEntries(
   };
 
   for (const e of entries) {
+    if (!inDefaultCurrency(e)) continue;
     add(total, e);
     add((byGroup[e.groupId] ??= zero()), e);
     byCategory[e.categoryId] = (byCategory[e.categoryId] ?? 0) + e.amountCents;

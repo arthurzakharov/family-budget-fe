@@ -7,7 +7,8 @@ import { useCategoryName, useExpenses } from "@client/context/expenses";
 import { todayText, useAppForm } from "@client/components/form";
 import { UserSelect } from "@client/components/UserSelect";
 import { defaultGroup, GroupSelect } from "@client/components/GroupSelect";
-import { BankAccountField, SourceToggle } from "@client/components/expenses/EntryForm";
+import { BankAccountField, CurrencyField, SourceToggle } from "@client/components/expenses/EntryForm";
+import { DEFAULT_CURRENCY } from "@shared/currencies";
 import { intervals, kindOf, MAX_NOTE_LENGTH } from "@shared/expenses";
 import type { CategoryKind, IntervalMonths, MoneySource, PlannedPayment } from "@arthurzakharov/family-budget-be-client";
 
@@ -49,6 +50,8 @@ export function PlannedPaymentForm({ editing, onSaved }: Props) {
       fixedAmount: editing?.fixedAmount ?? true,
       source: (editing?.source ?? "bank") as MoneySource,
       bankAccountId: editing?.bankAccountId ?? banks[0]?.id ?? "",
+      // Only cash picks its currency; bank money is in its account's.
+      currency: editing?.currency ?? DEFAULT_CURRENCY,
       note: editing?.note ?? "",
       startDate: editing?.startDate ?? todayText(),
       intervalMonths: String(editing?.intervalMonths ?? 1),
@@ -64,6 +67,7 @@ export function PlannedPaymentForm({ editing, onSaved }: Props) {
           fixedAmount: value.fixedAmount,
           source: value.source,
           bankAccountId: value.source === "bank" ? value.bankAccountId || null : null,
+          ...(value.source === "cash" && { currency: value.currency }),
           note: value.note,
           startDate: value.startDate,
           // The select only offers allowed intervals.
@@ -114,8 +118,10 @@ export function PlannedPaymentForm({ editing, onSaved }: Props) {
         </form.AppField>
         <form.AppField name="fixedAmount">{field => <field.CheckboxField label={t("planned.fixedAmount")} />}</form.AppField>
         <form.AppField name="source">{field => <SourceToggle field={field} />}</form.AppField>
-        {source === "bank" && (
+        {source === "bank" ? (
           <form.AppField name="bankAccountId">{field => <BankAccountField field={field} />}</form.AppField>
+        ) : (
+          <form.AppField name="currency">{field => <CurrencyField field={field} keep={editing?.currency} />}</form.AppField>
         )}
         <form.AppField name="intervalMonths">
           {field => (

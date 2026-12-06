@@ -1,4 +1,5 @@
 import type { Category, ExpenseEntry, SavingsGoal, UpcomingPayment } from "@arthurzakharov/family-budget-be-client";
+import { inDefaultCurrency } from "@shared/currencies";
 import { kindOf } from "@shared/expenses";
 
 // Months are "YYYY-MM", days "YYYY-MM-DD"; both compare and sort as text.
@@ -68,7 +69,7 @@ export function monthBudget({ month, today, groupId, categories, entries, upcomi
   let income = 0;
   let spent = 0;
   for (const e of entries) {
-    if (e.groupId !== groupId || monthOf(e.date) !== month) continue;
+    if (e.groupId !== groupId || monthOf(e.date) !== month || !inDefaultCurrency(e)) continue;
     if (isIncome(e.categoryId)) income += e.amountCents;
     else spent += e.amountCents;
   }
@@ -76,7 +77,7 @@ export function monthBudget({ month, today, groupId, categories, entries, upcomi
   let plannedIncome = 0;
   let plannedSpending = 0;
   for (const u of upcoming) {
-    if (u.groupId !== groupId || monthOf(u.date) !== month) continue;
+    if (u.groupId !== groupId || monthOf(u.date) !== month || !inDefaultCurrency(u)) continue;
     if (isIncome(u.categoryId)) plannedIncome += u.amountCents;
     else plannedSpending += u.amountCents;
   }
