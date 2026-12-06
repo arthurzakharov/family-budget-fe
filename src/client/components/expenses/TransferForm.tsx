@@ -11,8 +11,8 @@ import type { BankTransfer, TransferSide } from "@arthurzakharov/family-budget-b
 
 type Json = Parameters<typeof api.expenses.transfers.$post>[0]["json"];
 
-// A side as one select value: a bank account's id, or "cash" or "crypto".
-const others: TransferSide[] = ["cash", "crypto"];
+// A side as one select value: a bank account's id, or "cash", "crypto" or "deposit".
+const others: TransferSide[] = ["cash", "crypto", "deposit"];
 const toField = (side: TransferSide, accountId: string | null) => (side === "bank" ? (accountId ?? "") : side);
 const fromField = (value: string) =>
   others.includes(value as TransferSide)
@@ -25,8 +25,8 @@ type Props = {
   onSaved: (saved: BankTransfer) => void;
 };
 
-// Records money moved between bank accounts, cash and crypto in any direction (a withdrawal,
-// money sent to crypto, a crypto payout...), or edits `editing` when given.
+// Records money moved between bank accounts, cash, crypto and the deposit in any direction (a
+// withdrawal, money sent to crypto, put into the deposit...), or edits `editing` when given.
 export function TransferForm({ editing, onSaved }: Props) {
   const { t } = useI18n();
   const me = useCurrentUser();

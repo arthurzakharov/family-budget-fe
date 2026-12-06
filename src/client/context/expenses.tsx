@@ -38,7 +38,7 @@ export function useCategoryName() {
   };
 }
 
-// A transfer side's name: its bank account's, or "Cash" or "Crypto".
+// A transfer side's name: its bank account's, or "Cash", "Crypto" or "Deposit".
 export function useTransferSideName() {
   const { banks } = useExpenses();
   return (t: (key: string) => string, side: TransferSide, accountId: string | null) =>

@@ -20,7 +20,7 @@ import type { BankTransfer } from "@arthurzakharov/family-budget-be-client";
 
 const column = recordColumns<BankTransfer>();
 
-// Money moved between the family's bank accounts, cash and crypto, in any direction. It is neither income nor expense, so the cash
+// Money moved between the family's bank accounts, cash, crypto and the deposit, in any direction. It is neither income nor expense, so the cash
 // flow totals leave it out. Only for admins and contributors, within the groups they may see.
 export function Transfers() {
   const { t } = useI18n();
