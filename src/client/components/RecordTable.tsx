@@ -1,5 +1,6 @@
 // A list of records (transactions, expense entries...) driven by TanStack Table and drawn with
-// HeroUI's Table: click a column header to sort, and long lists are split into pages.
+// HeroUI's Table: click a column header to sort, and long lists are split into pages. Rows with
+// details (see `renderDetails`) open and close like an accordion.
 import { createContext, useContext, useState, type ReactNode } from "react";
 import {
   createColumnHelper,
@@ -17,7 +18,8 @@ import {
   type RowData,
   type SortingState,
 } from "@tanstack/react-table";
-import { Pagination, Table, type SortDescriptor } from "@heroui/react";
+import { Button, Pagination, Table, type SortDescriptor } from "@heroui/react";
+import { ChevronDown } from "@gravity-ui/icons";
 import { useI18n } from "@client/context/i18n";
 import { DataTable, Money } from "@client/components/ui";
 
@@ -92,6 +94,9 @@ type Props<T extends RowData> = {
   initialSorting?: SortingState;
   // Short summaries show every row; lists that grow are split into pages.
   paged?: boolean;
+  // More about a record, shown under its row once it is opened (by its chevron or by clicking
+  // the row). Like cell templates, it is called, not mounted, so it must not use hooks.
+  renderDetails?: (record: T) => ReactNode;
 };
 
 export function RecordTable<T extends RowData>({
@@ -104,7 +109,17 @@ export function RecordTable<T extends RowData>({
   footer,
   initialSorting = [],
   paged = true,
+  renderDetails,
 }: Props<T>) {
+  const { t } = useI18n();
+  // Ids of the rows that are open.
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
+  const toggle = (id: string) =>
+    setExpanded(open => {
+      const next = new Set(open);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
   const [sorting, setSorting] = useState<SortingState>(initialSorting);
   const [pagination, setPagination] = useState<PaginationState>({
     pageIndex: 0,
@@ -154,7 +169,11 @@ export function RecordTable<T extends RowData>({
         isLoading={isLoading}
         sortDescriptor={sortDescriptor}
         onSortChange={onSortChange}
-        columns={headers.map(header => {
+        columns={[
+          ...(renderDetails
+            ? [<Table.Column key="expand" id="expand" aria-label={t("table.details")} className="w-10" />]
+            : []),
+          ...headers.map(header => {
           const { meta } = header.column.columnDef;
           const title = render(header.column.columnDef.header, header.getContext());
           return header.column.getCanSort() ? (
@@ -180,17 +199,55 @@ export function RecordTable<T extends RowData>({
               {title}
             </Table.Column>
           );
-        })}
+          }),
+        ]}
       >
-        {rows.map(row => (
-          <Table.Row key={row.id} id={row.id} className={rowClassName?.(row.original)}>
-            {row.getAllCells().map(cell => (
-              <Table.Cell key={cell.id} className={cell.column.columnDef.meta?.className}>
-                {render(cell.column.columnDef.cell, cell.getContext())}
+        {rows.flatMap(row => {
+          const isOpen = renderDetails !== undefined && expanded.has(row.id);
+          const cells = row.getAllCells().map(cell => (
+            <Table.Cell key={cell.id} className={cell.column.columnDef.meta?.className}>
+              {render(cell.column.columnDef.cell, cell.getContext())}
+            </Table.Cell>
+          ));
+          if (!renderDetails) {
+            return [
+              <Table.Row key={row.id} id={row.id} className={rowClassName?.(row.original)}>
+                {cells}
+              </Table.Row>,
+            ];
+          }
+          return [
+            <Table.Row
+              key={row.id}
+              id={row.id}
+              className={`cursor-pointer ${rowClassName?.(row.original) ?? ""}`}
+              onAction={() => toggle(row.id)}
+            >
+              <Table.Cell key="expand">
+                <Button
+                  isIconOnly
+                  size="sm"
+                  variant="ghost"
+                  aria-label={t(isOpen ? "table.collapse" : "table.expand")}
+                  aria-expanded={isOpen}
+                  onPress={() => toggle(row.id)}
+                >
+                  <ChevronDown className={`size-4 transition-transform ${isOpen ? "rotate-180" : ""}`} />
+                </Button>
               </Table.Cell>
-            ))}
-          </Table.Row>
-        ))}
+              {cells}
+            </Table.Row>,
+            ...(isOpen
+              ? [
+                  <Table.Row key={`${row.id}:details`} id={`${row.id}:details`} className={rowClassName?.(row.original)}>
+                    <Table.Cell key="details" colSpan={headers.length + 1} className="bg-default/40">
+                      {renderDetails(row.original)}
+                    </Table.Cell>
+                  </Table.Row>,
+                ]
+              : []),
+          ];
+        })}
         {!isLoading && data.length > 0 && footer}
       </DataTable>
       {!isLoading && pageCount > 1 && (

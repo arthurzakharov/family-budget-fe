@@ -10,9 +10,9 @@ import { useCategoryName, useExpenses } from "@client/context/expenses";
 import { closedDialog, FormModal, type RecordDialog } from "@client/components/form";
 import { EntryForm } from "@client/components/expenses/EntryForm";
 import { ImportForm } from "@client/components/expenses/ImportForm";
-import { EntryTable } from "@client/components/expenses/EntryTable";
+import { EntryRecords } from "@client/components/expenses/EntryRecords";
 import { formatCents } from "@client/utils/format";
-import { Message, Section } from "@client/components/ui";
+import { Message } from "@client/components/ui";
 import { useAccountsNeeded } from "@client/components/expenses/AccountsNeeded";
 import { useConfirmDelete } from "@client/components/ConfirmDelete";
 import type { ExpenseEntry } from "@arthurzakharov/family-budget-be-client";
@@ -64,10 +64,14 @@ export function Manage() {
   return (
     <>
       {notice}
-      <Section
-        title={t("expenses.records")}
+      <EntryRecords
+        entries={entries}
+        onEdit={open}
+        onDelete={onDelete}
+        isDeleting={deleting.isPending}
+        editingId={dialog.open ? dialog.record?.id : undefined}
         actions={
-          <div className="flex flex-wrap gap-2">
+          <>
             <Button variant="secondary" isDisabled={missing} onPress={() => setImporting(true)}>
               <FileArrowUp className="size-4" />
               {t("import.open")}
@@ -76,18 +80,11 @@ export function Manage() {
               <Plus className="size-4" />
               {t("expenses.add")}
             </Button>
-          </div>
+          </>
         }
       >
         <Message error={errorCode(remove.error)} />
-        <EntryTable
-          entries={entries}
-          onEdit={open}
-          onDelete={onDelete}
-          isDeleting={deleting.isPending}
-          editingId={dialog.open ? dialog.record?.id : undefined}
-        />
-      </Section>
+      </EntryRecords>
 
       <FormModal
         isOpen={dialog.open}

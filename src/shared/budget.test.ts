@@ -24,6 +24,8 @@ const entry = (over: Partial<ExpenseEntry>): ExpenseEntry => ({
   placeId: null,
   plannedPaymentId: null,
   needsConfirmation: false,
+  startedAt: null,
+  completedAt: null,
   ...over,
 });
 

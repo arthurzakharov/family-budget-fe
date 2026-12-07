@@ -72,3 +72,23 @@ export function summarizeEntries(
 
   return { ...total, byCategory, byGroup, unconverted };
 }
+
+// Years to pick records from, newest first: this year (or a later one a record is dated in) down to
+// the year of the oldest record. `month` is "YYYY-MM".
+export function recordYears(entries: { date: string }[], month: string): number[] {
+  const thisYear = Number(month.slice(0, 4));
+  const years = entries.map(e => Number(e.date.slice(0, 4)));
+  const newest = Math.max(thisYear, ...years);
+  const oldest = Math.min(thisYear, ...years);
+  return Array.from({ length: newest - oldest + 1 }, (_, i) => newest - i);
+}
+
+// The records of one month ("YYYY-MM"), newest first: by day, then by when the bank completed (or
+// started) them, then the last added first.
+export function monthRecords(entries: ExpenseEntry[], month: string): ExpenseEntry[] {
+  const moment = (e: ExpenseEntry) => e.completedAt ?? e.startedAt ?? "";
+  return entries
+    .filter(e => e.date.startsWith(`${month}-`))
+    .reverse()
+    .sort((a, b) => b.date.localeCompare(a.date) || moment(b).localeCompare(moment(a)));
+}

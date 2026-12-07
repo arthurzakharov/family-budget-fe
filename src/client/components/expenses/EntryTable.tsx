@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { Fragment, useMemo, type ReactNode } from "react";
 import { Chip } from "@heroui/react";
 import { useI18n } from "@client/context/i18n";
 import { useCategoryName, useExpenses, usePlaceName, useSourceName } from "@client/context/expenses";
@@ -12,6 +12,8 @@ import type { ExpenseEntry } from "@arthurzakharov/family-budget-be-client";
 
 type Props = {
   entries: ExpenseEntry[];
+  // Shown when there are no records
+  emptyText?: string;
   // Show Edit and Delete buttons on each row when given
   onEdit?: (entry: ExpenseEntry) => void;
   onDelete?: (entry: ExpenseEntry) => void;
@@ -22,10 +24,12 @@ type Props = {
 
 const column = recordColumns<ExpenseEntry>();
 
-// Sortable, paged list of income and expense records. Expenses show as negative amounts.
-export function EntryTable({ entries, onEdit, onDelete, editingId, isDeleting }: Props) {
+// Sortable, paged list of income and expense records, in the order given until a header is
+// clicked. Expenses show as negative amounts. Each row opens to show the rest: the bank's times,
+// the kind, who added it, its group and note.
+export function EntryTable({ entries, emptyText, onEdit, onDelete, editingId, isDeleting }: Props) {
   const { t } = useI18n();
-  // A user in one group always sees that group, so the column would say nothing.
+  // A user in one group always sees that group, so it would say nothing.
   const showGroup = hasSeveralGroups(useCurrentUser());
   const { groups, members, categories } = useExpenses();
   const categoryName = useCategoryName();
@@ -36,37 +40,30 @@ export function EntryTable({ entries, onEdit, onDelete, editingId, isDeleting }:
 
   const columns = useMemo(
     () => [
-      ...(showGroup
-        ? [column.accessor(e => nameOf(groups, e.groupId), { id: "group", header: t("transactions.group"), enableSorting: true, sortFn: "text" })]
-        : []),
-      column.display({ id: "addedBy", header: t("common.addedBy"), cell: ({ row }) => addedBy(members, row.original.userId, t) }),
-      column.display({
-        id: "type",
-        header: t("transactions.type"),
-        cell: ({ row }) => {
-          const income = row.original.kind === "income";
-          return (
-            <Chip size="sm" color={income ? "success" : "danger"} variant="soft">
-              {t(income ? "type.income" : "type.expense")}
-            </Chip>
-          );
-        },
-      }),
       column.accessor(e => categoryName(t, e.categoryId), {
         id: "category",
         header: t("expenses.category"),
         enableSorting: true,
         sortFn: "text",
         meta: { isRowHeader: true },
-        // Imported records wait for the admin to give their place a category.
-        cell: ({ row, getValue }) =>
-          row.original.categoryId === null ? (
-            <Chip size="sm" color="warning" variant="soft">
-              {getValue()}
-            </Chip>
-          ) : (
-            getValue()
-          ),
+        // Imported records wait for the admin to give their place a category; estimated amounts
+        // wait for a confirmation.
+        cell: ({ row, getValue }) => (
+          <div className="flex flex-wrap items-center gap-1">
+            {row.original.categoryId === null ? (
+              <Chip size="sm" color="warning" variant="soft">
+                {getValue()}
+              </Chip>
+            ) : (
+              getValue()
+            )}
+            {row.original.needsConfirmation && (
+              <Chip size="sm" color="warning" variant="soft">
+                {t("expenses.unconfirmed")}
+              </Chip>
+            )}
+          </div>
+        ),
       }),
       column.accessor(e => placeName(e.placeId), {
         id: "place",
@@ -90,26 +87,6 @@ export function EntryTable({ entries, onEdit, onDelete, editingId, isDeleting }:
         enableSorting: true,
         sortFn: "text",
       }),
-      column.display({
-        id: "note",
-        header: t("expenses.note"),
-        cell: ({ row }) => (
-          <div className="flex flex-wrap items-center gap-1 text-muted">
-            {row.original.needsConfirmation ? (
-              <Chip size="sm" color="warning" variant="soft">
-                {t("expenses.unconfirmed")}
-              </Chip>
-            ) : (
-              row.original.plannedPaymentId !== null && (
-                <Chip size="sm" variant="soft">
-                  {t("expenses.planned")}
-                </Chip>
-              )
-            )}
-            {row.original.note}
-          </div>
-        ),
-      }),
       ...(editable
         ? [
             column.display({
@@ -130,17 +107,57 @@ export function EntryTable({ entries, onEdit, onDelete, editingId, isDeleting }:
     // categoryName, sourceName and placeName are rebuilt on every render, so `categories`, `accounts` and
     // `places` stand in for them.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [t, groups, members, categories, accounts, places, showGroup, editable, onEdit, onDelete, isDeleting],
+    [t, categories, accounts, places, editable, onEdit, onDelete, isDeleting],
   );
+
+  // The rest of a record, under its row. Only what it has: no times for records added by hand,
+  // no note when there is none.
+  const details = (e: ExpenseEntry) => {
+    const income = e.kind === "income";
+    const items: [string, ReactNode][] = [
+      ...(e.startedAt ? [[t("expenses.startedAt"), e.startedAt] as [string, ReactNode]] : []),
+      ...(e.completedAt ? [[t("expenses.completedAt"), e.completedAt] as [string, ReactNode]] : []),
+      [
+        t("transactions.type"),
+        <Chip size="sm" color={income ? "success" : "danger"} variant="soft">
+          {t(income ? "type.income" : "type.expense")}
+        </Chip>,
+      ],
+      [t("common.addedBy"), addedBy(members, e.userId, t)],
+      ...(showGroup ? [[t("transactions.group"), nameOf(groups, e.groupId)] as [string, ReactNode]] : []),
+      ...(e.plannedPaymentId !== null
+        ? [
+            [
+              t("expenses.planned"),
+              <Chip size="sm" variant="soft">
+                {t(e.needsConfirmation ? "expenses.unconfirmed" : "expenses.planned")}
+              </Chip>,
+            ] as [string, ReactNode],
+          ]
+        : []),
+      ...(e.note ? [[t("expenses.note"), e.note] as [string, ReactNode]] : []),
+    ];
+    return (
+      <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-1 py-1 text-sm whitespace-normal">
+        {items.map(([label, value]) => (
+          <Fragment key={label}>
+            <dt className="text-muted">{label}</dt>
+            <dd>{value}</dd>
+          </Fragment>
+        ))}
+      </dl>
+    );
+  };
 
   return (
     <RecordTable
       label={t("expenses.records")}
-      emptyText={t("expenses.empty")}
+      emptyText={emptyText ?? t("expenses.empty")}
       data={entries}
       columns={columns}
       getRowId={e => e.id}
       rowClassName={e => editingRow(e.id === editingId)}
+      renderDetails={details}
     />
   );
 }

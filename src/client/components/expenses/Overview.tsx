@@ -4,7 +4,7 @@ import { NoRecords } from "@client/components/NoRecords";
 import { useExpenses } from "@client/context/expenses";
 import { CategoryTotalsTable } from "@client/components/expenses/CategoryTotalsTable";
 import { GroupTotalsTable } from "@client/components/expenses/GroupTotalsTable";
-import { EntryTable } from "@client/components/expenses/EntryTable";
+import { EntryRecords } from "@client/components/expenses/EntryRecords";
 import { CurrencyNote, Section, Stat, StatGrid } from "@client/components/ui";
 import { summarizeEntries } from "@shared/expenses";
 import { useMoney } from "@client/context/currency";
@@ -45,9 +45,7 @@ export function Overview({ groupIds }: { groupIds: string[] }) {
         )}
       </div>
 
-      <Section title={t("expenses.records")}>
-        <EntryTable entries={shown} />
-      </Section>
+      <EntryRecords entries={shown} />
     </>
   );
 }
