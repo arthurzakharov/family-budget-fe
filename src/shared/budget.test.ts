@@ -20,6 +20,7 @@ const entry = (over: Partial<ExpenseEntry>): ExpenseEntry => ({
   source: "bank",
   accountId: "b1",
   note: "",
+  placeId: null,
   plannedPaymentId: null,
   needsConfirmation: false,
   ...over,

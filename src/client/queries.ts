@@ -40,6 +40,9 @@ export const queries = {
     queryFn: () => request(api.expenses.categories.$get()),
   }),
   expenseEntries: queryOptions({ queryKey: ["expenses", "entries"], queryFn: () => request(api.expenses.entries.$get()) }),
+  // Where money is spent or comes from, with the categories they suggest. Saving a record can add
+  // a place or teach it a category, so the list is fetched again after records change.
+  places: queryOptions({ queryKey: ["expenses", "places"], queryFn: () => request(api.expenses.places.$get()) }),
   plannedPayments: queryOptions({ queryKey: ["expenses", "planned"], queryFn: () => request(api.expenses.planned.$get()) }),
   // Planned payments still to come between two days; the server works them out from the
   // planned payments, so it is fetched again when they change.
@@ -117,12 +120,19 @@ export function useDeleteMutation<T extends Record>(
   });
 }
 
-// For endpoints that answer with the whole, updated list (coins, categories).
-export function useReplaceMutation<T, V>(list: { queryKey: QueryKey }, mutationFn: (vars: V) => Promise<T>) {
+// For endpoints that answer with the whole, updated list (coins, categories, places).
+export function useReplaceMutation<T, V>(
+  list: { queryKey: QueryKey },
+  mutationFn: (vars: V) => Promise<T>,
+  { invalidates = [] }: Options = {},
+) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn,
-    onSuccess: data => qc.setQueryData<T>(list.queryKey, data),
+    onSuccess: data => {
+      qc.setQueryData<T>(list.queryKey, data);
+      for (const queryKey of invalidates) qc.invalidateQueries({ queryKey });
+    },
   });
 }
 

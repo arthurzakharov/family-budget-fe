@@ -19,7 +19,7 @@ type Props = {
   // Tabs after Manage records for everyone who may change records (not viewers)
   editorTabs?: { to: "/money-flow/planned" | "/money-flow/transfers"; label: string }[];
   // Admin-only tabs after those, e.g. the crypto page's coin list
-  adminTabs?: { to: "/crypto/coins" | "/money-flow/categories" | "/money-flow/accounts" | "/money-flow/currencies"; label: string }[];
+  adminTabs?: { to: "/crypto/coins" | "/money-flow/categories" | "/money-flow/places" | "/money-flow/accounts" | "/money-flow/currencies"; label: string }[];
 };
 
 // Tabs of a money page: General, one per group the user may see, Manage records and any

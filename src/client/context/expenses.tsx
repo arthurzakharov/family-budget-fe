@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { none, queries } from "@client/queries";
-import type { Account, TransferSide } from "@arthurzakharov/family-budget-be-client";
+import type { Account, Category, CategoryKind, Place, TransferSide } from "@arthurzakharov/family-budget-be-client";
 
 // The expenses page's data, shared by all of its tabs. Each list comes from the query cache, so
 // switching tabs (or coming back to the page) needs no new requests.
@@ -11,6 +11,7 @@ export function useExpenses() {
   const expenseEntries = useQuery(queries.expenseEntries);
   const accounts = useQuery(queries.accounts);
   const currencies = useQuery(queries.currencies);
+  const places = useQuery(queries.places);
   return {
     // Some of the data has not arrived yet (e.g. while the backend wakes up)
     isLoading:
@@ -19,7 +20,8 @@ export function useExpenses() {
       expenseCategories.isPending ||
       expenseEntries.isPending ||
       accounts.isPending ||
-      currencies.isPending,
+      currencies.isPending ||
+      places.isPending,
     groups: groups.data ?? none,
     members: members.data ?? none,
     // All categories, hidden ones too, so old records still show their category's name
@@ -28,6 +30,8 @@ export function useExpenses() {
     entries: expenseEntries.data ?? none,
     // Bank and cash accounts
     accounts: accounts.data ?? none,
+    // Where money is spent or comes from, by name
+    places: places.data ?? none,
     // The currencies that are on, in list order
     currencies: currencies.data?.enabled ?? none,
     // The default currency; null while none is on
@@ -70,4 +74,22 @@ export function useAccountLabel() {
 export function useSourceName() {
   const accountName = useAccountName();
   return (record: { accountId: string }) => accountName(record.accountId);
+}
+
+// The name of a record's place; "" for none.
+export function usePlaceName() {
+  const { places } = useExpenses();
+  return (placeId: string | null) => places.find(p => p.id === placeId)?.name ?? "";
+}
+
+// The place with this name (in any case, ignoring spaces around it), if there is one.
+export const findPlace = (places: Place[], name: string) => {
+  const wanted = name.trim().toLowerCase();
+  return wanted === "" ? undefined : places.find(p => p.name.toLowerCase() === wanted);
+};
+
+// The category a place suggests for records of `kind`, if it is still one that can be picked.
+export function suggestedCategory(place: Place | undefined, kind: CategoryKind, categories: Category[]) {
+  const id = kind === "expense" ? place?.expenseCategoryId : place?.incomeCategoryId;
+  return categories.find(c => c.id === id && c.kind === kind && !c.hidden)?.id;
 }

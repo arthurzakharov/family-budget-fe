@@ -3,12 +3,19 @@ import { api, errorCode, request, toCents } from "@client/api";
 import { queries, useSaveMutation } from "@client/queries";
 import { useI18n } from "@client/context/i18n";
 import { useCurrentUser } from "@client/context/auth";
-import { useAccountLabel, useCategoryName, useExpenses } from "@client/context/expenses";
+import {
+  findPlace,
+  suggestedCategory,
+  useAccountLabel,
+  useCategoryName,
+  useExpenses,
+  usePlaceName,
+} from "@client/context/expenses";
 import { todayText, useAppForm, type ToggleOption } from "@client/components/form";
 import type { ReactNode } from "react";
 import { UserSelect } from "@client/components/UserSelect";
 import { defaultGroup, GroupSelect } from "@client/components/GroupSelect";
-import { kindOf, MAX_NOTE_LENGTH, moneySources } from "@shared/expenses";
+import { kindOf, MAX_NOTE_LENGTH, MAX_PLACE_LENGTH, moneySources } from "@shared/expenses";
 import type {
   Account,
   CategoryKind,
@@ -30,8 +37,9 @@ type Props = {
 export function EntryForm({ editing, onSaved }: Props) {
   const { t } = useI18n();
   const me = useCurrentUser();
-  const { groups, members, categories, accounts } = useExpenses();
+  const { groups, members, categories, accounts, places } = useExpenses();
   const categoryName = useCategoryName();
+  const placeName = usePlaceName();
   const save = useSaveMutation(
     queries.expenseEntries,
     (json: Json) =>
@@ -40,8 +48,9 @@ export function EntryForm({ editing, onSaved }: Props) {
           ? api.expenses.entries[":id"].$put({ param: { id: editing.id }, json })
           : api.expenses.entries.$post({ json }),
       ),
-    // Saving confirms an estimated amount, which its notification shows.
-    { invalidates: [queries.notifications.queryKey] },
+    // Saving confirms an estimated amount, which its notification shows. It may also add a place
+    // or teach one its category.
+    { invalidates: [queries.notifications.queryKey, queries.places.queryKey] },
   );
 
   const form = useAppForm({
@@ -50,6 +59,8 @@ export function EntryForm({ editing, onSaved }: Props) {
       groupId: defaultGroup(me, editing?.groupId),
       // Picking expense or income first narrows the category list to that list. Not sent.
       kind: (editing ? kindOf(categories, editing.categoryId) : "income") as CategoryKind,
+      // Where the money was spent or came from, as typed; a new name adds a new place.
+      place: editing ? placeName(editing.placeId) : "",
       categoryId: editing?.categoryId ?? "",
       // New records are dated today.
       date: editing?.date ?? todayText(),
@@ -70,6 +81,7 @@ export function EntryForm({ editing, onSaved }: Props) {
           source: value.source,
           accountId: value.accountId,
           note: value.note,
+          place: value.place.trim(),
           userId: value.userId || undefined,
         });
       } catch {
@@ -80,14 +92,24 @@ export function EntryForm({ editing, onSaved }: Props) {
   });
   const kind = useStore(form.store, state => state.values.kind);
   const source = useStore(form.store, state => state.values.source);
+  const place = useStore(form.store, state => state.values.place);
+  const isNewPlace = place.trim() !== "" && !findPlace(places, place);
+  // A known place picks the category it suggests for this kind; it can still be changed by hand.
+  const suggest = (name: string, kindNow: CategoryKind) => suggestedCategory(findPlace(places, name), kindNow, categories);
   // A record keeps its category even after the admin hides it.
   const options = categories.filter(c => c.kind === kind && (!c.hidden || c.id === editing?.categoryId));
 
   return (
     <form.AppForm>
       <form.ModalForm error={errorCode(save.error)} submitLabel={editing ? t("common.saveChanges") : t("expenses.add")}>
-        {/* The category picked from the other list no longer fits, so it is dropped. */}
-        <form.AppField name="kind" listeners={{ onChange: () => form.setFieldValue("categoryId", "") }}>
+        {/* The category picked from the other list no longer fits: the place's suggestion for the
+            new kind takes its place, or nothing. */}
+        <form.AppField
+          name="kind"
+          listeners={{
+            onChange: ({ value }) => form.setFieldValue("categoryId", suggest(form.getFieldValue("place"), value) ?? ""),
+          }}
+        >
           {field => (
             <field.ToggleField
               label={t("transactions.type")}
@@ -100,6 +122,25 @@ export function EntryForm({ editing, onSaved }: Props) {
         </form.AppField>
         {me.role === "admin" && <form.AppField name="userId">{() => <UserSelect members={members} />}</form.AppField>}
         <form.AppField name="groupId">{() => <GroupSelect groups={groups} />}</form.AppField>
+        <form.AppField
+          name="place"
+          listeners={{
+            onChange: ({ value }) => {
+              const suggested = suggest(value, form.getFieldValue("kind"));
+              if (suggested) form.setFieldValue("categoryId", suggested);
+            },
+          }}
+        >
+          {field => (
+            <field.ComboField
+              label={t("places.label")}
+              placeholder={t("places.placeholder")}
+              maxLength={MAX_PLACE_LENGTH}
+              suggestions={places.map(p => p.name)}
+              description={isNewPlace ? t("places.willBeAdded") : undefined}
+            />
+          )}
+        </form.AppField>
         <form.AppField name="categoryId">
           {field => (
             <field.SelectField

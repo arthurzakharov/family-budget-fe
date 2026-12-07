@@ -17,6 +17,7 @@ import { General as MoneyFlowGeneral } from "@client/pages/money-flow/General";
 import { GroupTab as MoneyFlowGroupTab } from "@client/pages/money-flow/GroupTab";
 import { Manage as MoneyFlowManage } from "@client/pages/money-flow/Manage";
 import { Categories } from "@client/pages/money-flow/Categories";
+import { Places } from "@client/pages/money-flow/Places";
 import { Planned } from "@client/pages/money-flow/Planned";
 import { Transfers } from "@client/pages/money-flow/Transfers";
 import { Accounts } from "@client/pages/money-flow/Accounts";
@@ -193,6 +194,12 @@ const moneyFlowCategoriesRoute = createRoute({
   beforeLoad: adminGuard,
   component: Categories,
 });
+const moneyFlowPlacesRoute = createRoute({
+  getParentRoute: () => moneyFlowRoute,
+  path: "/places",
+  beforeLoad: adminGuard,
+  component: Places,
+});
 
 const settingsRoute = createRoute({ getParentRoute: () => protectedRoute, path: "/settings", component: Settings });
 const usersRoute = createRoute({ getParentRoute: () => adminRoute, path: "/users", component: Users });
@@ -220,6 +227,7 @@ const routeTree = rootRoute.addChildren([
       moneyFlowPlannedRoute,
       moneyFlowTransfersRoute,
       moneyFlowCategoriesRoute,
+      moneyFlowPlacesRoute,
       moneyFlowAccountsRoute,
       moneyFlowCurrenciesRoute,
     ]),

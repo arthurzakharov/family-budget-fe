@@ -7,9 +7,13 @@ import { createFormHook, createFormHookContexts, useStore } from "@tanstack/reac
 import {
   Button,
   Calendar,
+  ComboBox,
   DateField,
   DatePicker,
+  Description,
+  Input,
   Label,
+  ListBox,
   Modal,
   ToggleButton,
   ToggleButtonGroup,
@@ -60,6 +64,53 @@ type SelectProps = {
 function SelectField(props: SelectProps) {
   const field = useFieldContext<string>();
   return <UiSelect {...props} name={field.name} value={field.state.value} onChange={field.handleChange} />;
+}
+
+// Free text with suggestions: focusing or typing opens the matching `suggestions`, picking one
+// fills it in, and any other text is kept as typed (e.g. the name of a new place). The field
+// holds the text.
+function ComboField({
+  label,
+  suggestions,
+  placeholder,
+  maxLength,
+  description,
+}: {
+  label: ReactNode;
+  suggestions: string[];
+  placeholder?: string;
+  maxLength?: number;
+  // A line under the input
+  description?: ReactNode;
+}) {
+  const field = useFieldContext<string>();
+  return (
+    <ComboBox
+      allowsCustomValue
+      fullWidth
+      variant="secondary"
+      inputValue={field.state.value}
+      onInputChange={field.handleChange}
+      onBlur={field.handleBlur}
+    >
+      <Label>{label}</Label>
+      <ComboBox.InputGroup>
+        <Input variant="secondary" placeholder={placeholder} maxLength={maxLength} />
+        <ComboBox.Trigger />
+      </ComboBox.InputGroup>
+      {description && <Description>{description}</Description>}
+      <ComboBox.Popover>
+        <ListBox>
+          {suggestions.map(s => (
+            <ListBox.Item key={s} id={s} textValue={s}>
+              {s}
+              <ListBox.ItemIndicator />
+            </ListBox.Item>
+          ))}
+        </ListBox>
+      </ComboBox.Popover>
+    </ComboBox>
+  );
 }
 
 // A checkbox whose field is true while ticked.
@@ -329,7 +380,7 @@ function ModalForm({
 export const { useAppForm } = createFormHook({
   fieldContext,
   formContext,
-  fieldComponents: { TextField, SelectField, CheckboxField, ToggleField, DatePickerField },
+  fieldComponents: { TextField, SelectField, ComboField, CheckboxField, ToggleField, DatePickerField },
   formComponents: { SubmitButton, ModalForm, BusyArea },
 });
 

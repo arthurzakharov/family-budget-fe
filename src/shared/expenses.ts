@@ -12,6 +12,8 @@ export const categoryKinds: CategoryKind[] = ["expense", "income"];
 
 // The backend's limit on a note's length.
 export const MAX_NOTE_LENGTH = 200;
+// A place's name, as the backend allows.
+export const MAX_PLACE_LENGTH = 100;
 
 // Income adds, expenses take away. A category that is gone counts as an expense.
 export function kindOf(categories: Category[], categoryId: string): CategoryKind {

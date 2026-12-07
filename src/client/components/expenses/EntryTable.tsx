@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { Chip } from "@heroui/react";
 import { useI18n } from "@client/context/i18n";
-import { useCategoryName, useExpenses, useSourceName } from "@client/context/expenses";
+import { useCategoryName, useExpenses, usePlaceName, useSourceName } from "@client/context/expenses";
 import { useCurrentUser } from "@client/context/auth";
 import { hasSeveralGroups } from "@client/utils/access";
 import { addedBy, formatCents, nameOf } from "@client/utils/format";
@@ -30,7 +30,8 @@ export function EntryTable({ entries, onEdit, onDelete, editingId, isDeleting }:
   const { groups, members, categories } = useExpenses();
   const categoryName = useCategoryName();
   const sourceName = useSourceName();
-  const { accounts } = useExpenses();
+  const placeName = usePlaceName();
+  const { accounts, places } = useExpenses();
   const editable = onEdit !== undefined && onDelete !== undefined;
 
   const columns = useMemo(
@@ -57,6 +58,12 @@ export function EntryTable({ entries, onEdit, onDelete, editingId, isDeleting }:
         enableSorting: true,
         sortFn: "text",
         meta: { isRowHeader: true },
+      }),
+      column.accessor(e => placeName(e.placeId), {
+        id: "place",
+        header: t("places.label"),
+        enableSorting: true,
+        sortFn: "text",
       }),
       column.accessor("date", { header: t("common.date"), enableSorting: true, sortFn: "basic", meta: { className: "whitespace-nowrap" } }),
       column.accessor(e => signedEntry(categories, e), {
@@ -111,9 +118,10 @@ export function EntryTable({ entries, onEdit, onDelete, editingId, isDeleting }:
           ]
         : []),
     ],
-    // categoryName and sourceName are rebuilt on every render, so `categories` and `accounts` stand in for them.
+    // categoryName, sourceName and placeName are rebuilt on every render, so `categories`, `accounts` and
+    // `places` stand in for them.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [t, groups, members, categories, accounts, showGroup, editable, onEdit, onDelete, isDeleting],
+    [t, groups, members, categories, accounts, places, showGroup, editable, onEdit, onDelete, isDeleting],
   );
 
   return (
