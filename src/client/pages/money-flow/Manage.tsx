@@ -12,6 +12,7 @@ import { EntryForm } from "@client/components/expenses/EntryForm";
 import { EntryTable } from "@client/components/expenses/EntryTable";
 import { formatCents } from "@client/utils/format";
 import { Message, Section } from "@client/components/ui";
+import { useAccountsNeeded } from "@client/components/expenses/AccountsNeeded";
 import { useConfirmDelete } from "@client/components/ConfirmDelete";
 import type { ExpenseEntry } from "@arthurzakharov/family-budget-be-client";
 
@@ -19,6 +20,7 @@ import type { ExpenseEntry } from "@arthurzakharov/family-budget-be-client";
 // within the groups they may see. Adding and editing happen in a dialog; the tab shows the list.
 export function Manage() {
   const { t } = useI18n();
+  const { missing, notice } = useAccountsNeeded();
   const { entries } = useExpenses();
   const categoryName = useCategoryName();
   const [dialog, setDialog] = useState<RecordDialog<ExpenseEntry>>(closedDialog);
@@ -58,10 +60,11 @@ export function Manage() {
 
   return (
     <>
+      {notice}
       <Section
         title={t("expenses.records")}
         actions={
-          <Button onPress={() => open(null)}>
+          <Button isDisabled={missing} onPress={() => open(null)}>
             <Plus className="size-4" />
             {t("expenses.add")}
           </Button>

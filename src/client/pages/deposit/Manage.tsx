@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Button } from "@heroui/react";
 import { Pencil, Plus } from "@gravity-ui/icons";
-import { formatCents } from "@client/utils/format";
 import { api, errorCode, request } from "@client/api";
 import { queries, useDeleteMutation } from "@client/queries";
 import { useI18n } from "@client/context/i18n";
@@ -21,7 +20,7 @@ import type { DepositRate, DepositTransaction } from "@arthurzakharov/family-bud
 // Adding and editing happen in dialogs; the tab shows the lists.
 export function Manage() {
   const { t } = useI18n();
-  const { groups, members, transactions, rates } = useDeposit();
+  const { groups, members, transactions, rates, formatDeposit } = useDeposit();
   const [rateDialog, setRateDialog] = useState<RecordDialog<DepositRate>>(closedDialog);
   const [transactionDialog, setTransactionDialog] = useState<RecordDialog<DepositTransaction>>(closedDialog);
   // Deleting a transaction changes the interest, which the server works out.
@@ -38,7 +37,7 @@ export function Manage() {
   const openTransaction = (record: DepositTransaction | null) => setTransactionDialog({ open: true, record });
 
   // A transaction's amount and date, naming it in toasts
-  const describe = (tx: DepositTransaction) => `${formatCents(tx.amountCents)} · ${tx.date}`;
+  const describe = (tx: DepositTransaction) => `${formatDeposit(tx.amountCents)} · ${tx.date}`;
 
   // The forms have already put the saved record in the lists.
   const onRateSaved = (rate: DepositRate) => {
@@ -54,7 +53,7 @@ export function Manage() {
 
   const onDelete = async (tx: DepositTransaction) => {
     const message = tx.type === "withdrawal" ? "transactions.confirmDeleteWithdrawal" : "transactions.confirmDeleteDeposit";
-    if (!(await confirmDelete(t(message, { amount: formatCents(tx.amountCents), date: tx.date })))) return;
+    if (!(await confirmDelete(t(message, { amount: formatDeposit(tx.amountCents), date: tx.date })))) return;
     try {
       await deleting.track(tx.id, () => remove.mutateAsync(tx.id));
     } catch {

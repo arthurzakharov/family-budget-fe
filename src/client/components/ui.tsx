@@ -5,6 +5,7 @@ import { Alert, Button, Card, Checkbox, Input, Label, ListBox, Select, Spinner, 
 import type { Key } from "@heroui/react";
 import { Pencil, TrashBin } from "@gravity-ui/icons";
 import { useI18n } from "@client/context/i18n";
+import type { CurrencyCode } from "@arthurzakharov/family-budget-be-client";
 
 // A page's title with an optional line under it.
 export function PageHeader({ title, description, actions }: { title: ReactNode; description?: ReactNode; actions?: ReactNode }) {
@@ -354,4 +355,45 @@ export function Stat({ label, value, tone }: { label: ReactNode; value: ReactNod
 
 export function StatGrid({ children }: { children: ReactNode }) {
   return <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{children}</div>;
+}
+
+// Says which currency totals are in when other currencies are around, and how many records are
+// left out because their currency has no exchange rate yet.
+export function CurrencyNote({ base, unconverted }: { base: CurrencyCode; unconverted: number }) {
+  const { t } = useI18n();
+  return (
+    <p className="mb-4 text-sm text-muted">
+      {t("currency.totalsIn", { currency: base })}
+      {unconverted > 0 && ` ${t("currency.unconverted", { count: unconverted })}`}
+    </p>
+  );
+}
+
+// Something has to be set up before this page can be used, e.g. accounts before records. Admins
+// get a button to the page where it is done; everyone else is asked to turn to the admin.
+export function SetupNeeded({
+  text,
+  action,
+  isAdmin,
+}: {
+  text: ReactNode;
+  action: { label: ReactNode; onPress: () => void };
+  isAdmin: boolean;
+}) {
+  const { t } = useI18n();
+  return (
+    <Alert status="warning" className="mb-4">
+      <Alert.Indicator />
+      <Alert.Content>
+        <Alert.Description>
+          {text} {!isAdmin && t("setup.askAdmin")}
+        </Alert.Description>
+        {isAdmin && (
+          <Button size="sm" variant="secondary" className="mt-2 self-start" onPress={action.onPress}>
+            {action.label}
+          </Button>
+        )}
+      </Alert.Content>
+    </Alert>
+  );
 }

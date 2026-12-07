@@ -1,9 +1,9 @@
 import { useMemo } from "react";
 import { useI18n } from "@client/context/i18n";
+import { useMoney } from "@client/context/currency";
 import { useCategoryName, useExpenses } from "@client/context/expenses";
 import { Money } from "@client/components/ui";
 import { RecordTable, recordColumns } from "@client/components/RecordTable";
-import { formatCents } from "@client/utils/format";
 import { kindOf, type EntrySummary } from "@shared/expenses";
 import type { CategoryKind } from "@arthurzakharov/family-budget-be-client";
 
@@ -16,6 +16,7 @@ const column = recordColumns<Row>();
 // left. The rows are grouped, so the table is not sortable.
 export function CategoryTotalsTable({ summary }: { summary: EntrySummary }) {
   const { t } = useI18n();
+  const { base, formatBaseCents } = useMoney();
   const { categories } = useExpenses();
   const categoryName = useCategoryName();
 
@@ -44,10 +45,11 @@ export function CategoryTotalsTable({ summary }: { summary: EntrySummary }) {
       }),
       column.accessor("cents", {
         header: t("transactions.amount"),
-        cell: ({ row, getValue }) => <Money cents={getValue()} format={formatCents} signed={row.original.signed} />,
+        cell: ({ row, getValue }) => <Money cents={getValue()} format={formatBaseCents} signed={row.original.signed} />,
       }),
     ],
-    [t],
+    // formatBaseCents is rebuilt on every render, so `base` stands in for it.
+    [t, base],
   );
 
   return (

@@ -12,15 +12,15 @@ import { General as CryptoGeneral } from "@client/pages/crypto/General";
 import { GroupTab as CryptoGroupTab } from "@client/pages/crypto/GroupTab";
 import { Manage as CryptoManage } from "@client/pages/crypto/Manage";
 import { Coins } from "@client/pages/crypto/Coins";
-import { Expenses } from "@client/pages/expenses/Expenses";
-import { General as ExpensesGeneral } from "@client/pages/expenses/General";
-import { GroupTab as ExpensesGroupTab } from "@client/pages/expenses/GroupTab";
-import { Manage as ExpensesManage } from "@client/pages/expenses/Manage";
-import { Categories } from "@client/pages/expenses/Categories";
-import { Planned } from "@client/pages/expenses/Planned";
-import { Transfers } from "@client/pages/expenses/Transfers";
-import { Accounts } from "@client/pages/expenses/Accounts";
-import { Currencies } from "@client/pages/expenses/Currencies";
+import { MoneyFlow } from "@client/pages/money-flow/MoneyFlow";
+import { General as MoneyFlowGeneral } from "@client/pages/money-flow/General";
+import { GroupTab as MoneyFlowGroupTab } from "@client/pages/money-flow/GroupTab";
+import { Manage as MoneyFlowManage } from "@client/pages/money-flow/Manage";
+import { Categories } from "@client/pages/money-flow/Categories";
+import { Planned } from "@client/pages/money-flow/Planned";
+import { Transfers } from "@client/pages/money-flow/Transfers";
+import { Accounts } from "@client/pages/money-flow/Accounts";
+import { Currencies } from "@client/pages/money-flow/Currencies";
 import { Budget } from "@client/pages/budget/Budget";
 import { Deposit } from "@client/pages/deposit/Deposit";
 import { General } from "@client/pages/deposit/General";
@@ -87,7 +87,7 @@ const adminRoute = createRoute({
 
 const homeRoute = createRoute({ getParentRoute: () => protectedRoute, path: "/", component: Home });
 const cryptoRoute = createRoute({ getParentRoute: () => protectedRoute, path: "/crypto", component: Crypto });
-const expensesRoute = createRoute({ getParentRoute: () => protectedRoute, path: "/expenses", component: Expenses });
+const moneyFlowRoute = createRoute({ getParentRoute: () => protectedRoute, path: "/money-flow", component: MoneyFlow });
 const depositRoute = createRoute({ getParentRoute: () => protectedRoute, path: "/deposit", component: Deposit });
 const budgetRoute = createRoute({ getParentRoute: () => protectedRoute, path: "/budget", component: Budget });
 
@@ -150,45 +150,45 @@ const cryptoCoinsRoute = createRoute({
 });
 
 // Expenses tabs: the same as the deposit's, plus the admin's category lists.
-const expensesGeneralRoute = createRoute({ getParentRoute: () => expensesRoute, path: "/", component: ExpensesGeneral });
-const expensesGroupRoute = createRoute({
-  getParentRoute: () => expensesRoute,
+const moneyFlowGeneralRoute = createRoute({ getParentRoute: () => moneyFlowRoute, path: "/", component: MoneyFlowGeneral });
+const moneyFlowGroupRoute = createRoute({
+  getParentRoute: () => moneyFlowRoute,
   path: "/groups/$groupId",
   beforeLoad: groupTabGuard,
-  component: ExpensesGroupTab,
+  component: MoneyFlowGroupTab,
 });
-const expensesManageRoute = createRoute({
-  getParentRoute: () => expensesRoute,
+const moneyFlowManageRoute = createRoute({
+  getParentRoute: () => moneyFlowRoute,
   path: "/manage",
   beforeLoad: editorGuard,
-  component: ExpensesManage,
+  component: MoneyFlowManage,
 });
-const expensesPlannedRoute = createRoute({
-  getParentRoute: () => expensesRoute,
+const moneyFlowPlannedRoute = createRoute({
+  getParentRoute: () => moneyFlowRoute,
   path: "/planned",
   beforeLoad: editorGuard,
   component: Planned,
 });
-const expensesTransfersRoute = createRoute({
-  getParentRoute: () => expensesRoute,
+const moneyFlowTransfersRoute = createRoute({
+  getParentRoute: () => moneyFlowRoute,
   path: "/transfers",
   beforeLoad: editorGuard,
   component: Transfers,
 });
-const expensesAccountsRoute = createRoute({
-  getParentRoute: () => expensesRoute,
+const moneyFlowAccountsRoute = createRoute({
+  getParentRoute: () => moneyFlowRoute,
   path: "/accounts",
   beforeLoad: adminGuard,
   component: Accounts,
 });
-const expensesCurrenciesRoute = createRoute({
-  getParentRoute: () => expensesRoute,
+const moneyFlowCurrenciesRoute = createRoute({
+  getParentRoute: () => moneyFlowRoute,
   path: "/currencies",
   beforeLoad: adminGuard,
   component: Currencies,
 });
-const expensesCategoriesRoute = createRoute({
-  getParentRoute: () => expensesRoute,
+const moneyFlowCategoriesRoute = createRoute({
+  getParentRoute: () => moneyFlowRoute,
   path: "/categories",
   beforeLoad: adminGuard,
   component: Categories,
@@ -213,15 +213,15 @@ const routeTree = rootRoute.addChildren([
   protectedRoute.addChildren([
     homeRoute,
     cryptoRoute.addChildren([cryptoGeneralRoute, cryptoGroupRoute, cryptoManageRoute, cryptoCoinsRoute]),
-    expensesRoute.addChildren([
-      expensesGeneralRoute,
-      expensesGroupRoute,
-      expensesManageRoute,
-      expensesPlannedRoute,
-      expensesTransfersRoute,
-      expensesCategoriesRoute,
-      expensesAccountsRoute,
-      expensesCurrenciesRoute,
+    moneyFlowRoute.addChildren([
+      moneyFlowGeneralRoute,
+      moneyFlowGroupRoute,
+      moneyFlowManageRoute,
+      moneyFlowPlannedRoute,
+      moneyFlowTransfersRoute,
+      moneyFlowCategoriesRoute,
+      moneyFlowAccountsRoute,
+      moneyFlowCurrenciesRoute,
     ]),
     budgetRoute,
     depositRoute.addChildren([depositGeneralRoute, depositGroupRoute, depositManageRoute]),

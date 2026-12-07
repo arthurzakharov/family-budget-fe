@@ -2,9 +2,10 @@ import { useMemo, useState, type ReactNode } from "react";
 import { Chip, Table } from "@heroui/react";
 import { ChevronDown } from "@gravity-ui/icons";
 import { useI18n } from "@client/context/i18n";
+import { useDeposit } from "@client/context/deposit";
 import { useCurrentUser } from "@client/context/auth";
 import { hasSeveralGroups } from "@client/utils/access";
-import { addedBy, formatCents, formatMoney, nameOf } from "@client/utils/format";
+import { addedBy, formatMoney, nameOf } from "@client/utils/format";
 import { editingRow, Money, RowActions } from "@client/components/ui";
 import { RecordTable, recordColumns } from "@client/components/RecordTable";
 import { signedAmount } from "@shared/transactions";
@@ -63,6 +64,7 @@ const balanceRow = (open: boolean) =>
 // Sortable, paged list of transactions, optionally with totals underneath.
 export function TransactionTable({ transactions, groups, members, totals, onEdit, onDelete, editingId, isDeleting }: Props) {
   const { t } = useI18n();
+  const { formatDeposit } = useDeposit();
   // A user in one group always sees that group, so the column would say nothing.
   const showGroup = hasSeveralGroups(useCurrentUser());
   const editable = onEdit !== undefined && onDelete !== undefined;
@@ -104,7 +106,7 @@ export function TransactionTable({ transactions, groups, members, totals, onEdit
         header: t("transactions.amount"),
         enableSorting: true,
         sortFn: "basic",
-        cell: ({ getValue }) => <Money cents={getValue()} format={formatCents} signed />,
+        cell: ({ getValue }) => <Money cents={getValue()} format={formatDeposit} signed />,
       }),
       ...(editable
         ? [
@@ -123,7 +125,7 @@ export function TransactionTable({ transactions, groups, members, totals, onEdit
           ]
         : []),
     ],
-    [t, groups, members, showGroup, editable, onEdit, onDelete, isDeleting],
+    [t, groups, members, showGroup, editable, onEdit, onDelete, isDeleting, formatDeposit],
   );
 
   // The totals cover every transaction shown, not only the open page.
@@ -189,24 +191,24 @@ export function TransactionTable({ transactions, groups, members, totals, onEdit
       footer={
         totals && (
           <>
-            {totalRow("balance", balanceToggle, formatCents(totals.balance))}
-            {totalRow("deposited", t("totals.deposited"), formatCents(totalDeposited), true)}
-            {totalRow("withdrawn", t("totals.withdrawn"), formatCents(totalWithdrawn), true)}
-            {totalRow("netAdded", t("totals.netAdded"), formatCents(totalAdded), true)}
-            {totalRow("gross", t("totals.interestBeforeTax"), formatCents(totals.gross), true)}
+            {totalRow("balance", balanceToggle, formatDeposit(totals.balance))}
+            {totalRow("deposited", t("totals.deposited"), formatDeposit(totalDeposited), true)}
+            {totalRow("withdrawn", t("totals.withdrawn"), formatDeposit(totalWithdrawn), true)}
+            {totalRow("netAdded", t("totals.netAdded"), formatDeposit(totalAdded), true)}
+            {totalRow("gross", t("totals.interestBeforeTax"), formatDeposit(totals.gross), true)}
             {totalRow(
               "tax",
               t("totals.taxWithheld", { capitalGains: CAPITAL_GAINS_TAX * 100, surcharge: SOLIDARITY_SURCHARGE * 100 }),
-              formatCents(totals.tax),
+              formatDeposit(totals.tax),
               true,
             )}
             {totalRow(
               "net",
               t("totals.interestAfterTax"),
-              `${formatCents(totals.net)} (${formatMoney(interestPercent)}%)`,
+              `${formatDeposit(totals.net)} (${formatMoney(interestPercent)}%)`,
               true,
             )}
-            {totalRow("pending", t("totals.pending"), formatCents(totals.pending), true)}
+            {totalRow("pending", t("totals.pending"), formatDeposit(totals.pending), true)}
           </>
         )
       }

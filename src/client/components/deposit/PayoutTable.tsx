@@ -1,9 +1,10 @@
 import { useMemo } from "react";
 import { Table } from "@heroui/react";
 import { useI18n } from "@client/context/i18n";
+import { useDeposit } from "@client/context/deposit";
 import { Money } from "@client/components/ui";
 import { moneyColumn, RecordTable, recordColumns } from "@client/components/RecordTable";
-import { formatCents, nameOf } from "@client/utils/format";
+import { nameOf } from "@client/utils/format";
 import type { Group, InterestSummary } from "@arthurzakharov/family-budget-be-client";
 
 type Props = {
@@ -19,6 +20,7 @@ const column = recordColumns<Payout>();
 // month, so the list grows and is split into pages.
 export function PayoutTable({ interest, groups }: Props) {
   const { t } = useI18n();
+  const { formatDeposit } = useDeposit();
   // Groups in the order they were created, plus any only known from transactions.
   const groupIds = Object.keys(interest.byGroup);
   const groupColumns = groupIds.length > 1 ? groupIds : [];
@@ -32,26 +34,26 @@ export function PayoutTable({ interest, groups }: Props) {
         sortFn: "basic",
         meta: { isRowHeader: true, className: "whitespace-nowrap" },
       }),
-      column.accessor("gross", moneyColumn(t("payouts.beforeTax"), formatCents)),
-      column.accessor("tax", moneyColumn(t("common.tax"), formatCents)),
-      column.accessor("net", moneyColumn(t("payouts.afterTax"), formatCents)),
+      column.accessor("gross", moneyColumn(t("payouts.beforeTax"), formatDeposit)),
+      column.accessor("tax", moneyColumn(t("common.tax"), formatDeposit)),
+      column.accessor("net", moneyColumn(t("payouts.afterTax"), formatDeposit)),
       ...groupColumns.map(id =>
         column.accessor(p => p.netByGroup[id] ?? 0, {
           id: `group-${id}`,
           header: t("payouts.groupAfterTax", { group: nameOf(groups, id) }),
           enableSorting: true,
           sortFn: "basic",
-          cell: ({ getValue }) => <Money cents={getValue()} format={formatCents} />,
+          cell: ({ getValue }) => <Money cents={getValue()} format={formatDeposit} />,
         }),
       ),
-      column.accessor("balance", moneyColumn(t("common.balance"), formatCents)),
+      column.accessor("balance", moneyColumn(t("common.balance"), formatDeposit)),
     ],
     // groupKey stands in for groupColumns, which is a new array on every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [t, groups, groupKey],
+    [t, groups, groupKey, formatDeposit],
   );
 
-  const money = (cents: number) => <Money cents={cents} format={formatCents} />;
+  const money = (cents: number) => <Money cents={cents} format={formatDeposit} />;
 
   return (
     <RecordTable

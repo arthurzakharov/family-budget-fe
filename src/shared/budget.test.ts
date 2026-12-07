@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import type { Category, ExpenseEntry, UpcomingPayment } from "@arthurzakharov/family-budget-be-client";
 import { addMonths, goalFor, lastDay, monthBudget } from "@shared/budget";
+import { converter } from "@shared/currencies";
 
 const categories: Category[] = [
   { id: "groceries", kind: "expense", name: null, hidden: false },
@@ -67,7 +68,7 @@ test("free money is spread over the days left in the month", () => {
       // Other months and groups do not count.
       entry({ date: "2026-02-28", amountCents: 7777 }),
       entry({ groupId: "g2", amountCents: 7777 }),
-      // Until there are exchange rates, nor does money in other currencies.
+      // Nor does money in a currency without an exchange rate.
       entry({ currency: "UAH", amountCents: 7777 }),
     ],
     upcoming: [
@@ -77,6 +78,7 @@ test("free money is spread over the days left in the month", () => {
       upcoming({ currency: "UAH" }),
     ],
     goals: [{ groupId: "g1", month: "2026-01", amountCents: 50000 }],
+    convert: converter("EUR", {}),
   });
 
   // 3000 + 200 - 500 - 900 - 500 = 1300 € over the 17 days from the 15th to the 31st
@@ -94,7 +96,7 @@ test("free money is spread over the days left in the month", () => {
 });
 
 test("a past month has no days left; a future one has all of them", () => {
-  const base = { groupId: "g1", categories, entries: [], upcoming: [], goals: [] };
+  const base = { groupId: "g1", categories, entries: [], upcoming: [], goals: [], convert: converter("EUR", {}) };
   expect(monthBudget({ ...base, month: "2026-02", today: "2026-03-15" })).toMatchObject({ daysLeft: 0, perDay: null });
   expect(monthBudget({ ...base, month: "2026-04", today: "2026-03-15" })).toMatchObject({ daysLeft: 30, perDay: 0 });
 });

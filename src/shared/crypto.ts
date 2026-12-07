@@ -1,4 +1,5 @@
 import type { CoinSymbol, CryptoTransaction } from "@arthurzakharov/family-budget-be-client";
+import type { Convert } from "@shared/currencies";
 
 // The coins the admin can choose from, by market capitalisation (the backend's list, with names).
 export const COINS: { symbol: CoinSymbol; name: string }[] = [
@@ -27,7 +28,8 @@ export const COINS: { symbol: CoinSymbol; name: string }[] = [
 
 export const coinName = (symbol: string) => COINS.find(c => c.symbol === symbol)?.name ?? symbol;
 
-// Crypto money stays in euros (not cents): prices need fractions of a cent.
+// Crypto money is in whole units of a currency, not cents: prices need fractions of a cent.
+// Transactions are in their own currency; prices and totals in the default one.
 
 export type CryptoType = CryptoTransaction["type"];
 
@@ -41,22 +43,24 @@ export const isIncoming = (type: CryptoType) => type === "buy" || type === "rece
 // Coins: incoming ones add, outgoing ones take away.
 export const signedCoins = (t: CryptoTransaction) => (isIncoming(t.type) ? t.amount : -t.amount);
 
-// Money put in: buys cost money, sells bring it back. Coins received or sent count at what they
+// Money put in, in the transaction's currency: buys cost money, sells bring it back. Coins received or sent count at what they
 // were worth that day, as if brought in or taken out as money; rewards cost nothing. The fee always
 // costs money: it adds to what came in and takes from what went out.
 export const signedMoney = (t: CryptoTransaction) => (t.type === "reward" ? 0 : signedCoins(t) * t.price) + t.fee;
 
-// The price each coin is worth now, keyed by symbol.
+// The price each coin is worth now in the default currency, keyed by symbol.
 export type Prices = Record<string, number>;
 
-// Until live prices are fetched, a coin is worth what it was last traded at.
-export function latestPrices(transactions: CryptoTransaction[]): Prices {
+// Until live prices are fetched, a coin is worth what it was last traded at (in the default
+// currency; a trade in a currency without an exchange rate gives no price).
+export function latestPrices(transactions: CryptoTransaction[], convert: Convert): Prices {
   const prices: Prices = {};
   const dates: Record<string, string> = {};
   for (const t of transactions) {
-    if (!(t.coin in dates) || t.date >= dates[t.coin]!) {
+    const price = convert(t.price, t.currency);
+    if (price !== null && (!(t.coin in dates) || t.date >= dates[t.coin]!)) {
       dates[t.coin] = t.date;
-      prices[t.coin] = t.price;
+      prices[t.coin] = price;
     }
   }
   return prices;
@@ -69,7 +73,7 @@ export type Holding = {
   received: number;
   sent: number;
   held: number;
-  // Money put in (buys minus sells, fees included)
+  // Money put in (buys minus sells, fees included), in the default currency
   added: number;
   // What the coins still held are worth now
   value: number;
@@ -80,6 +84,8 @@ export type CryptoSummary = {
   byGroup: Record<string, Holding & { coins: Record<string, number> }>;
   added: number;
   value: number;
+  // Transactions left out of `added` because their currency has no exchange rate yet
+  unconverted: number;
 };
 
 const empty = (): Holding => ({ bought: 0, sold: 0, received: 0, sent: 0, held: 0, added: 0, value: 0 });
@@ -93,26 +99,32 @@ const counted: Record<CryptoType, "bought" | "sold" | "received" | "sent"> = {
   send: "sent",
 };
 
-// Adds up what each coin and each group holds and is worth at `prices`.
-// `groupIds` lists groups to report even when they have no transactions yet.
+// Adds up what each coin and each group holds and is worth at `prices`, money put in turned into
+// the default currency at `convert`'s rates. `groupIds` lists groups to report even when they
+// have no transactions yet.
 export function summarizeCrypto(
   transactions: CryptoTransaction[],
   prices: Prices,
+  convert: Convert,
   groupIds: string[] = [],
 ): CryptoSummary {
   const byCoin: CryptoSummary["byCoin"] = {};
   const byGroup: CryptoSummary["byGroup"] = Object.fromEntries(groupIds.map(id => [id, { ...empty(), coins: {} }]));
 
-  const add = (h: Holding, t: CryptoTransaction) => {
+  let unconverted = 0;
+  const add = (h: Holding, t: CryptoTransaction, money: number) => {
     h[counted[t.type]] += t.amount;
     h.held += signedCoins(t);
-    h.added += signedMoney(t);
+    h.added += money;
   };
 
   for (const t of transactions) {
-    add((byCoin[t.coin] ??= empty()), t);
+    const converted = convert(signedMoney(t), t.currency);
+    if (converted === null) unconverted += 1;
+    const money = converted ?? 0;
+    add((byCoin[t.coin] ??= empty()), t, money);
     const group = (byGroup[t.groupId] ??= { ...empty(), coins: {} });
-    add(group, t);
+    add(group, t, money);
     group.coins[t.coin] = (group.coins[t.coin] ?? 0) + signedCoins(t);
   }
 
@@ -122,5 +134,5 @@ export function summarizeCrypto(
   }
 
   const total = (key: "added" | "value") => Object.values(byCoin).reduce((sum, h) => sum + h[key], 0);
-  return { byCoin, byGroup, added: total("added"), value: total("value") };
+  return { byCoin, byGroup, added: total("added"), value: total("value"), unconverted };
 }

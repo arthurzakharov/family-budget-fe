@@ -2,6 +2,7 @@ import { api, errorCode, request } from "@client/api";
 import { queries, useSaveMutation } from "@client/queries";
 import { useI18n } from "@client/context/i18n";
 import { useCurrentUser } from "@client/context/auth";
+import { useMoney } from "@client/context/currency";
 import { todayText, useAppForm } from "@client/components/form";
 import { UserSelect } from "@client/components/UserSelect";
 import { defaultGroup, GroupSelect } from "@client/components/GroupSelect";
@@ -25,6 +26,10 @@ type Props = {
 export function CryptoTransactionForm({ editing, groups, members, coins, onSaved }: Props) {
   const { t } = useI18n();
   const me = useCurrentUser();
+  // New transactions are in the default currency; edited ones keep theirs.
+  const { base } = useMoney();
+  const currency = editing?.currency ?? base;
+  const inCurrency = (label: string) => (currency ? `${label}, ${currency}` : label);
   // A record keeps its coin even after the admin turns that coin off.
   const coinOptions = editing && !coins.includes(editing.coin) ? [...coins, editing.coin] : coins;
   const save = useSaveMutation(queries.cryptoTransactions, (json: Json) =>
@@ -104,10 +109,10 @@ export function CryptoTransactionForm({ editing, groups, members, coins, onSaved
           {field => <field.TextField label={t("crypto.amount")} type="number" required min="0" step="any" />}
         </form.AppField>
         <form.AppField name="price">
-          {field => <field.TextField label={t("crypto.rate")} type="number" required min="0" step="any" />}
+          {field => <field.TextField label={inCurrency(t("crypto.rate"))} type="number" required min="0" step="any" />}
         </form.AppField>
         <form.AppField name="fee">
-          {field => <field.TextField label={t("crypto.fee")} type="number" min="0" step="any" />}
+          {field => <field.TextField label={inCurrency(t("crypto.fee"))} type="number" min="0" step="any" />}
         </form.AppField>
       </form.ModalForm>
     </form.AppForm>

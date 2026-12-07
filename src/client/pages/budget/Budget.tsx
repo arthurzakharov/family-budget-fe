@@ -10,6 +10,7 @@ import { useCategoryName, useExpenses, useSourceName } from "@client/context/exp
 import { todayText } from "@client/components/form";
 import { visibleGroups } from "@client/utils/access";
 import { formatCents } from "@client/utils/format";
+import { useMoney } from "@client/context/currency";
 import { notify } from "@client/utils/notify";
 import { Field, Message, Money, PageHeader, Section, SelectField, Stat, StatGrid } from "@client/components/ui";
 import { addMonths, firstDay, goalFor, lastDay, monthBudget, monthOf } from "@shared/budget";
@@ -32,6 +33,7 @@ export function Budget() {
   const [month, setMonth] = useState(monthOf(today));
   const upcoming = useQuery(queries.upcomingPayments(firstDay(month), lastDay(month)));
   const goals = useQuery(queries.savingsGoals);
+  const { base, convert, formatBaseCents } = useMoney();
 
   const budget = monthBudget({
     month,
@@ -41,6 +43,7 @@ export function Budget() {
     entries,
     upcoming: upcoming.data ?? none,
     goals: goals.data ?? none,
+    convert,
   });
   const monthName = new Date(`${month}-01T00:00:00`).toLocaleDateString(monthLocales[language], {
     month: "long",
@@ -51,7 +54,7 @@ export function Budget() {
     <>
       <PageHeader
         title={t("nav.budget")}
-        description={`${t("budget.description")} ${t("currency.totalsInEur")}`}
+        description={base ? `${t("budget.description")} ${t("currency.totalsIn", { currency: base })}` : t("budget.description")}
         actions={
           <div className="flex flex-wrap items-end gap-3">
             {shownGroups.length > 1 && (
@@ -84,14 +87,14 @@ export function Budget() {
         <>
           <Message error={errorCode(upcoming.error ?? goals.error)} />
           <StatGrid>
-            <Stat label={t("budget.income")} value={formatCents(budget.income)} tone="success" />
-            <Stat label={t("budget.spent")} value={formatCents(budget.spent)} tone="danger" />
-            <Stat label={t("budget.goal")} value={formatCents(budget.goal)} />
-            <Stat label={t("budget.plannedIncome")} value={formatCents(budget.plannedIncome)} />
-            <Stat label={t("budget.plannedSpending")} value={formatCents(budget.plannedSpending)} />
+            <Stat label={t("budget.income")} value={formatBaseCents(budget.income)} tone="success" />
+            <Stat label={t("budget.spent")} value={formatBaseCents(budget.spent)} tone="danger" />
+            <Stat label={t("budget.goal")} value={formatBaseCents(budget.goal)} />
+            <Stat label={t("budget.plannedIncome")} value={formatBaseCents(budget.plannedIncome)} />
+            <Stat label={t("budget.plannedSpending")} value={formatBaseCents(budget.plannedSpending)} />
             <Stat
               label={t("budget.free")}
-              value={formatCents(budget.free)}
+              value={formatBaseCents(budget.free)}
               tone={budget.free < 0 ? "danger" : "accent"}
             />
           </StatGrid>
@@ -103,8 +106,8 @@ export function Budget() {
             {budget.free < 0 && <Message error="budget.overGoal" />}
             {budget.perDay !== null && (
               <StatGrid>
-                <Stat label={t("budget.perDay")} value={formatCents(budget.perDay)} tone={budget.perDay < 0 ? "danger" : "accent"} />
-                <Stat label={t("budget.perWeek")} value={formatCents(budget.perWeek!)} tone={budget.perWeek! < 0 ? "danger" : "accent"} />
+                <Stat label={t("budget.perDay")} value={formatBaseCents(budget.perDay)} tone={budget.perDay < 0 ? "danger" : "accent"} />
+                <Stat label={t("budget.perWeek")} value={formatBaseCents(budget.perWeek!)} tone={budget.perWeek! < 0 ? "danger" : "accent"} />
               </StatGrid>
             )}
             {canEdit(me) && groupId && (
@@ -123,6 +126,7 @@ export function Budget() {
 function GoalForm({ groupId, month, goals }: { groupId: string; month: string; goals: SavingsGoal[] }) {
   const { t } = useI18n();
   const qc = useQueryClient();
+  const { formatBaseCents } = useMoney();
   const [amount, setAmount] = useState(String(goalFor(goals, groupId, month) / 100));
   const save = useMutation({
     mutationFn: (amountCents: number) => request(api.budget.goals.$put({ json: { groupId, month, amountCents } })),
@@ -141,7 +145,7 @@ function GoalForm({ groupId, month, goals }: { groupId: string; month: string; g
     } catch {
       return; // shown from save.error
     }
-    notify.updated(t("budget.goalSaved"), formatCents(amountCents));
+    notify.updated(t("budget.goalSaved"), formatBaseCents(amountCents));
   };
 
   return (

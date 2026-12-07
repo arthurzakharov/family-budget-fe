@@ -1,5 +1,5 @@
 import type { Category, ExpenseEntry, SavingsGoal, UpcomingPayment } from "@arthurzakharov/family-budget-be-client";
-import { inDefaultCurrency } from "@shared/currencies";
+import { convertCents, type Convert } from "@shared/currencies";
 import { kindOf } from "@shared/expenses";
 
 // Months are "YYYY-MM", days "YYYY-MM-DD"; both compare and sort as text.
@@ -60,26 +60,39 @@ type MonthBudgetParams = {
   // Planned payments still to come (any group, any time); only the group's in the month count
   upcoming: UpcomingPayment[];
   goals: SavingsGoal[];
+  // Into the default currency, which goals are in; money without an exchange rate is left out
+  convert: Convert;
 };
 
 // One group's month: what came in and went out, what planned payments will still bring and take,
 // and how much may be spent per day and per week to still save the goal.
-export function monthBudget({ month, today, groupId, categories, entries, upcoming, goals }: MonthBudgetParams): MonthBudget {
+export function monthBudget({
+  month,
+  today,
+  groupId,
+  categories,
+  entries,
+  upcoming,
+  goals,
+  convert,
+}: MonthBudgetParams): MonthBudget {
   const isIncome = (categoryId: string) => kindOf(categories, categoryId) === "income";
   let income = 0;
   let spent = 0;
   for (const e of entries) {
-    if (e.groupId !== groupId || monthOf(e.date) !== month || !inDefaultCurrency(e)) continue;
-    if (isIncome(e.categoryId)) income += e.amountCents;
-    else spent += e.amountCents;
+    const cents = convertCents(convert, e.amountCents, e.currency);
+    if (e.groupId !== groupId || monthOf(e.date) !== month || cents === null) continue;
+    if (isIncome(e.categoryId)) income += cents;
+    else spent += cents;
   }
 
   let plannedIncome = 0;
   let plannedSpending = 0;
   for (const u of upcoming) {
-    if (u.groupId !== groupId || monthOf(u.date) !== month || !inDefaultCurrency(u)) continue;
-    if (isIncome(u.categoryId)) plannedIncome += u.amountCents;
-    else plannedSpending += u.amountCents;
+    const cents = convertCents(convert, u.amountCents, u.currency);
+    if (u.groupId !== groupId || monthOf(u.date) !== month || cents === null) continue;
+    if (isIncome(u.categoryId)) plannedIncome += cents;
+    else plannedSpending += cents;
   }
 
   const goal = goalFor(goals, groupId, month);

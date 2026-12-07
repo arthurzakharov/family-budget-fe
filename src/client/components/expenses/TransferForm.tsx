@@ -5,12 +5,11 @@ import { useCurrentUser } from "@client/context/auth";
 import { useAccountLabel, useExpenses } from "@client/context/expenses";
 import { useStore } from "@tanstack/react-form";
 import { CurrencyField, firstAccount } from "@client/components/expenses/EntryForm";
-import { DEFAULT_CURRENCY } from "@shared/currencies";
 import { todayText, useAppForm } from "@client/components/form";
 import { UserSelect } from "@client/components/UserSelect";
 import { defaultGroup, GroupSelect } from "@client/components/GroupSelect";
 import { MAX_NOTE_LENGTH } from "@shared/expenses";
-import type { Account, BankTransfer, TransferSide } from "@arthurzakharov/family-budget-be-client";
+import type { Account, Transfer, TransferSide } from "@arthurzakharov/family-budget-be-client";
 
 type Json = Parameters<typeof api.expenses.transfers.$post>[0]["json"];
 
@@ -27,9 +26,9 @@ const hasAccount = (value: { from: string; to: string }) =>
   !others.includes(value.from as TransferSide) || !others.includes(value.to as TransferSide);
 
 type Props = {
-  editing: BankTransfer | null;
+  editing: Transfer | null;
   // Called after the server has saved the transfer
-  onSaved: (saved: BankTransfer) => void;
+  onSaved: (saved: Transfer) => void;
 };
 
 // Records money moved between bank and cash accounts, crypto and the deposit in any direction (a
@@ -37,8 +36,8 @@ type Props = {
 export function TransferForm({ editing, onSaved }: Props) {
   const { t } = useI18n();
   const me = useCurrentUser();
-  const { groups, members, accounts } = useExpenses();
-  const save = useSaveMutation(queries.bankTransfers, (json: Json) =>
+  const { groups, members, accounts, defaultCurrency } = useExpenses();
+  const save = useSaveMutation(queries.transfers, (json: Json) =>
     request(
       editing
         ? api.expenses.transfers[":id"].$put({ param: { id: editing.id }, json })
@@ -55,8 +54,9 @@ export function TransferForm({ editing, onSaved }: Props) {
       from: editing ? toField(editing.fromSide, editing.fromAccountId) : firstAccount(accounts, "bank"),
       to: editing ? toField(editing.toSide, editing.toAccountId) : "crypto",
       amount: editing ? String(editing.amountCents / 100) : "",
-      // Only picked when no side is an account; otherwise the account's currency.
-      currency: editing?.currency ?? DEFAULT_CURRENCY,
+      // Only picked when no side is an account; otherwise the account's currency. The form is
+      // only offered once there are accounts, so some currency is on.
+      currency: editing?.currency ?? defaultCurrency ?? accounts[0]?.currency ?? "EUR",
       note: editing?.note ?? "",
     },
     onSubmit: async ({ value }) => {

@@ -7,7 +7,7 @@ import { TransactionTable } from "@client/components/deposit/TransactionTable";
 import { PayoutTable } from "@client/components/deposit/PayoutTable";
 import { GroupSummaryTable } from "@client/components/deposit/GroupSummaryTable";
 import { Section, Stat, StatGrid } from "@client/components/ui";
-import { formatCents } from "@client/utils/format";
+
 import { forGroups } from "@shared/interest";
 
 type Props = {
@@ -20,7 +20,7 @@ type Props = {
 // Read-only view of the deposit, narrowed to some groups.
 export function Overview({ groupIds, showRates = false }: Props) {
   const { t } = useI18n();
-  const { groups, members, transactions, rates, interest, isLoading } = useDeposit();
+  const { groups, members, transactions, rates, interest, isLoading, formatDeposit } = useDeposit();
   const shown = transactions.filter(tx => groupIds.includes(tx.groupId));
   const view = forGroups(interest, groupIds);
 
@@ -46,9 +46,9 @@ export function Overview({ groupIds, showRates = false }: Props) {
   return (
     <>
       <StatGrid>
-        <Stat label={t("totals.balance")} value={formatCents(view.balance)} tone="accent" />
-        <Stat label={t("totals.interestAfterTax")} value={formatCents(view.net)} tone="success" />
-        <Stat label={t("totals.pending")} value={formatCents(view.pending)} />
+        <Stat label={t("totals.balance")} value={formatDeposit(view.balance)} tone="accent" />
+        <Stat label={t("totals.interestAfterTax")} value={formatDeposit(view.net)} tone="success" />
+        <Stat label={t("totals.pending")} value={formatDeposit(view.pending)} />
       </StatGrid>
 
       {ratesSection}

@@ -1,7 +1,8 @@
 import { useMemo } from "react";
 import { useI18n } from "@client/context/i18n";
+import { useMoney } from "@client/context/currency";
 import { moneyColumn, RecordTable, recordColumns } from "@client/components/RecordTable";
-import { formatCents, nameOf } from "@client/utils/format";
+import { nameOf } from "@client/utils/format";
 import type { EntrySummary } from "@shared/expenses";
 import type { Group } from "@arthurzakharov/family-budget-be-client";
 
@@ -18,6 +19,7 @@ const column = recordColumns<Row>();
 // Per group: income, expenses and what is left.
 export function GroupTotalsTable({ summary, groupIds, groups }: Props) {
   const { t } = useI18n();
+  const { base, formatBaseCents } = useMoney();
 
   const rows = useMemo(
     () =>
@@ -28,11 +30,12 @@ export function GroupTotalsTable({ summary, groupIds, groups }: Props) {
   const columns = useMemo(
     () => [
       column.accessor("name", { header: t("transactions.group"), enableSorting: true, sortFn: "text", meta: { isRowHeader: true } }),
-      column.accessor("income", moneyColumn(t("expenses.income"), formatCents)),
-      column.accessor("expenses", moneyColumn(t("expenses.expenses"), formatCents)),
-      column.accessor("net", moneyColumn(t("expenses.net"), formatCents, true)),
+      column.accessor("income", moneyColumn(t("expenses.income"), formatBaseCents)),
+      column.accessor("expenses", moneyColumn(t("expenses.expenses"), formatBaseCents)),
+      column.accessor("net", moneyColumn(t("expenses.net"), formatBaseCents, true)),
     ],
-    [t],
+    // formatBaseCents is rebuilt on every render, so `base` stands in for it.
+    [t, base],
   );
 
   return <RecordTable label={t("perGroup.title")} data={rows} columns={columns} getRowId={row => row.id} paged={false} />;

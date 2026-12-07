@@ -12,7 +12,7 @@ type Props = {
   // e.g. "No crypto transactions yet"
   title: TranslationKey;
   // Where records of this section are added
-  manage: "/crypto/manage" | "/deposit/manage" | "/expenses/manage";
+  manage: "/crypto/manage" | "/deposit/manage" | "/money-flow/manage";
 };
 
 // Shown on a money page's overview tabs instead of empty tables and zero totals while there are

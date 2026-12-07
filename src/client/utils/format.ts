@@ -23,10 +23,7 @@ export function formatAmount(n: number, currency: CurrencyCode = "EUR") {
   return format.format(n);
 }
 
-// Crypto prices and values are in euros.
-export const formatEuro = (n: number) => formatAmount(n);
-
-// Deposit and cash flow money comes from the backend in cents, euros unless given.
+// Money flow and deposit amounts come from the backend in cents.
 export const formatCents = (cents: number, currency: CurrencyCode = "EUR") => formatAmount(cents / 100, currency);
 
 // Looks up a group's or user's name by id; "?" if it is gone.

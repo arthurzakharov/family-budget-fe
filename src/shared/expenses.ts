@@ -1,4 +1,4 @@
-import { inDefaultCurrency } from "@shared/currencies";
+import { convertCents, type Convert } from "@shared/currencies";
 import type { Category, CategoryKind, ExpenseEntry, IntervalMonths, MoneySource } from "@arthurzakharov/family-budget-be-client";
 
 // How often a planned payment can repeat, in months.
@@ -29,33 +29,41 @@ export type EntrySummary = Totals & {
   // Total amount per category id
   byCategory: Record<string, number>;
   byGroup: Record<string, Totals>;
+  // Records left out because their currency has no exchange rate yet
+  unconverted: number;
 };
 
-// Adds up income and expenses (in the default currency only), in total, per category and per group. Amounts are whole
-// cents, so the sums are exact.
+// Adds up income and expenses in the default currency (other currencies at `convert`'s rates),
+// in total, per category and per group. Amounts are whole cents, so the sums are exact.
 // `groupIds` lists groups to report even when they have no records yet.
 export function summarizeEntries(
   entries: ExpenseEntry[],
   categories: Category[],
+  convert: Convert,
   groupIds: string[] = [],
 ): EntrySummary {
   const zero = (): Totals => ({ income: 0, expenses: 0, net: 0 });
   const total = zero();
   const byCategory: Record<string, number> = {};
   const byGroup: Record<string, Totals> = Object.fromEntries(groupIds.map(id => [id, zero()]));
+  let unconverted = 0;
 
-  const add = (t: Totals, e: ExpenseEntry) => {
-    if (kindOf(categories, e.categoryId) === "income") t.income += e.amountCents;
-    else t.expenses += e.amountCents;
+  const add = (t: Totals, categoryId: string, cents: number) => {
+    if (kindOf(categories, categoryId) === "income") t.income += cents;
+    else t.expenses += cents;
     t.net = t.income - t.expenses;
   };
 
   for (const e of entries) {
-    if (!inDefaultCurrency(e)) continue;
-    add(total, e);
-    add((byGroup[e.groupId] ??= zero()), e);
-    byCategory[e.categoryId] = (byCategory[e.categoryId] ?? 0) + e.amountCents;
+    const cents = convertCents(convert, e.amountCents, e.currency);
+    if (cents === null) {
+      unconverted += 1;
+      continue;
+    }
+    add(total, e.categoryId, cents);
+    add((byGroup[e.groupId] ??= zero()), e.categoryId, cents);
+    byCategory[e.categoryId] = (byCategory[e.categoryId] ?? 0) + cents;
   }
 
-  return { ...total, byCategory, byGroup };
+  return { ...total, byCategory, byGroup, unconverted };
 }

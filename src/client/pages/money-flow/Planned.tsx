@@ -14,6 +14,7 @@ import { closedDialog, FormModal, todayText, type RecordDialog } from "@client/c
 import { PlannedPaymentForm } from "@client/components/expenses/PlannedPaymentForm";
 import { RecordTable, recordColumns } from "@client/components/RecordTable";
 import { editingRow, Message, Money, RowActions, Section } from "@client/components/ui";
+import { useAccountsNeeded } from "@client/components/expenses/AccountsNeeded";
 import { useConfirmDelete } from "@client/components/ConfirmDelete";
 import { formatCents, nameOf } from "@client/utils/format";
 import { kindOf } from "@shared/expenses";
@@ -28,6 +29,7 @@ const column = recordColumns<Row>();
 // Only for admins and contributors, and only within the groups they may see.
 export function Planned() {
   const { t } = useI18n();
+  const { missing, notice } = useAccountsNeeded();
   const me = useCurrentUser();
   const showGroup = hasSeveralGroups(me);
   const { groups, categories, accounts } = useExpenses();
@@ -152,11 +154,12 @@ export function Planned() {
 
   return (
     <>
+      {notice}
       <Section
         title={t("planned.title")}
         description={t("planned.description")}
         actions={
-          <Button onPress={() => open(null)}>
+          <Button isDisabled={missing} onPress={() => open(null)}>
             <Plus className="size-4" />
             {t("planned.add")}
           </Button>

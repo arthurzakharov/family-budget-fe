@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import type { Category, ExpenseEntry } from "@arthurzakharov/family-budget-be-client";
+import { converter } from "@shared/currencies";
 import { kindOf, summarizeEntries } from "@shared/expenses";
 
 const categories: Category[] = [
@@ -31,15 +32,18 @@ test("summary splits income and expenses per category and group, in cents", () =
       entry({ amountCents: 20 }),
       entry({ categoryId: "salary", amountCents: 100000, groupId: "g2" }),
       entry({ categoryId: "c1", amountCents: 500 }),
-      // Totals are in euros until there are exchange rates.
-      entry({ amountCents: 99999, currency: "UAH" }),
+      // Other currencies count at the exchange rate: 4400 ₴ are 100 €.
+      entry({ amountCents: 440000, currency: "UAH" }),
+      // Without a rate, a record is left out.
+      entry({ amountCents: 99999, currency: "USD" }),
     ],
     categories,
+    converter("EUR", { EUR: 100_000, UAH: 4_400_000 }),
     ["g1", "g2", "g3"],
   );
-  expect(s).toMatchObject({ income: 100500, expenses: 3030, net: 97470 });
-  expect(s.byCategory).toEqual({ groceries: 3030, salary: 100000, c1: 500 });
-  expect(s.byGroup.g1).toEqual({ income: 500, expenses: 3030, net: -2530 });
+  expect(s).toMatchObject({ income: 100500, expenses: 13030, net: 87470, unconverted: 1 });
+  expect(s.byCategory).toEqual({ groceries: 13030, salary: 100000, c1: 500 });
+  expect(s.byGroup.g1).toEqual({ income: 500, expenses: 13030, net: -12530 });
   expect(s.byGroup.g3).toEqual({ income: 0, expenses: 0, net: 0 });
 });
 

@@ -48,17 +48,20 @@ export const queries = {
       queryKey: ["expenses", "upcoming", from, to],
       queryFn: () => request(api.expenses.planned.upcoming.$get({ query: { from, to } })),
     }),
-  // Entries planned payments made that this user has not closed yet. Fetching them also makes
-  // the entries of payments that came due, so the entry list is fetched again after them.
-  // The currencies new accounts can be in; EUR always among them.
+  // The currencies the admin turned on, the default one and those in use. Whether a currency is
+  // in use changes with accounts and records, so pages that show it fetch it afresh.
   currencies: queryOptions({ queryKey: ["currencies"], queryFn: () => request(api.currencies.$get()) }),
+  // The workspace's last fetched exchange rates (see RatesUpdater for fetching new ones).
+  exchangeRates: queryOptions({ queryKey: ["currencies", "rates"], queryFn: () => request(api.currencies.rates.$get()) }),
   // The workspace's bank and cash accounts, each saying whether a record uses it (then it cannot
   // be deleted).
   accounts: queryOptions({ queryKey: ["expenses", "accounts"], queryFn: () => request(api.expenses.accounts.$get()) }),
-  bankTransfers: queryOptions({
+  transfers: queryOptions({
     queryKey: ["expenses", "transfers"],
     queryFn: () => request(api.expenses.transfers.$get()),
   }),
+  // Entries planned payments made that this user has not closed yet. Fetching them also makes
+  // the entries of payments that came due, so the entry list is fetched again after them.
   notifications: queryOptions({ queryKey: ["notifications"], queryFn: () => request(api.notifications.$get()) }),
   savingsGoals: queryOptions({ queryKey: ["budget", "goals"], queryFn: () => request(api.budget.goals.$get()) }),
 

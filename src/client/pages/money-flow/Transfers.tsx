@@ -15,40 +15,42 @@ import { closedDialog, FormModal, type RecordDialog } from "@client/components/f
 import { TransferForm } from "@client/components/expenses/TransferForm";
 import { RecordTable, recordColumns } from "@client/components/RecordTable";
 import { editingRow, Message, Money, RowActions, Section } from "@client/components/ui";
+import { useAccountsNeeded } from "@client/components/expenses/AccountsNeeded";
 import { useConfirmDelete } from "@client/components/ConfirmDelete";
-import type { BankTransfer } from "@arthurzakharov/family-budget-be-client";
+import type { Transfer } from "@arthurzakharov/family-budget-be-client";
 
-const column = recordColumns<BankTransfer>();
+const column = recordColumns<Transfer>();
 
 // Money moved between the family's bank accounts, cash, crypto and the deposit, in any direction. It is neither income nor expense, so the cash
 // flow totals leave it out. Only for admins and contributors, within the groups they may see.
 export function Transfers() {
   const { t } = useI18n();
+  const { missing, notice } = useAccountsNeeded();
   const me = useCurrentUser();
   const showGroup = hasSeveralGroups(me);
   const { groups, members, accounts } = useExpenses();
-  const transfers = useQuery(queries.bankTransfers);
-  const [dialog, setDialog] = useState<RecordDialog<BankTransfer>>(closedDialog);
-  const remove = useDeleteMutation(queries.bankTransfers, id =>
+  const transfers = useQuery(queries.transfers);
+  const [dialog, setDialog] = useState<RecordDialog<Transfer>>(closedDialog);
+  const remove = useDeleteMutation(queries.transfers, id =>
     request(api.expenses.transfers[":id"].$delete({ param: { id } })),
   );
   const deleting = usePendingIds();
   const { confirmDelete, dialog: confirmDialog } = useConfirmDelete();
 
   const sideName = useTransferSideName();
-  const fromName = (tr: BankTransfer) => sideName(t, tr.fromSide, tr.fromAccountId);
-  const toName = (tr: BankTransfer) => sideName(t, tr.toSide, tr.toAccountId);
-  const open = (record: BankTransfer | null) => setDialog({ open: true, record });
-  const describe = (tr: BankTransfer) =>
+  const fromName = (tr: Transfer) => sideName(t, tr.fromSide, tr.fromAccountId);
+  const toName = (tr: Transfer) => sideName(t, tr.toSide, tr.toAccountId);
+  const open = (record: Transfer | null) => setDialog({ open: true, record });
+  const describe = (tr: Transfer) =>
     `${fromName(tr)} → ${toName(tr)} · ${formatCents(tr.amountCents, tr.currency)} · ${tr.date}`;
 
-  const onSaved = (tr: BankTransfer) => {
+  const onSaved = (tr: Transfer) => {
     if (dialog.record) notify.updated(t("transfers.updated"), describe(tr));
     else notify.created(t("transfers.added"), describe(tr));
     setDialog(d => ({ ...d, open: false }));
   };
 
-  const onDelete = async (tr: BankTransfer) => {
+  const onDelete = async (tr: Transfer) => {
     if (!(await confirmDelete(t("transfers.confirmDelete", { transfer: describe(tr) })))) return;
     try {
       await deleting.track(tr.id, () => remove.mutateAsync(tr.id));
@@ -106,11 +108,12 @@ export function Transfers() {
 
   return (
     <>
+      {notice}
       <Section
         title={t("transfers.title")}
         description={t("transfers.description")}
         actions={
-          <Button onPress={() => open(null)}>
+          <Button isDisabled={missing} onPress={() => open(null)}>
             <Plus className="size-4" />
             {t("transfers.add")}
           </Button>

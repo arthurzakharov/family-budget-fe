@@ -3,7 +3,7 @@ import { Chip } from "@heroui/react";
 import { useI18n } from "@client/context/i18n";
 import { useCurrentUser } from "@client/context/auth";
 import { hasSeveralGroups } from "@client/utils/access";
-import { addedBy, formatCoins, formatEuro, nameOf } from "@client/utils/format";
+import { addedBy, formatAmount, formatCoins, nameOf } from "@client/utils/format";
 import { editingRow, Money, RowActions } from "@client/components/ui";
 import { RecordTable, recordColumns } from "@client/components/RecordTable";
 import { isIncoming, signedCoins, signedMoney } from "@shared/crypto";
@@ -63,21 +63,21 @@ export function CryptoTransactionTable({ transactions, groups, members, onEdit, 
       }),
       column.accessor("price", {
         header: t("crypto.rate"),
-        cell: ({ getValue }) => <Money cents={getValue()} format={formatEuro} />,
+        cell: ({ getValue, row }) => <Money cents={getValue()} format={n => formatAmount(n, row.original.currency)} />,
       }),
       column.accessor("fee", {
         id: "fee",
         header: t("crypto.fee"),
         enableSorting: true,
         sortFn: "basic",
-        cell: ({ getValue }) => <Money cents={getValue()} format={formatEuro} />,
+        cell: ({ getValue, row }) => <Money cents={getValue()} format={n => formatAmount(n, row.original.currency)} />,
       }),
       column.accessor(tx => signedMoney(tx), {
         id: "money",
         header: t("crypto.money"),
         enableSorting: true,
         sortFn: "basic",
-        cell: ({ getValue }) => <Money cents={getValue()} format={formatEuro} signed />,
+        cell: ({ getValue, row }) => <Money cents={getValue()} format={n => formatAmount(n, row.original.currency)} signed />,
       }),
       ...(editable
         ? [

@@ -1,9 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { none, queries } from "@client/queries";
-import { DEFAULT_CURRENCY } from "@shared/currencies";
-import type { Account, CurrencyCode, TransferSide } from "@arthurzakharov/family-budget-be-client";
-
-const defaultCurrencies: CurrencyCode[] = [DEFAULT_CURRENCY];
+import type { Account, TransferSide } from "@arthurzakharov/family-budget-be-client";
 
 // The expenses page's data, shared by all of its tabs. Each list comes from the query cache, so
 // switching tabs (or coming back to the page) needs no new requests.
@@ -32,7 +29,9 @@ export function useExpenses() {
     // Bank and cash accounts
     accounts: accounts.data ?? none,
     // The currencies that are on, in list order
-    currencies: currencies.data ?? defaultCurrencies,
+    currencies: currencies.data?.enabled ?? none,
+    // The default currency; null while none is on
+    defaultCurrency: currencies.data?.default ?? null,
   };
 }
 
@@ -63,7 +62,7 @@ export function useAccountName() {
 // currency around, e.g. "Mono · UAH".
 export function useAccountLabel() {
   const { accounts, currencies } = useExpenses();
-  const several = currencies.length > 1 || accounts.some(a => a.currency !== DEFAULT_CURRENCY);
+  const several = currencies.length > 1 || new Set(accounts.map(a => a.currency)).size > 1;
   return (account: Account) => (several ? `${account.name} · ${account.currency}` : account.name);
 }
 

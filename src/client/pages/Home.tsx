@@ -16,7 +16,7 @@ type Shortcut = {
 const shortcuts: Shortcut[] = [
   { to: "/crypto", label: "nav.crypto", icon: ChartLine },
   { to: "/deposit", label: "nav.deposit", icon: Vault },
-  { to: "/expenses", label: "nav.expenses", icon: Receipt },
+  { to: "/money-flow", label: "nav.moneyFlow", icon: Receipt },
   { to: "/users", label: "nav.users", icon: Persons, adminOnly: true },
   { to: "/groups", label: "nav.groups", icon: Folder, adminOnly: true },
   { to: "/settings", label: "nav.settings", icon: Gear },

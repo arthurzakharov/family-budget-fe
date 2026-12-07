@@ -5,32 +5,32 @@ import { useExpenses } from "@client/context/expenses";
 import { CategoryTotalsTable } from "@client/components/expenses/CategoryTotalsTable";
 import { GroupTotalsTable } from "@client/components/expenses/GroupTotalsTable";
 import { EntryTable } from "@client/components/expenses/EntryTable";
-import { Section, Stat, StatGrid } from "@client/components/ui";
-import { formatCents } from "@client/utils/format";
+import { CurrencyNote, Section, Stat, StatGrid } from "@client/components/ui";
 import { summarizeEntries } from "@shared/expenses";
-import { inDefaultCurrency } from "@shared/currencies";
+import { useMoney } from "@client/context/currency";
 
 // Read-only view of income and expenses, narrowed to some groups.
 export function Overview({ groupIds }: { groupIds: string[] }) {
   const { t } = useI18n();
   const { groups, categories, entries, isLoading } = useExpenses();
+  const { base, convert, formatBaseCents } = useMoney();
   const shown = entries.filter(e => groupIds.includes(e.groupId));
   // Nothing recorded for these groups yet (once the data has arrived): say so instead of
   // showing empty tables and zero totals.
   if (!isLoading && shown.length === 0) {
-    return <NoRecords icon={Receipt} title="empty.expenses" manage="/expenses/manage" />;
+    return <NoRecords icon={Receipt} title="empty.expenses" manage="/money-flow/manage" />;
   }
-  const summary = summarizeEntries(shown, categories, groupIds);
-  // Totals are in euros; other currencies wait for exchange rates.
-  const otherCurrencies = shown.some(e => !inDefaultCurrency(e));
+  const summary = summarizeEntries(shown, categories, convert, groupIds);
+  // Totals are in the default currency; other currencies count at the current exchange rate.
+  const otherCurrencies = shown.some(e => e.currency !== base);
 
   return (
     <>
-      {otherCurrencies && <p className="mb-4 text-sm text-muted">{t("currency.totalsInEur")}</p>}
+      {otherCurrencies && base && <CurrencyNote base={base} unconverted={summary.unconverted} />}
       <StatGrid>
-        <Stat label={t("expenses.income")} value={formatCents(summary.income)} tone="success" />
-        <Stat label={t("expenses.expenses")} value={formatCents(summary.expenses)} tone="danger" />
-        <Stat label={t("expenses.net")} value={formatCents(summary.net)} tone={summary.net < 0 ? "danger" : "accent"} />
+        <Stat label={t("expenses.income")} value={formatBaseCents(summary.income)} tone="success" />
+        <Stat label={t("expenses.expenses")} value={formatBaseCents(summary.expenses)} tone="danger" />
+        <Stat label={t("expenses.net")} value={formatBaseCents(summary.net)} tone={summary.net < 0 ? "danger" : "accent"} />
       </StatGrid>
 
       <div className="grid items-start gap-x-6 lg:grid-cols-2 [&>*]:min-w-0">

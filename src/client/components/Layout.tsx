@@ -6,6 +6,7 @@ import { useI18n, type TranslationKey } from "@client/context/i18n";
 import { useCurrentUser } from "@client/context/auth";
 import { useTheme } from "@client/context/theme";
 import { Notifications } from "@client/components/Notifications";
+import { RatesUpdater } from "@client/context/currency";
 import logoLight from "@client/assets/logos/familienbudget-light.svg";
 import logoDark from "@client/assets/logos/familienbudget-dark.svg";
 
@@ -20,7 +21,7 @@ const navItems: NavItem[] = [
   { to: "/", label: "nav.home", icon: House },
   { to: "/crypto", label: "nav.crypto", icon: ChartLine },
   { to: "/deposit", label: "nav.deposit", icon: Vault },
-  { to: "/expenses", label: "nav.expenses", icon: Receipt },
+  { to: "/money-flow", label: "nav.moneyFlow", icon: Receipt },
   { to: "/budget", label: "nav.budget", icon: Wallet },
   { to: "/users", label: "nav.users", icon: Persons, adminOnly: true },
   { to: "/groups", label: "nav.groups", icon: Folder, adminOnly: true },
@@ -85,6 +86,7 @@ export function Layout() {
 
       <main className="mx-auto min-w-0 max-w-6xl px-4 py-6 sm:py-8">
         <Notifications />
+        <RatesUpdater />
         <Outlet />
       </main>
     </div>

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
 import { Button, Chip } from "@heroui/react";
 import { Pencil, Plus } from "@gravity-ui/icons";
 import { api, errorCode, request } from "@client/api";
@@ -9,10 +10,10 @@ import { usePendingIds } from "@client/utils/pending";
 import { notify } from "@client/utils/notify";
 import { FormModal, useAppForm } from "@client/components/form";
 import { RecordTable, recordColumns } from "@client/components/RecordTable";
-import { editingRow, Message, RowActions, Section } from "@client/components/ui";
+import { editingRow, Message, RowActions, Section, SetupNeeded } from "@client/components/ui";
 import { useConfirmDelete } from "@client/components/ConfirmDelete";
 import { moneySources } from "@shared/expenses";
-import { DEFAULT_CURRENCY } from "@shared/currencies";
+import { useMoney } from "@client/context/currency";
 import type { Account, CurrencyCode, MoneySource } from "@arthurzakharov/family-budget-be-client";
 
 const column = recordColumns<Account>();
@@ -21,7 +22,8 @@ const column = recordColumns<Account>();
 type Dialog = { open: boolean; kind: MoneySource; record: Account | null };
 
 // Admin only: the bank and cash accounts records can name, one list for each. An account some
-// record uses cannot be deleted.
+// record uses cannot be deleted. Accounts are in one of the turned-on currencies, so while
+// there are none the page sends the admin to the currencies first.
 export function Accounts() {
   const { t } = useI18n();
   // Whether an account is in use changes with every record, so the list is fetched afresh here.
@@ -32,6 +34,9 @@ export function Accounts() {
   );
   const deleting = usePendingIds();
   const { confirmDelete, dialog: confirmDialog } = useConfirmDelete();
+  const navigate = useNavigate();
+  const { settings, isLoading: currenciesLoading } = useMoney();
+  const noCurrency = !currenciesLoading && settings.enabled.length === 0;
 
   const open = (kind: MoneySource, record: Account | null) => setDialog({ open: true, kind, record });
 
@@ -60,11 +65,9 @@ export function Accounts() {
       cell: ({ row, getValue }) => (
         <>
           {getValue()}
-          {row.original.inUse && (
-            <Chip size="sm" variant="soft" className="ml-2">
-              {t("accounts.inUse")}
-            </Chip>
-          )}
+          <Chip size="sm" color={row.original.inUse ? "success" : "default"} variant="soft" className="ml-2">
+            {t(row.original.inUse ? "common.inUse" : "common.notInUse")}
+          </Chip>
         </>
       ),
     }),
@@ -88,6 +91,13 @@ export function Accounts() {
 
   return (
     <>
+      {noCurrency && (
+        <SetupNeeded
+          isAdmin
+          text={t("setup.needCurrency")}
+          action={{ label: t("setup.toCurrencies"), onPress: () => navigate({ to: "/money-flow/currencies" }) }}
+        />
+      )}
       <Message error={errorCode(remove.error ?? accounts.error)} />
       {moneySources.map(kind => (
         <Section
@@ -95,7 +105,7 @@ export function Accounts() {
           title={t(`accounts.title.${kind}`)}
           description={t(`accounts.hint.${kind}`)}
           actions={
-            <Button onPress={() => open(kind, null)}>
+            <Button isDisabled={noCurrency} onPress={() => open(kind, null)}>
               <Plus className="size-4" />
               {t(`accounts.add.${kind}`)}
             </Button>
@@ -142,7 +152,8 @@ function AccountForm({
   onSaved: (saved: Account) => void;
 }) {
   const { t } = useI18n();
-  const currencies = useQuery(queries.currencies).data ?? [DEFAULT_CURRENCY];
+  const { settings } = useMoney();
+  const currencies = settings.enabled;
   const save = useSaveMutation(queries.accounts, (json: AccountJson) =>
     request(
       editing
@@ -151,7 +162,7 @@ function AccountForm({
     ),
   );
   const form = useAppForm({
-    defaultValues: { name: editing?.name ?? "", currency: editing?.currency ?? DEFAULT_CURRENCY },
+    defaultValues: { name: editing?.name ?? "", currency: editing?.currency ?? settings.default ?? currencies[0] },
     onSubmit: async ({ value }) => {
       let saved;
       try {

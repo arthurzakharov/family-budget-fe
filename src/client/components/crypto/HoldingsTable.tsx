@@ -1,7 +1,8 @@
 import { useMemo } from "react";
 import { Table } from "@heroui/react";
 import { useI18n } from "@client/context/i18n";
-import { formatCoins, formatEuro } from "@client/utils/format";
+import { formatCoins } from "@client/utils/format";
+import { useMoney } from "@client/context/currency";
 import { Money } from "@client/components/ui";
 import { moneyColumn, RecordTable, recordColumns } from "@client/components/RecordTable";
 import { coinName, type CryptoSummary, type Holding, type Prices } from "@shared/crypto";
@@ -18,6 +19,7 @@ const column = recordColumns<Row>();
 // Per coin: how many are still held, the money put in and what it is worth now.
 export function HoldingsTable({ summary, prices }: Props) {
   const { t } = useI18n();
+  const { base, formatBase } = useMoney();
 
   const rows = useMemo(
     () =>
@@ -46,12 +48,12 @@ export function HoldingsTable({ summary, prices }: Props) {
         ),
       }),
       column.accessor("held", coins(t("crypto.held"))),
-      column.accessor("price", moneyColumn(t("crypto.rateNow"), formatEuro)),
-      column.accessor("added", moneyColumn(t("crypto.added"), formatEuro)),
-      column.accessor("value", moneyColumn(t("crypto.value"), formatEuro)),
-      column.accessor("gain", moneyColumn(t("crypto.gain"), formatEuro, true)),
+      column.accessor("price", moneyColumn(t("crypto.rateNow"), formatBase)),
+      column.accessor("added", moneyColumn(t("crypto.added"), formatBase)),
+      column.accessor("value", moneyColumn(t("crypto.value"), formatBase)),
+      column.accessor("gain", moneyColumn(t("crypto.gain"), formatBase, true)),
     ];
-  }, [t]);
+  }, [t, base]);
 
   return (
     <RecordTable
@@ -65,13 +67,13 @@ export function HoldingsTable({ summary, prices }: Props) {
         <Table.Row key="total" id="total" className="[&>td]:font-semibold">
           <Table.Cell colSpan={3}>{t("common.total")}</Table.Cell>
           <Table.Cell>
-            <Money cents={summary.added} format={formatEuro} />
+            <Money cents={summary.added} format={formatBase} />
           </Table.Cell>
           <Table.Cell>
-            <Money cents={summary.value} format={formatEuro} />
+            <Money cents={summary.value} format={formatBase} />
           </Table.Cell>
           <Table.Cell>
-            <Money cents={summary.value - summary.added} format={formatEuro} signed />
+            <Money cents={summary.value - summary.added} format={formatBase} signed />
           </Table.Cell>
         </Table.Row>
       }
