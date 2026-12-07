@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Button } from "@heroui/react";
-import { Pencil, Plus } from "@gravity-ui/icons";
+import { FileArrowUp, Pencil, Plus } from "@gravity-ui/icons";
 import { api, errorCode, request } from "@client/api";
 import { queries, useDeleteMutation } from "@client/queries";
 import { useI18n } from "@client/context/i18n";
@@ -9,6 +9,7 @@ import { notify } from "@client/utils/notify";
 import { useCategoryName, useExpenses } from "@client/context/expenses";
 import { closedDialog, FormModal, type RecordDialog } from "@client/components/form";
 import { EntryForm } from "@client/components/expenses/EntryForm";
+import { ImportForm } from "@client/components/expenses/ImportForm";
 import { EntryTable } from "@client/components/expenses/EntryTable";
 import { formatCents } from "@client/utils/format";
 import { Message, Section } from "@client/components/ui";
@@ -24,6 +25,8 @@ export function Manage() {
   const { entries } = useExpenses();
   const categoryName = useCategoryName();
   const [dialog, setDialog] = useState<RecordDialog<ExpenseEntry>>(closedDialog);
+  // Whether the "Import statement" dialog is open
+  const [importing, setImporting] = useState(false);
   const remove = useDeleteMutation(
     queries.expenseEntries,
     id => request(api.expenses.entries[":id"].$delete({ param: { id } })),
@@ -64,10 +67,16 @@ export function Manage() {
       <Section
         title={t("expenses.records")}
         actions={
-          <Button isDisabled={missing} onPress={() => open(null)}>
-            <Plus className="size-4" />
-            {t("expenses.add")}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" isDisabled={missing} onPress={() => setImporting(true)}>
+              <FileArrowUp className="size-4" />
+              {t("import.open")}
+            </Button>
+            <Button isDisabled={missing} onPress={() => open(null)}>
+              <Plus className="size-4" />
+              {t("expenses.add")}
+            </Button>
+          </div>
         }
       >
         <Message error={errorCode(remove.error)} />
@@ -87,6 +96,24 @@ export function Manage() {
         icon={dialog.record ? <Pencil className="size-5" /> : <Plus className="size-5" />}
       >
         <EntryForm editing={dialog.record} onSaved={onSaved} />
+      </FormModal>
+
+      <FormModal
+        isOpen={importing}
+        onOpenChange={setImporting}
+        title={t("import.title")}
+        description={t("import.description")}
+        icon={<FileArrowUp className="size-5" />}
+      >
+        <ImportForm
+          onImported={result => {
+            setImporting(false);
+            notify.created(
+              t("import.done"),
+              t(result.transfers > 0 ? "import.resultWithTransfers" : "import.result", result),
+            );
+          }}
+        />
       </FormModal>
 
       {confirmDialog}

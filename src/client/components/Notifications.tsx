@@ -11,7 +11,6 @@ import { hasSeveralGroups } from "@client/utils/access";
 import { formatCents, nameOf } from "@client/utils/format";
 import { notify } from "@client/utils/notify";
 import { Field, Message, Money, Section } from "@client/components/ui";
-import { kindOf } from "@shared/expenses";
 import { canEdit } from "@shared/roles";
 import type { ExpenseEntry } from "@arthurzakharov/family-budget-be-client";
 
@@ -82,7 +81,7 @@ function NotificationRow({ entry, onClose, isClosing }: { entry: ExpenseEntry; o
   const confirm = useSaveMutation(queries.expenseEntries, (amountCents: number) =>
     request(api.expenses.entries[":id"].confirm.$put({ param: { id: entry.id }, json: { amountCents } })),
   );
-  const income = kindOf(categories, entry.categoryId) === "income";
+  const income = entry.kind === "income";
   const asksAmount = entry.needsConfirmation && canEdit(me);
 
   const onConfirm = async () => {

@@ -13,6 +13,7 @@ const entry = (over: Partial<ExpenseEntry>): ExpenseEntry => ({
   id: crypto.randomUUID(),
   userId: "u",
   groupId: "g1",
+  kind: "expense",
   categoryId: "groceries",
   date: "2026-01-01",
   amountCents: 1000,
@@ -31,20 +32,21 @@ test("summary splits income and expenses per category and group, in cents", () =
     [
       entry({ amountCents: 3010 }),
       entry({ amountCents: 20 }),
-      entry({ categoryId: "salary", amountCents: 100000, groupId: "g2" }),
-      entry({ categoryId: "c1", amountCents: 500 }),
+      entry({ kind: "income", categoryId: "salary", amountCents: 100000, groupId: "g2" }),
+      entry({ kind: "income", categoryId: "c1", amountCents: 500 }),
       // Other currencies count at the exchange rate: 4400 ₴ are 100 €.
       entry({ amountCents: 440000, currency: "UAH" }),
       // Without a rate, a record is left out.
       entry({ amountCents: 99999, currency: "USD" }),
+      // Imported records without a category yet sum up apart.
+      entry({ categoryId: null, amountCents: 70 }),
     ],
-    categories,
     converter("EUR", { EUR: 100_000, UAH: 4_400_000 }),
     ["g1", "g2", "g3"],
   );
-  expect(s).toMatchObject({ income: 100500, expenses: 13030, net: 87470, unconverted: 1 });
-  expect(s.byCategory).toEqual({ groceries: 13030, salary: 100000, c1: 500 });
-  expect(s.byGroup.g1).toEqual({ income: 500, expenses: 13030, net: -12530 });
+  expect(s).toMatchObject({ income: 100500, expenses: 13100, net: 87400, unconverted: 1 });
+  expect(s.byCategory).toEqual({ expense: { groceries: 13030, "": 70 }, income: { salary: 100000, c1: 500 } });
+  expect(s.byGroup.g1).toEqual({ income: 500, expenses: 13100, net: -12600 });
   expect(s.byGroup.g3).toEqual({ income: 0, expenses: 0, net: 0 });
 });
 

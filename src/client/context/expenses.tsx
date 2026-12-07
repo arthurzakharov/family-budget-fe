@@ -40,9 +40,11 @@ export function useExpenses() {
 }
 
 // A category's name: built-in ones are translated, custom ones are shown as the admin typed them.
+// A record without a category (null, or "" in summaries) shows "No category".
 export function useCategoryName() {
   const { categories } = useExpenses();
-  return (t: (key: string) => string, id: string) => {
+  return (t: (key: string) => string, id: string | null) => {
+    if (id === null || id === "") return t("expenses.uncategorized");
     const category = categories.find(c => c.id === id);
     if (!category) return "?";
     return category.name ?? t(`category.${category.id}`);

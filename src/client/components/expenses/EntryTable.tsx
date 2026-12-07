@@ -7,7 +7,7 @@ import { hasSeveralGroups } from "@client/utils/access";
 import { addedBy, formatCents, nameOf } from "@client/utils/format";
 import { editingRow, Money, RowActions } from "@client/components/ui";
 import { RecordTable, recordColumns } from "@client/components/RecordTable";
-import { kindOf, signedEntry } from "@shared/expenses";
+import { signedEntry } from "@shared/expenses";
 import type { ExpenseEntry } from "@arthurzakharov/family-budget-be-client";
 
 type Props = {
@@ -44,7 +44,7 @@ export function EntryTable({ entries, onEdit, onDelete, editingId, isDeleting }:
         id: "type",
         header: t("transactions.type"),
         cell: ({ row }) => {
-          const income = kindOf(categories, row.original.categoryId) === "income";
+          const income = row.original.kind === "income";
           return (
             <Chip size="sm" color={income ? "success" : "danger"} variant="soft">
               {t(income ? "type.income" : "type.expense")}
@@ -58,6 +58,15 @@ export function EntryTable({ entries, onEdit, onDelete, editingId, isDeleting }:
         enableSorting: true,
         sortFn: "text",
         meta: { isRowHeader: true },
+        // Imported records wait for the admin to give their place a category.
+        cell: ({ row, getValue }) =>
+          row.original.categoryId === null ? (
+            <Chip size="sm" color="warning" variant="soft">
+              {getValue()}
+            </Chip>
+          ) : (
+            getValue()
+          ),
       }),
       column.accessor(e => placeName(e.placeId), {
         id: "place",
@@ -66,7 +75,7 @@ export function EntryTable({ entries, onEdit, onDelete, editingId, isDeleting }:
         sortFn: "text",
       }),
       column.accessor("date", { header: t("common.date"), enableSorting: true, sortFn: "basic", meta: { className: "whitespace-nowrap" } }),
-      column.accessor(e => signedEntry(categories, e), {
+      column.accessor(e => signedEntry(e), {
         id: "amount",
         header: t("transactions.amount"),
         enableSorting: true,

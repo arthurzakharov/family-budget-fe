@@ -4,7 +4,7 @@ import { useMoney } from "@client/context/currency";
 import { useCategoryName, useExpenses } from "@client/context/expenses";
 import { Money } from "@client/components/ui";
 import { RecordTable, recordColumns } from "@client/components/RecordTable";
-import { kindOf, type EntrySummary } from "@shared/expenses";
+import type { EntrySummary } from "@shared/expenses";
 import type { CategoryKind } from "@arthurzakharov/family-budget-be-client";
 
 // A bold subtotal ("total") or one category under it.
@@ -17,12 +17,10 @@ const column = recordColumns<Row>();
 export function CategoryTotalsTable({ summary }: { summary: EntrySummary }) {
   const { t } = useI18n();
   const { base, formatBaseCents } = useMoney();
-  const { categories } = useExpenses();
   const categoryName = useCategoryName();
 
   const categoryRows = (kind: CategoryKind): Row[] =>
-    Object.entries(summary.byCategory)
-      .filter(([id]) => kindOf(categories, id) === kind)
+    Object.entries(summary.byCategory[kind])
       .sort(([, a], [, b]) => b - a)
       .map(([id, cents]) => ({ id: `${kind}-${id}`, label: categoryName(t, id), cents, isTotal: false, signed: false }));
 

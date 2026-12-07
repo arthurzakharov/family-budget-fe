@@ -13,6 +13,7 @@ const entry = (over: Partial<ExpenseEntry>): ExpenseEntry => ({
   id: crypto.randomUUID(),
   userId: "u",
   groupId: "g1",
+  kind: "expense",
   categoryId: "groceries",
   date: "2026-03-05",
   amountCents: 1000,
@@ -64,7 +65,7 @@ test("free money is spread over the days left in the month", () => {
     groupId: "g1",
     categories,
     entries: [
-      entry({ categoryId: "salary", amountCents: 300000 }),
+      entry({ kind: "income", categoryId: "salary", amountCents: 300000 }),
       entry({ amountCents: 50000 }),
       // Other months and groups do not count.
       entry({ date: "2026-02-28", amountCents: 7777 }),

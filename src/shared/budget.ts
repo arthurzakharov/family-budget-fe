@@ -82,7 +82,7 @@ export function monthBudget({
   for (const e of entries) {
     const cents = convertCents(convert, e.amountCents, e.currency);
     if (e.groupId !== groupId || monthOf(e.date) !== month || cents === null) continue;
-    if (isIncome(e.categoryId)) income += cents;
+    if (e.kind === "income") income += cents;
     else spent += cents;
   }
 

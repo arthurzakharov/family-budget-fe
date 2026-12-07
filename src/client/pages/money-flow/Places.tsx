@@ -74,6 +74,12 @@ export function Places() {
           <Chip size="sm" variant="soft" className="ml-2">
             {t("places.records", { count: row.original.entryCount })}
           </Chip>
+          {/* Records waiting for this place to get a category. */}
+          {row.original.uncategorizedCount > 0 && (
+            <Chip size="sm" color="warning" variant="soft" className="ml-2">
+              {t("places.uncategorized", { count: row.original.uncategorizedCount })}
+            </Chip>
+          )}
         </>
       ),
     }),

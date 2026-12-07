@@ -15,7 +15,7 @@ import { todayText, useAppForm, type ToggleOption } from "@client/components/for
 import type { ReactNode } from "react";
 import { UserSelect } from "@client/components/UserSelect";
 import { defaultGroup, GroupSelect } from "@client/components/GroupSelect";
-import { kindOf, MAX_NOTE_LENGTH, MAX_PLACE_LENGTH, moneySources } from "@shared/expenses";
+import { MAX_NOTE_LENGTH, MAX_PLACE_LENGTH, moneySources } from "@shared/expenses";
 import type {
   Account,
   CategoryKind,
@@ -58,7 +58,7 @@ export function EntryForm({ editing, onSaved }: Props) {
       userId: editing?.userId ?? "",
       groupId: defaultGroup(me, editing?.groupId),
       // Picking expense or income first narrows the category list to that list. Not sent.
-      kind: (editing ? kindOf(categories, editing.categoryId) : "income") as CategoryKind,
+      kind: (editing?.kind ?? "income") as CategoryKind,
       // Where the money was spent or came from, as typed; a new name adds a new place.
       place: editing ? placeName(editing.placeId) : "",
       categoryId: editing?.categoryId ?? "",

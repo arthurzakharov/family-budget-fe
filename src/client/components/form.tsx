@@ -130,6 +130,8 @@ type SubmitButtonProps = {
   // Shows only this icon; `children` must then be plain text, which names the button for
   // screen readers and shows as a tooltip.
   icon?: ReactNode;
+  // Also disabled while this is true, e.g. until a picked file turns out to be importable.
+  isDisabled?: boolean;
 };
 
 // Date formats per app language: English with the day first (dd/mm/yyyy), Russian as usual.
@@ -288,10 +290,10 @@ function ToggleField({ label, options }: { label: string; options: ToggleOption[
 }
 
 // The form's submit button; disabled while the form is being sent, so it cannot go twice.
-function SubmitButton({ children, fullWidth, size, requireChange, form: formId, icon }: SubmitButtonProps) {
+function SubmitButton({ children, fullWidth, size, requireChange, form: formId, icon, isDisabled: blocked = false }: SubmitButtonProps) {
   const form = useFormContext();
   return (
-    <form.Subscribe selector={state => state.isSubmitting || (requireChange === true && state.isDefaultValue)}>
+    <form.Subscribe selector={state => blocked || state.isSubmitting || (requireChange === true && state.isDefaultValue)}>
       {isDisabled =>
         icon ? (
           <Tooltip delay={300}>
@@ -338,12 +340,15 @@ function ModalForm({
   error,
   submitLabel,
   requireChange,
+  isDisabled,
   children,
 }: {
   error?: string | null;
   submitLabel: ReactNode;
   // Keeps the submit button off until something is changed, e.g. for "Save changes"
   requireChange?: boolean;
+  // Keeps the submit button off while this is true
+  isDisabled?: boolean;
   children: ReactNode;
 }) {
   const { t } = useI18n();
@@ -369,7 +374,7 @@ function ModalForm({
         <Button slot="close" variant="secondary">
           {t("common.cancel")}
         </Button>
-        <SubmitButton form={id} requireChange={requireChange}>
+        <SubmitButton form={id} requireChange={requireChange} isDisabled={isDisabled}>
           {submitLabel}
         </SubmitButton>
       </Modal.Footer>

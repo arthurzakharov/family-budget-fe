@@ -20,7 +20,7 @@ export function Overview({ groupIds }: { groupIds: string[] }) {
   if (!isLoading && shown.length === 0) {
     return <NoRecords icon={Receipt} title="empty.expenses" manage="/money-flow/manage" />;
   }
-  const summary = summarizeEntries(shown, categories, convert, groupIds);
+  const summary = summarizeEntries(shown, convert, groupIds);
   // Totals are in the default currency; other currencies count at the current exchange rate.
   const otherCurrencies = shown.some(e => e.currency !== base);
 
