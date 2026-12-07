@@ -12,7 +12,7 @@ import {
   usePlaceName,
 } from "@client/context/expenses";
 import { todayText, useAppForm, type ToggleOption } from "@client/components/form";
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { UserSelect } from "@client/components/UserSelect";
 import { defaultGroup, GroupSelect } from "@client/components/GroupSelect";
 import { MAX_NOTE_LENGTH, MAX_PLACE_LENGTH, moneySources } from "@shared/expenses";
@@ -33,7 +33,8 @@ type Props = {
 };
 
 // Adds an income or expense record, or edits `editing` when given. Shown inside a FormModal,
-// which mounts it afresh each time it opens.
+// which mounts it afresh each time it opens. A new record like one already there (same day, kind,
+// place and amount) is refused first; pressing "Add anyway" then adds it as a separate payment.
 export function EntryForm({ editing, onSaved }: Props) {
   const { t } = useI18n();
   const me = useCurrentUser();
@@ -52,6 +53,11 @@ export function EntryForm({ editing, onSaved }: Props) {
     // or teach one its category.
     { invalidates: [queries.notifications.queryKey, queries.places.queryKey] },
   );
+
+  // The backend has just said a record like this one is there already; changing anything asks again.
+  const isDuplicate = !editing && errorCode(save.error) === "errors.duplicateEntry";
+  const allowDuplicate = useRef(false);
+  allowDuplicate.current = isDuplicate;
 
   const form = useAppForm({
     defaultValues: {
@@ -83,6 +89,7 @@ export function EntryForm({ editing, onSaved }: Props) {
           note: value.note,
           place: value.place.trim(),
           userId: value.userId || undefined,
+          ...(allowDuplicate.current && { allowDuplicate: true }),
         });
       } catch {
         return; // shown from save.error
@@ -93,6 +100,11 @@ export function EntryForm({ editing, onSaved }: Props) {
   const kind = useStore(form.store, state => state.values.kind);
   const source = useStore(form.store, state => state.values.source);
   const place = useStore(form.store, state => state.values.place);
+  const values = useStore(form.store, state => state.values);
+  const { reset } = save;
+  useEffect(() => {
+    if (allowDuplicate.current) reset();
+  }, [values, reset]);
   const isNewPlace = place.trim() !== "" && !findPlace(places, place);
   // A known place picks the category it suggests for this kind; it can still be changed by hand.
   const suggest = (name: string, kindNow: CategoryKind) => suggestedCategory(findPlace(places, name), kindNow, categories);
@@ -101,7 +113,10 @@ export function EntryForm({ editing, onSaved }: Props) {
 
   return (
     <form.AppForm>
-      <form.ModalForm error={errorCode(save.error)} submitLabel={editing ? t("common.saveChanges") : t("expenses.add")}>
+      <form.ModalForm
+        error={errorCode(save.error)}
+        submitLabel={t(editing ? "common.saveChanges" : isDuplicate ? "expenses.addAnyway" : "expenses.add")}
+      >
         {/* The category picked from the other list no longer fits: the place's suggestion for the
             new kind takes its place, or nothing. */}
         <form.AppField

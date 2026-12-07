@@ -8,11 +8,12 @@ import { useI18n } from "@client/context/i18n";
 import { useCurrentUser } from "@client/context/auth";
 import { useAccountLabel, useExpenses } from "@client/context/expenses";
 import { useAppForm } from "@client/components/form";
-import { Field, Message, SelectField } from "@client/components/ui";
+import { CheckboxField, Field, Message, SelectField } from "@client/components/ui";
+import { addedBy, formatCents } from "@client/utils/format";
 import { UserSelect } from "@client/components/UserSelect";
 import { defaultGroup, GroupSelect } from "@client/components/GroupSelect";
 import { AccountField, firstAccount, SourceToggle } from "@client/components/expenses/EntryForm";
-import type { ImportPreview, ImportResult, MoneySource } from "@arthurzakharov/family-budget-be-client";
+import type { ImportPreview, ImportResult, ImportSuspect, MoneySource } from "@arthurzakharov/family-budget-be-client";
 
 type Props = {
   // Called after the server has added the statement's records
@@ -21,7 +22,9 @@ type Props = {
 
 // Imports a bank statement (a CSV file) as records. Picking the file sends it to the backend,
 // which says which bank's layout it is and what it holds; Import then adds its rows under the
-// picked user, group and account. Rows imported before are left out. Top-ups (money from the
+// picked user, group and account. Rows imported before are left out. Rows that look like records
+// already there (same day, kind, place and amount; added by hand, say) are listed: those ticked as
+// separate payments are imported, the rest left out as duplicates. Top-ups (money from the
 // household's other accounts) become transfers from the account picked for them.
 // Shown inside a FormModal, which mounts it afresh each time it opens.
 export function ImportForm({ onImported }: Props) {
@@ -33,13 +36,26 @@ export function ImportForm({ onImported }: Props) {
   const [file, setFile] = useState<File | null>(null);
   // Where top-ups come from; "" until picked (only asked when the statement has some).
   const [transferAccountId, setTransferAccountId] = useState("");
+  // Keys of suspect rows ticked as separate payments.
+  const [keep, setKeep] = useState<string[]>([]);
 
   const preview = useMutation({
-    mutationFn: ({ file, accountId }: { file: File; accountId: string }) =>
-      request(api.expenses.imports.preview.$post({ form: accountId ? { file, accountId } : { file } })),
+    mutationFn: ({ file, accountId, transferAccountId }: { file: File; accountId: string; transferAccountId: string }) =>
+      request(
+        api.expenses.imports.preview.$post({
+          form: { file, ...(accountId && { accountId }), ...(transferAccountId && { transferAccountId }) },
+        }),
+      ),
   });
   const save = useMutation({
-    mutationFn: (form: { file: File; accountId: string; transferAccountId?: string; groupId: string; userId?: string }) =>
+    mutationFn: (form: {
+      file: File;
+      accountId: string;
+      transferAccountId?: string;
+      groupId: string;
+      userId?: string;
+      keep: string[];
+    }) =>
       request(api.expenses.imports.$post({ form })),
     onSuccess: () => {
       // New records and transfers, and maybe new places.
@@ -66,6 +82,7 @@ export function ImportForm({ onImported }: Props) {
           ...(hasTransfers && { transferAccountId: otherAccountId }),
           groupId: value.groupId,
           ...(value.userId && { userId: value.userId }),
+          keep: (info?.suspects ?? []).map(s => s.key).filter(key => keep.includes(key)),
         });
       } catch {
         return; // shown from save.error
@@ -76,19 +93,23 @@ export function ImportForm({ onImported }: Props) {
   const source = useStore(form.store, state => state.values.source);
   const accountId = useStore(form.store, state => state.values.accountId);
 
-  // A new file or account: ask again what the statement holds (and what that account already has).
-  const { mutate: runPreview } = preview;
-  useEffect(() => {
-    if (file) runPreview({ file, accountId });
-  }, [file, accountId, runPreview]);
-
   const account = accounts.find(a => a.id === accountId);
-  const info = file ? preview.data : undefined;
-  const wrongCurrency = info && account && info.currencies.some(c => c !== account.currency);
-  const hasTransfers = (info?.transfers ?? 0) > 0;
   // Top-ups come from another account in the same currency; the first one until another is picked.
   const others = accounts.filter(a => a.id !== accountId && a.currency === account?.currency);
   const otherAccountId = others.some(a => a.id === transferAccountId) ? transferAccountId : (others[0]?.id ?? "");
+
+  // A new file or account: ask again what the statement holds and what is there already. The
+  // backend only looks at the top-ups' account when the statement has top-ups.
+  const { mutate: runPreview } = preview;
+  useEffect(() => {
+    if (file) runPreview({ file, accountId, transferAccountId: otherAccountId });
+  }, [file, accountId, otherAccountId, runPreview]);
+
+  const info = file ? preview.data : undefined;
+  const wrongCurrency = info && account && info.currencies.some(c => c !== account.currency);
+  const hasTransfers = (info?.transfers ?? 0) > 0;
+  const toggleKeep = (key: string, kept: boolean) =>
+    setKeep(keys => (kept ? [...keys, key] : keys.filter(k => k !== key)));
 
   return (
     <form.AppForm>
@@ -107,6 +128,9 @@ export function ImportForm({ onImported }: Props) {
         {preview.isPending && <p className="text-sm text-muted">{t("import.reading")}</p>}
         {info && !preview.isPending && <PreviewSummary preview={info} />}
         {wrongCurrency && <Message error="errors.importCurrency" />}
+        {info && !preview.isPending && info.suspects.length > 0 && (
+          <Suspects suspects={info.suspects} keep={keep} onToggle={toggleKeep} />
+        )}
 
         {me.role === "admin" && <form.AppField name="userId">{() => <UserSelect members={members} />}</form.AppField>}
         <form.AppField name="groupId">{() => <GroupSelect groups={groups} />}</form.AppField>
@@ -153,9 +177,58 @@ function PreviewSummary({ preview }: { preview: ImportPreview }) {
         </Chip>
       </div>
       <p>{t("import.rows", { count: fresh, from: preview.from ?? "—", till: preview.till ?? "—" })}</p>
+      {preview.suspects.length > 0 && (
+        <p className="text-warning">{t("import.suspectCount", { count: preview.suspects.length })}</p>
+      )}
       {preview.transfers > 0 && <p className="text-muted">{t("import.transfers", { count: preview.transfers })}</p>}
       {preview.duplicates > 0 && <p className="text-muted">{t("import.duplicates", { count: preview.duplicates })}</p>}
       {preview.skipped > 0 && <p className="text-muted">{t("import.skipped", { count: preview.skipped })}</p>}
+    </div>
+  );
+}
+
+// Rows that look like records already there. Each is left out as a duplicate unless ticked as a
+// separate payment.
+function Suspects({
+  suspects,
+  keep,
+  onToggle,
+}: {
+  suspects: ImportSuspect[];
+  keep: string[];
+  onToggle: (key: string, kept: boolean) => void;
+}) {
+  const { t } = useI18n();
+  const { members } = useExpenses();
+  return (
+    <div className="flex flex-col gap-2 rounded-lg border border-warning p-3 text-sm">
+      <p className="font-medium">{t("import.suspects")}</p>
+      <ul className="flex flex-col gap-3">
+        {suspects.map(s => (
+          <li key={s.key} className="flex flex-col gap-1">
+            <div className="flex flex-wrap items-baseline gap-x-2">
+              <span className="text-muted">{s.date}</span>
+              <span className={s.kind === "income" ? "text-success" : "text-danger"}>
+                {s.kind === "income" ? "+" : "−"}
+                {formatCents(s.amountCents, s.currency)}
+              </span>
+              <span>{s.transfer ? t("import.suspectTransfer") : s.place || "—"}</span>
+            </div>
+            <p className="text-muted">
+              {t("import.suspectMatches", {
+                records: s.matches
+                  .map(m => [addedBy(members, m.userId, t), m.note].filter(Boolean).join(": "))
+                  .join("; "),
+              })}
+            </p>
+            <CheckboxField
+              label={t("import.keep")}
+              isSelected={keep.includes(s.key)}
+              onChange={kept => onToggle(s.key, kept)}
+            />
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
