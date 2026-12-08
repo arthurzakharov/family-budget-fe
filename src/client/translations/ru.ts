@@ -282,7 +282,6 @@ export const ru: Record<TranslationKey, string> = {
   "expenses.unconfirmed": "Сумма не подтверждена",
   "planned.tab": "Плановые платежи",
   "planned.title": "Плановые платежи",
-  "planned.description": "Каждый платёж становится записью в свой день. Изменения касаются только будущих платежей.",
   "planned.add": "Добавить плановый платёж",
   "planned.added": "Плановый платёж добавлен",
   "planned.updated": "Плановый платёж изменён",

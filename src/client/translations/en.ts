@@ -279,7 +279,6 @@ export const en = {
   "expenses.unconfirmed": "Amount to confirm",
   "planned.tab": "Planned payments",
   "planned.title": "Planned payments",
-  "planned.description": "Each payment becomes a record on its day, in the month it falls in. Changes reach only the payments still to come.",
   "planned.add": "Add planned payment",
   "planned.added": "Planned payment added",
   "planned.updated": "Planned payment updated",

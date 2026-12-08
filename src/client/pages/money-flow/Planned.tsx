@@ -13,6 +13,7 @@ import { hasSeveralGroups } from "@client/utils/access";
 import { useCategoryName, useExpenses, useSourceName } from "@client/context/expenses";
 import { closedDialog, FormModal, todayText, type RecordDialog } from "@client/components/form";
 import { PlannedPaymentForm } from "@client/components/expenses/PlannedPaymentForm";
+import { ListTitle } from "@client/components/PeriodFilter";
 import { RecordTable, recordColumns } from "@client/components/RecordTable";
 import { editingRow, Message, Money, RowActions, Section } from "@client/components/ui";
 import { useAccountsNeeded } from "@client/components/expenses/AccountsNeeded";
@@ -160,16 +161,16 @@ export function Planned() {
   return (
     <>
       {notice}
-      <Section
+      <ListTitle
         title={t("planned.title")}
-        description={t("planned.description")}
         actions={
           <Button isDisabled={missing} onPress={() => open(null)}>
             <Plus className="size-4" />
             {t("common.add")}
           </Button>
         }
-      >
+      />
+      <Section>
         <Message error={errorCode(remove.error ?? payments.error)} />
         <RecordTable
           label={t("planned.title")}
