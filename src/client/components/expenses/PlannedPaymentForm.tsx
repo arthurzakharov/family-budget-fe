@@ -85,7 +85,7 @@ export function PlannedPaymentForm({ editing, onSaved }: Props) {
 
   return (
     <form.AppForm>
-      <form.ModalForm error={errorCode(save.error)} submitLabel={editing ? t("common.saveChanges") : t("planned.add")}>
+      <form.ModalForm error={errorCode(save.error)} submitLabel={editing ? t("common.saveChanges") : t("common.add")}>
         {/* The category picked from the other list no longer fits, so it is dropped. */}
         <form.AppField name="kind" listeners={{ onChange: () => form.setFieldValue("categoryId", "") }}>
           {field => (

@@ -15,11 +15,12 @@ import {
   Label,
   ListBox,
   Modal,
+  TimeField,
   ToggleButton,
   ToggleButtonGroup,
   Tooltip,
 } from "@heroui/react";
-import { getLocalTimeZone, parseDate, today, type DateValue } from "@internationalized/date";
+import { getLocalTimeZone, now, parseDate, parseTime, Time, today, type DateValue } from "@internationalized/date";
 import { I18nProvider } from "react-aria-components";
 import { useI18n } from "@client/context/i18n";
 import {
@@ -145,6 +146,44 @@ function toDateValue(text: string): DateValue | null {
   } catch {
     return null;
   }
+}
+
+// The time on this device, as "HH:MM"
+export const nowTimeText = () => {
+  const { hour, minute } = now(getLocalTimeZone());
+  return new Time(hour, minute).toString().slice(0, 5);
+};
+
+// A time of day to the minute, typed into its hours and minutes (24 hours). The field holds
+// "HH:MM", or "" while not complete.
+function TimeInputField({ label, isRequired }: { label: ReactNode; isRequired?: boolean }) {
+  const field = useFieldContext<string>();
+  const { language } = useI18n();
+  let value: Time | null = null;
+  try {
+    value = field.state.value ? parseTime(field.state.value) : null;
+  } catch {
+    value = null;
+  }
+  return (
+    <I18nProvider locale={dateLocales[language]}>
+      <TimeField
+        className="flex flex-col gap-1"
+        name={field.name}
+        hourCycle={24}
+        granularity="minute"
+        value={value}
+        onChange={time => field.handleChange(time ? time.toString().slice(0, 5) : "")}
+        onBlur={field.handleBlur}
+        isRequired={isRequired}
+      >
+        <Label isRequired={isRequired}>{label}</Label>
+        <TimeField.Group fullWidth variant="secondary">
+          <TimeField.Input>{segment => <TimeField.Segment segment={segment} />}</TimeField.Input>
+        </TimeField.Group>
+      </TimeField>
+    </I18nProvider>
+  );
 }
 
 // Today and yesterday on this device, as "YYYY-MM-DD"
@@ -385,7 +424,7 @@ function ModalForm({
 export const { useAppForm } = createFormHook({
   fieldContext,
   formContext,
-  fieldComponents: { TextField, SelectField, ComboField, CheckboxField, ToggleField, DatePickerField },
+  fieldComponents: { TextField, SelectField, ComboField, CheckboxField, ToggleField, DatePickerField, TimeInputField },
   formComponents: { SubmitButton, ModalForm, BusyArea },
 });
 

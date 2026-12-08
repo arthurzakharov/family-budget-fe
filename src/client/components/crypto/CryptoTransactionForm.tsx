@@ -77,7 +77,7 @@ export function CryptoTransactionForm({ editing, groups, members, coins, onSaved
 
   return (
     <form.AppForm>
-      <form.ModalForm error={errorCode(save.error)} submitLabel={editing ? t("common.saveChanges") : t("transactions.add")}>
+      <form.ModalForm error={errorCode(save.error)} submitLabel={editing ? t("common.saveChanges") : t("common.add")}>
         <form.AppField name="type">
           {field => (
             <field.ToggleField

@@ -115,7 +115,7 @@ export function Transfers() {
         actions={
           <Button isDisabled={missing} onPress={() => open(null)}>
             <Plus className="size-4" />
-            {t("transfers.add")}
+            {t("common.add")}
           </Button>
         }
       >

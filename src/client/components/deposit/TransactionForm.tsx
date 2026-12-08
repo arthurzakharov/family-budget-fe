@@ -62,7 +62,7 @@ export function TransactionForm({ editing, groups, members, onSaved }: Props) {
 
   return (
     <form.AppForm>
-      <form.ModalForm error={errorCode(save.error)} submitLabel={editing ? t("common.saveChanges") : t("transactions.add")}>
+      <form.ModalForm error={errorCode(save.error)} submitLabel={editing ? t("common.saveChanges") : t("common.add")}>
         <form.AppField name="type">
           {field => (
             <field.ToggleField

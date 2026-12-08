@@ -1,7 +1,7 @@
 // A list of records (transactions, expense entries...) driven by TanStack Table and drawn with
 // HeroUI's Table: click a column header to sort, and long lists are split into pages. Rows with
 // details (see `renderDetails`) open and close like an accordion.
-import { createContext, useContext, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import {
   createColumnHelper,
   createPaginatedRowModel,
@@ -112,14 +112,15 @@ export function RecordTable<T extends RowData>({
   renderDetails,
 }: Props<T>) {
   const { t } = useI18n();
-  // Ids of the rows that are open.
-  const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
-  const toggle = (id: string) =>
-    setExpanded(open => {
-      const next = new Set(open);
-      if (!next.delete(id)) next.add(id);
-      return next;
-    });
+  // The one row that is open, if any: opening a row closes the one open before it. The row that
+  // was open stays drawn while its details slide shut.
+  const [expanded, setExpanded] = useState<string | null>(null);
+  const [closing, setClosing] = useState<string | null>(null);
+  const toggle = (id: string) => {
+    if (expanded !== null) setClosing(expanded);
+    setExpanded(expanded === id ? null : id);
+  };
+  const onClosed = (id: string) => setClosing(c => (c === id ? null : c));
   const [sorting, setSorting] = useState<SortingState>(initialSorting);
   const [pagination, setPagination] = useState<PaginationState>({
     pageIndex: 0,
@@ -203,7 +204,7 @@ export function RecordTable<T extends RowData>({
         ]}
       >
         {rows.flatMap(row => {
-          const isOpen = renderDetails !== undefined && expanded.has(row.id);
+          const isOpen = renderDetails !== undefined && expanded === row.id;
           const cells = row.getAllCells().map(cell => (
             <Table.Cell key={cell.id} className={cell.column.columnDef.meta?.className}>
               {render(cell.column.columnDef.cell, cell.getContext())}
@@ -237,11 +238,14 @@ export function RecordTable<T extends RowData>({
               </Table.Cell>
               {cells}
             </Table.Row>,
-            ...(isOpen
+            ...(isOpen || closing === row.id
               ? [
                   <Table.Row key={`${row.id}:details`} id={`${row.id}:details`} className={rowClassName?.(row.original)}>
-                    <Table.Cell key="details" colSpan={headers.length + 1} className="bg-default/40">
-                      {renderDetails(row.original)}
+                    {/* The padding and the line under it are inside, so they slide shut too. */}
+                    <Table.Cell key="details" colSpan={headers.length + 1} className="border-b-0 bg-default/40 p-0">
+                      <Collapse isOpen={isOpen} onClosed={() => onClosed(row.id)}>
+                        <div className="border-b border-separator-tertiary px-4 py-3">{renderDetails(row.original)}</div>
+                      </Collapse>
                     </Table.Cell>
                   </Table.Row>,
                 ]
@@ -259,6 +263,32 @@ export function RecordTable<T extends RowData>({
         />
       )}
     </>
+  );
+}
+
+// Slides its content open (from no height to its own) and shut again. It mounts shut and opens on
+// the next frame, so opening is animated too; `onClosed` runs once it has slid shut.
+const SLIDE_MS = 200;
+function Collapse({ isOpen, onClosed, children }: { isOpen: boolean; onClosed: () => void; children: ReactNode }) {
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => setShown(isOpen));
+    // A timer rather than transitionend: it also fires when the user turned animations off.
+    const timer = isOpen ? undefined : setTimeout(onClosed, SLIDE_MS);
+    return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(timer);
+    };
+    // onClosed is a new function every render; only a change of isOpen matters.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen]);
+  return (
+    <div
+      className={`grid transition-[grid-template-rows] ease-out motion-reduce:transition-none ${shown ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}
+      style={{ transitionDuration: `${SLIDE_MS}ms` }}
+    >
+      <div className="min-h-0 overflow-hidden">{children}</div>
+    </div>
   );
 }
 

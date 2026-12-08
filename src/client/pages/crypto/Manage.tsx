@@ -57,7 +57,7 @@ export function Manage() {
         actions={
           <Button onPress={() => open(null)}>
             <Plus className="size-4" />
-            {t("transactions.add")}
+            {t("common.add")}
           </Button>
         }
       >

@@ -7,13 +7,16 @@ import { Pencil, TrashBin } from "@gravity-ui/icons";
 import { useI18n } from "@client/context/i18n";
 import type { CurrencyCode } from "@arthurzakharov/family-budget-be-client";
 
-// A page's title with an optional line under it.
+// A page's title (for screen readers only), with an optional line and buttons.
 export function PageHeader({ title, description, actions }: { title: ReactNode; description?: ReactNode; actions?: ReactNode }) {
+  // The page's name is in the navigation already, so its heading is only for screen readers.
+  const heading = <h1 className="sr-only">{title}</h1>;
+  if (!description && !actions) return heading;
   return (
     <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{title}</h1>
-        {description && <p className="mt-1 text-sm text-muted">{description}</p>}
+        {heading}
+        {description && <p className="text-sm text-muted">{description}</p>}
       </div>
       {actions}
     </header>

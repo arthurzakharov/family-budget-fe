@@ -173,7 +173,7 @@ export function Users() {
         actions={
           <Button onPress={() => setCreating(true)} isDisabled={!groups?.length}>
             <PersonPlus className="size-4" />
-            {t("users.create")}
+            {t("common.create")}
           </Button>
         }
       />
@@ -258,7 +258,7 @@ function CreateUserForm({ groups, onCreated }: { groups: Group[]; onCreated: (us
 
   return (
     <form.AppForm>
-      <form.ModalForm error={errorCode(create.error)} submitLabel={t("users.create")}>
+      <form.ModalForm error={errorCode(create.error)} submitLabel={t("common.create")}>
         <form.AppField name="name">
           {field => <field.TextField label={t("users.name")} type="text" required autoFocus />}
         </form.AppField>

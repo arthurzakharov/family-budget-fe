@@ -120,7 +120,7 @@ export function Places() {
         actions={
           <Button onPress={() => open(null)}>
             <Plus className="size-4" />
-            {t("places.add")}
+            {t("common.add")}
           </Button>
         }
       >
@@ -197,7 +197,7 @@ function PlaceForm({ editing, onSaved }: { editing: Place | null; onSaved: (name
 
   return (
     <form.AppForm>
-      <form.ModalForm error={errorCode(save.error)} submitLabel={editing ? t("common.saveChanges") : t("places.add")}>
+      <form.ModalForm error={errorCode(save.error)} submitLabel={editing ? t("common.saveChanges") : t("common.add")}>
         <form.AppField name="name">
           {field => (
             <field.TextField label={t("places.name")} type="text" required autoFocus maxLength={MAX_PLACE_LENGTH} />

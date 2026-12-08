@@ -105,7 +105,7 @@ export function Groups() {
         actions={
           <Button onPress={() => setCreating(true)}>
             <FolderPlus className="size-4" />
-            {t("groups.create")}
+            {t("common.create")}
           </Button>
         }
       />
@@ -233,7 +233,7 @@ function CreateGroupForm({ onCreated }: { onCreated: (group: Group) => void }) {
 
   return (
     <form.AppForm>
-      <form.ModalForm error={errorCode(create.error)} submitLabel={t("groups.create")}>
+      <form.ModalForm error={errorCode(create.error)} submitLabel={t("common.create")}>
         <form.AppField name="name">
           {field => <field.TextField label={t("groups.name")} type="text" required autoFocus />}
         </form.AppField>

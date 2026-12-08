@@ -58,7 +58,7 @@ export function RateForm({ editing, members, onSaved }: FormProps) {
 
   return (
     <form.AppForm>
-      <form.ModalForm error={errorCode(save.error)} submitLabel={editing ? t("common.saveChanges") : t("rates.add")}>
+      <form.ModalForm error={errorCode(save.error)} submitLabel={editing ? t("common.saveChanges") : t("common.add")}>
         {me.role === "admin" && <form.AppField name="userId">{() => <UserSelect members={members} />}</form.AppField>}
         <form.AppField name="ratePercent">
           {field => <field.TextField label={t("rates.rate")} type="number" required min="0" max="100" step="0.0001" />}

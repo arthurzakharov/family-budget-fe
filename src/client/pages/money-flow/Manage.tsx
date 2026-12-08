@@ -10,7 +10,7 @@ import { useCategoryName, useExpenses } from "@client/context/expenses";
 import { closedDialog, FormModal, type RecordDialog } from "@client/components/form";
 import { EntryForm } from "@client/components/expenses/EntryForm";
 import { ImportForm } from "@client/components/expenses/ImportForm";
-import { EntryRecords } from "@client/components/expenses/EntryRecords";
+import { EntryRecords, FilterTitle, useEntryFilter } from "@client/components/expenses/EntryRecords";
 import { formatCents } from "@client/utils/format";
 import { Message } from "@client/components/ui";
 import { useAccountsNeeded } from "@client/components/expenses/AccountsNeeded";
@@ -23,6 +23,7 @@ export function Manage() {
   const { t } = useI18n();
   const { missing, notice } = useAccountsNeeded();
   const { entries } = useExpenses();
+  const filter = useEntryFilter(entries);
   const categoryName = useCategoryName();
   const [dialog, setDialog] = useState<RecordDialog<ExpenseEntry>>(closedDialog);
   // Whether the "Import statement" dialog is open
@@ -64,24 +65,28 @@ export function Manage() {
   return (
     <>
       {notice}
-      <EntryRecords
-        entries={entries}
-        onEdit={open}
-        onDelete={onDelete}
-        isDeleting={deleting.isPending}
-        editingId={dialog.open ? dialog.record?.id : undefined}
+      <FilterTitle
+        filter={filter}
         actions={
           <>
             <Button variant="secondary" isDisabled={missing} onPress={() => setImporting(true)}>
               <FileArrowUp className="size-4" />
-              {t("import.open")}
+              {t("common.import")}
             </Button>
             <Button isDisabled={missing} onPress={() => open(null)}>
               <Plus className="size-4" />
-              {t("expenses.add")}
+              {t("common.add")}
             </Button>
           </>
         }
+      />
+      <EntryRecords
+        entries={entries}
+        filter={filter}
+        onEdit={open}
+        onDelete={onDelete}
+        isDeleting={deleting.isPending}
+        editingId={dialog.open ? dialog.record?.id : undefined}
       >
         <Message error={errorCode(remove.error)} />
       </EntryRecords>

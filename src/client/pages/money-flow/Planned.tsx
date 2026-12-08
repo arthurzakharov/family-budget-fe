@@ -161,7 +161,7 @@ export function Planned() {
         actions={
           <Button isDisabled={missing} onPress={() => open(null)}>
             <Plus className="size-4" />
-            {t("planned.add")}
+            {t("common.add")}
           </Button>
         }
       >

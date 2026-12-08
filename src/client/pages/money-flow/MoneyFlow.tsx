@@ -1,8 +1,8 @@
 import { Outlet } from "@tanstack/react-router";
 import { useI18n } from "@client/context/i18n";
 import { useExpenses } from "@client/context/expenses";
-import { SectionTabs } from "@client/components/SectionTabs";
 import { PageHeader } from "@client/components/ui";
+import { SectionTabs } from "@client/components/SectionTabs";
 import { TablesLoading } from "@client/components/RecordTable";
 
 // The money flow page (income and expenses): the same tabs as the deposit, plus planned payments,

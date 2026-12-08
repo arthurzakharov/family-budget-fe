@@ -104,7 +104,7 @@ export function Categories() {
         <p className="text-sm text-muted">{t("expenses.categoriesHint")}</p>
         <Button onPress={() => setCreating(true)}>
           <CirclePlus className="size-4" />
-          {t("expenses.createCategory")}
+          {t("common.create")}
         </Button>
       </div>
 
@@ -174,7 +174,7 @@ function CreateCategoryForm({ onCreated }: { onCreated: (name: string) => void }
 
   return (
     <form.AppForm>
-      <form.ModalForm error={errorCode(create.error)} submitLabel={t("expenses.createCategory")}>
+      <form.ModalForm error={errorCode(create.error)} submitLabel={t("common.create")}>
         <form.AppField name="name">
           {field => <field.TextField label={t("expenses.categoryName")} type="text" required autoFocus />}
         </form.AppField>

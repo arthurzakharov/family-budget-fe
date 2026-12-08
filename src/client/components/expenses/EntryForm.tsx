@@ -11,7 +11,7 @@ import {
   useExpenses,
   usePlaceName,
 } from "@client/context/expenses";
-import { todayText, useAppForm, type ToggleOption } from "@client/components/form";
+import { nowTimeText, todayText, useAppForm, type ToggleOption } from "@client/components/form";
 import { useEffect, useRef, type ReactNode } from "react";
 import { UserSelect } from "@client/components/UserSelect";
 import { defaultGroup, GroupSelect } from "@client/components/GroupSelect";
@@ -70,6 +70,10 @@ export function EntryForm({ editing, onSaved }: Props) {
       categoryId: editing?.categoryId ?? "",
       // New records are dated today.
       date: editing?.date ?? todayText(),
+      // Whether the record has an exact time, and that time ("HH:MM"). An edited record shows when
+      // it was completed; ticking the box for a new one starts at the time now. Not sent unless ticked.
+      exactTime: editing?.hasTime ?? false,
+      time: editing?.hasTime ? editing.completedAt.slice(11, 16) : nowTimeText(),
       amount: editing ? String(editing.amountCents / 100) : "",
       source: (editing?.source ?? "bank") as MoneySource,
       // The money is in its account's currency.
@@ -83,6 +87,8 @@ export function EntryForm({ editing, onSaved }: Props) {
           groupId: value.groupId,
           categoryId: value.categoryId,
           date: value.date,
+          // Without an exact time the backend dates the record at noon of its day.
+          time: value.exactTime && value.time ? value.time : null,
           amountCents: toCents(value.amount),
           source: value.source,
           accountId: value.accountId,
@@ -100,6 +106,7 @@ export function EntryForm({ editing, onSaved }: Props) {
   const kind = useStore(form.store, state => state.values.kind);
   const source = useStore(form.store, state => state.values.source);
   const place = useStore(form.store, state => state.values.place);
+  const exactTime = useStore(form.store, state => state.values.exactTime);
   const values = useStore(form.store, state => state.values);
   const { reset } = save;
   useEffect(() => {
@@ -115,7 +122,7 @@ export function EntryForm({ editing, onSaved }: Props) {
     <form.AppForm>
       <form.ModalForm
         error={errorCode(save.error)}
-        submitLabel={t(editing ? "common.saveChanges" : isDuplicate ? "expenses.addAnyway" : "expenses.add")}
+        submitLabel={t(editing ? "common.saveChanges" : isDuplicate ? "expenses.addAnyway" : "common.add")}
       >
         {/* The category picked from the other list no longer fits: the place's suggestion for the
             new kind takes its place, or nothing. */}
@@ -169,6 +176,13 @@ export function EntryForm({ editing, onSaved }: Props) {
         <form.AppField name="date">
           {field => <field.DatePickerField label={t("common.date")} isRequired quickPicks />}
         </form.AppField>
+        {/* One date and time, for both when the payment started and when it was completed. */}
+        <div className="flex flex-col gap-2">
+          <form.AppField name="exactTime">{field => <field.CheckboxField label={t("expenses.exactTime")} />}</form.AppField>
+          {exactTime && (
+            <form.AppField name="time">{field => <field.TimeInputField label={t("expenses.time")} isRequired />}</form.AppField>
+          )}
+        </div>
         <form.AppField name="amount">
           {field => <field.TextField label={t("transactions.amount")} type="number" required min="0.01" step="0.01" />}
         </form.AppField>

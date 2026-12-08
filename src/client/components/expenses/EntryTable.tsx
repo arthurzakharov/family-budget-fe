@@ -28,7 +28,7 @@ const column = recordColumns<ExpenseEntry>();
 // clicked. Expenses show as negative amounts. Each row opens to show the rest: the bank's times,
 // the kind, who added it, its group and note.
 export function EntryTable({ entries, emptyText, onEdit, onDelete, editingId, isDeleting }: Props) {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   // A user in one group always sees that group, so it would say nothing.
   const showGroup = hasSeveralGroups(useCurrentUser());
   const { groups, members, categories } = useExpenses();
@@ -110,13 +110,20 @@ export function EntryTable({ entries, emptyText, onEdit, onDelete, editingId, is
     [t, categories, accounts, places, editable, onEdit, onDelete, isDeleting],
   );
 
-  // The rest of a record, under its row. Only what it has: no times for records added by hand,
-  // no note when there is none.
+  // The rest of a record, under its row. Only what it has: one moment when the payment started
+  // and was completed at once (or both, when the bank took the money later), no note when there
+  // is none.
   const details = (e: ExpenseEntry) => {
     const income = e.kind === "income";
+    const started = formatMoment(e.startedAt, e.hasTime, language);
+    const completed = formatMoment(e.completedAt, e.hasTime, language);
     const items: [string, ReactNode][] = [
-      ...(e.startedAt ? [[t("expenses.startedAt"), e.startedAt] as [string, ReactNode]] : []),
-      ...(e.completedAt ? [[t("expenses.completedAt"), e.completedAt] as [string, ReactNode]] : []),
+      ...(started === completed
+        ? [[t("expenses.moment"), completed] as [string, ReactNode]]
+        : [
+            [t("expenses.startedAt"), started] as [string, ReactNode],
+            [t("expenses.completedAt"), completed] as [string, ReactNode],
+          ]),
       [
         t("transactions.type"),
         <Chip size="sm" color={income ? "success" : "danger"} variant="soft">
@@ -160,4 +167,14 @@ export function EntryTable({ entries, emptyText, onEdit, onDelete, editingId, is
       renderDetails={details}
     />
   );
+}
+
+// A stored moment ("YYYY-MM-DD HH:MM:SS") in words: its day, and its time only when it is exact,
+// e.g. "2 November 2026, 09:30" or "2 November 2026".
+function formatMoment(moment: string, hasTime: boolean, language: string): string {
+  const [y, m, d] = moment.slice(0, 10).split("-").map(Number) as [number, number, number];
+  const day = new Intl.DateTimeFormat(language, { day: "numeric", month: "long", year: "numeric" }).format(
+    new Date(y, m - 1, d),
+  );
+  return hasTime ? `${day}, ${moment.slice(11, 16)}` : day;
 }

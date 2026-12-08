@@ -107,7 +107,7 @@ export function Accounts() {
           actions={
             <Button isDisabled={noCurrency} onPress={() => open(kind, null)}>
               <Plus className="size-4" />
-              {t(`accounts.add.${kind}`)}
+              {t("common.add")}
             </Button>
           }
         >
@@ -178,7 +178,7 @@ function AccountForm({
     <form.AppForm>
       <form.ModalForm
         error={errorCode(save.error)}
-        submitLabel={editing ? t("common.saveChanges") : t(`accounts.add.${kind}`)}
+        submitLabel={editing ? t("common.saveChanges") : t("common.add")}
       >
         <form.AppField name="name">
           {field => <field.TextField label={t("accounts.name")} type="text" required autoFocus maxLength={100} />}

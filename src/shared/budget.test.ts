@@ -24,8 +24,10 @@ const entry = (over: Partial<ExpenseEntry>): ExpenseEntry => ({
   placeId: null,
   plannedPaymentId: null,
   needsConfirmation: false,
-  startedAt: null,
-  completedAt: null,
+  // Noon of its day, not an exact time, as for an entry added by hand.
+  startedAt: `${over.date ?? "2026-03-05"} 12:00:00`,
+  completedAt: `${over.date ?? "2026-03-05"} 12:00:00`,
+  hasTime: false,
   ...over,
 });
 

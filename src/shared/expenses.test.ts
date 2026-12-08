@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import type { Category, ExpenseEntry } from "@arthurzakharov/family-budget-be-client";
 import { converter } from "@shared/currencies";
-import { kindOf, monthRecords, recordYears, summarizeEntries } from "@shared/expenses";
+import { ALL_TIME, dayRange, kindOf, periodRecords, summarizeEntries } from "@shared/expenses";
 
 const categories: Category[] = [
   { id: "groceries", kind: "expense", name: null, hidden: false },
@@ -24,8 +24,10 @@ const entry = (over: Partial<ExpenseEntry>): ExpenseEntry => ({
   placeId: null,
   plannedPaymentId: null,
   needsConfirmation: false,
-  startedAt: null,
-  completedAt: null,
+  // Noon of its day, not an exact time, as for an entry added by hand.
+  startedAt: `${over.date ?? "2026-01-01"} 12:00:00`,
+  completedAt: `${over.date ?? "2026-01-01"} 12:00:00`,
+  hasTime: false,
   ...over,
 });
 
@@ -57,23 +59,17 @@ test("a category that is gone counts as an expense", () => {
   expect(kindOf(categories, "deleted")).toBe("expense");
 });
 
-test("records can be picked from this year back to the oldest one", () => {
-  expect(recordYears([], "2026-12")).toEqual([2026]);
-  expect(recordYears([entry({ date: "2023-05-01" }), entry({ date: "2025-01-01" })], "2026-12")).toEqual([
-    2026, 2025, 2024, 2023,
-  ]);
-  // A record dated in a later year adds it.
-  expect(recordYears([entry({ date: "2027-01-01" })], "2026-12")).toEqual([2027, 2026]);
-});
-
 test("a month's records come newest first", () => {
   const entries = [
     entry({ id: "a", date: "2026-11-02" }),
     entry({ id: "b", date: "2026-11-02" }),
     entry({ id: "c", date: "2026-11-05", completedAt: "2026-11-05 08:00:00" }),
-    entry({ id: "d", date: "2026-11-05", startedAt: "2026-11-05 09:00:00" }),
+    entry({ id: "d", date: "2026-11-05", completedAt: "2026-11-05 09:00:00" }),
     entry({ id: "other", date: "2026-10-31" }),
     entry({ id: "year before", date: "2025-11-01" }),
   ];
-  expect(monthRecords(entries, "2026-11").map(e => e.id)).toEqual(["d", "c", "b", "a"]);
+  expect(periodRecords(entries, "2026-11").map(e => e.id)).toEqual(["d", "c", "b", "a"]);
+  expect(periodRecords(entries, "2026-11-02").map(e => e.id)).toEqual(["b", "a"]);
+  expect(periodRecords(entries, dayRange("2026-10-31", "2026-11-02")).map(e => e.id)).toEqual(["b", "a", "other"]);
+  expect(periodRecords(entries, ALL_TIME).map(e => e.id)).toEqual(["d", "c", "b", "a", "other", "year before"]);
 });

@@ -73,22 +73,27 @@ export function summarizeEntries(
   return { ...total, byCategory, byGroup, unconverted };
 }
 
-// Years to pick records from, newest first: this year (or a later one a record is dated in) down to
-// the year of the oldest record. `month` is "YYYY-MM".
-export function recordYears(entries: { date: string }[], month: string): number[] {
-  const thisYear = Number(month.slice(0, 4));
-  const years = entries.map(e => Number(e.date.slice(0, 4)));
-  const newest = Math.max(thisYear, ...years);
-  const oldest = Math.min(thisYear, ...years);
-  return Array.from({ length: newest - oldest + 1 }, (_, i) => newest - i);
-}
+// The period that takes in every record.
+export const ALL_TIME = "all";
 
-// The records of one month ("YYYY-MM"), newest first: by day, then by when the bank completed (or
-// started) them, then the last added first.
-export function monthRecords(entries: ExpenseEntry[], month: string): ExpenseEntry[] {
-  const moment = (e: ExpenseEntry) => e.completedAt ?? e.startedAt ?? "";
+// A period of days from one to another, both in: "YYYY-MM-DD..YYYY-MM-DD".
+export const dayRange = (from: string, to: string) => `${from}..${to}`;
+export const parseDayRange = (period: string): { from: string; to: string } | null => {
+  const [from, to] = period.split("..");
+  return from && to ? { from, to } : null;
+};
+
+// The records of one month ("YYYY-MM"), one day ("YYYY-MM-DD"), a range of days (see dayRange) or
+// of all time (ALL_TIME), newest first: by day, then by when they were completed, then the last
+// added first.
+export function periodRecords(entries: ExpenseEntry[], period: string): ExpenseEntry[] {
+  const moment = (e: ExpenseEntry) => e.completedAt;
+  const range = parseDayRange(period);
+  const inPeriod = (date: string) =>
+    period === ALL_TIME ||
+    (range ? range.from <= date && date <= range.to : date === period || date.startsWith(`${period}-`));
   return entries
-    .filter(e => e.date.startsWith(`${month}-`))
+    .filter(e => inPeriod(e.date))
     .reverse()
     .sort((a, b) => b.date.localeCompare(a.date) || moment(b).localeCompare(moment(a)));
 }
