@@ -84,7 +84,6 @@ export const ru: Record<TranslationKey, string> = {
   "expenses.selectCategory": "Выберите категорию",
   "expenses.note": "Заметка",
   "expenses.records": "Доходы и расходы",
-  "expenses.byCategory": "По категориям",
   "expenses.empty": "Записей пока нет",
   "expenses.emptyPeriod": "За этот период записей нет",
   "expenses.startedAt": "Начата",

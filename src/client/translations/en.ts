@@ -81,7 +81,6 @@ export const en = {
   "expenses.selectCategory": "Select category",
   "expenses.note": "Note",
   "expenses.records": "Income and expenses",
-  "expenses.byCategory": "By category",
   "expenses.empty": "No records yet",
   "expenses.emptyPeriod": "No records for this period",
   "expenses.startedAt": "Started",

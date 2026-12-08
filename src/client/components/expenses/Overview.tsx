@@ -2,7 +2,6 @@ import { Receipt } from "@gravity-ui/icons";
 import { useI18n } from "@client/context/i18n";
 import { NoRecords } from "@client/components/NoRecords";
 import { useExpenses } from "@client/context/expenses";
-import { CategoryTotalsTable } from "@client/components/expenses/CategoryTotalsTable";
 import { GroupTotalsTable } from "@client/components/expenses/GroupTotalsTable";
 import { EntryRecords, FilterTitle, useEntryFilter } from "@client/components/expenses/EntryRecords";
 import { CurrencyNote, Section, Stat, StatGrid } from "@client/components/ui";
@@ -10,9 +9,8 @@ import { summarizeEntries } from "@shared/expenses";
 import { useMoney } from "@client/context/currency";
 
 // Read-only view of income and expenses, narrowed to some groups. A title says which period,
-// account, category and place the records card is filtered to, and the totals above it follow the same filters. The
-// general view leaves out the totals by category.
-export function Overview({ groupIds, byCategory = true }: { groupIds: string[]; byCategory?: boolean }) {
+// account, category and place the records card is filtered to, and the totals above it follow the same filters.
+export function Overview({ groupIds }: { groupIds: string[] }) {
   const { t } = useI18n();
   const { groups, categories, entries, isLoading } = useExpenses();
   const { base, convert, formatBaseCents } = useMoney();
@@ -42,16 +40,7 @@ export function Overview({ groupIds, byCategory = true }: { groupIds: string[]; 
         <Stat label={t("expenses.net")} value={formatBaseCents(summary.net)} tone={summary.net < 0 ? "danger" : "accent"} />
       </StatGrid>
 
-      {byCategory ? (
-        <div className="grid items-start gap-x-6 lg:grid-cols-2 [&>*]:min-w-0">
-          <Section title={t("expenses.byCategory")}>
-            <CategoryTotalsTable summary={summary} />
-          </Section>
-          {perGroup}
-        </div>
-      ) : (
-        perGroup
-      )}
+      {perGroup}
 
       <EntryRecords entries={shown} filter={filter} />
     </>
