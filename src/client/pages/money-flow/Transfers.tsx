@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@heroui/react";
 import { ArrowRight, Pencil, Plus } from "@gravity-ui/icons";
@@ -6,7 +6,7 @@ import { api, errorCode, request } from "@client/api";
 import { none, queries, useDeleteMutation } from "@client/queries";
 import { useI18n } from "@client/context/i18n";
 import { useCurrentUser } from "@client/context/auth";
-import { useExpenses, useTransferSideName } from "@client/context/expenses";
+import { useAccountLabel, useExpenses, useTransferSideName } from "@client/context/expenses";
 import { usePendingIds } from "@client/utils/pending";
 import { notify } from "@client/utils/notify";
 import { hasSeveralGroups } from "@client/utils/access";
@@ -15,21 +15,92 @@ import { closedDialog, FormModal, type RecordDialog } from "@client/components/f
 import { TransferForm } from "@client/components/expenses/TransferForm";
 import { RecordTable, recordColumns } from "@client/components/RecordTable";
 import { editingRow, Message, Money, RowActions, Section } from "@client/components/ui";
+import {
+  ALL,
+  FilterBar,
+  ListTitle,
+  SearchPicker,
+  toDate,
+  usePeriodFilter,
+  usePeriodText,
+  type PeriodFilter,
+} from "@client/components/PeriodFilter";
 import { useAccountsNeeded } from "@client/components/expenses/AccountsNeeded";
 import { useConfirmDelete } from "@client/components/ConfirmDelete";
-import type { Transfer } from "@arthurzakharov/family-budget-be-client";
+import type { Transfer, TransferSide } from "@arthurzakharov/family-budget-be-client";
 
 const column = recordColumns<Transfer>();
+
+// A side as one filter value, as in the transfer form: a bank or cash account's id, or "crypto" or "deposit".
+const sideKey = (side: TransferSide, accountId: string | null) => accountId ?? side;
+const fromKey = (tr: Transfer) => sideKey(tr.fromSide, tr.fromAccountId);
+const toKey = (tr: Transfer) => sideKey(tr.toSide, tr.toAccountId);
+
+// What the transfers card shows: the days from one to another (this month up to today at first),
+// where the money left from and where it arrived (each ALL or one side), and the transfers that
+// match, newest first (by day, then the last added first).
+type TransferFilter = ReturnType<typeof useTransferFilter>;
+function useTransferFilter(transfers: Transfer[]) {
+  const period = usePeriodFilter(transfers.map(tr => tr.date));
+  const [from, setFrom] = useState(ALL);
+  const [to, setTo] = useState(ALL);
+  const records = transfers
+    .filter(
+      tr => period.includes(tr.date) && (from === ALL || fromKey(tr) === from) && (to === ALL || toKey(tr) === to),
+    )
+    .reverse()
+    .sort((a, b) => b.date.localeCompare(a.date));
+  return {
+    period,
+    from,
+    setFrom,
+    to,
+    setTo,
+    isFiltered: period.isFiltered || from !== ALL || to !== ALL,
+    reset: () => {
+      period.reset();
+      setFrom(ALL);
+      setTo(ALL);
+    },
+    records,
+  };
+}
+
+// The page's title for what the filters show, e.g. "Transfers for 1 – 8 December 2026 · From: Mono · To: Crypto".
+function useTransferTitle({ period, from, to }: { period: PeriodFilter; from: string; to: string }) {
+  const { t } = useI18n();
+  const days = usePeriodText(period);
+  const sideName = useSideKeyName();
+  return [
+    days === null ? t("transfers.titleAllTime") : t("transfers.titlePeriod", { period: days }),
+    from === ALL ? null : t("transfers.fromSide", { name: sideName(from) }),
+    to === ALL ? null : t("transfers.toSide", { name: sideName(to) }),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+// The name of a side's filter value: an account's name, "Crypto" or "Deposit".
+function useSideKeyName() {
+  const { t } = useI18n();
+  const { accounts } = useExpenses();
+  const sideName = useTransferSideName();
+  return (key: string) =>
+    accounts.some(a => a.id === key) ? sideName(t, "bank", key) : t(`transferSide.${key}`);
+}
 
 // Money moved between the family's bank accounts, cash, crypto and the deposit, in any direction. It is neither income nor expense, so the cash
 // flow totals leave it out. Only for admins and contributors, within the groups they may see.
 export function Transfers() {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const { missing, notice } = useAccountsNeeded();
   const me = useCurrentUser();
   const showGroup = hasSeveralGroups(me);
   const { groups, members, accounts } = useExpenses();
   const transfers = useQuery(queries.transfers);
+  const all = transfers.data ?? none;
+  const filter = useTransferFilter(all);
+  const title = useTransferTitle(filter);
   const [dialog, setDialog] = useState<RecordDialog<Transfer>>(closedDialog);
   const remove = useDeleteMutation(queries.transfers, id =>
     request(api.expenses.transfers[":id"].$delete({ param: { id } })),
@@ -62,10 +133,6 @@ export function Transfers() {
 
   const columns = useMemo(
     () => [
-      ...(showGroup
-        ? [column.accessor(tr => nameOf(groups, tr.groupId), { id: "group", header: t("transactions.group"), enableSorting: true, sortFn: "text" })]
-        : []),
-      column.display({ id: "addedBy", header: t("common.addedBy"), cell: ({ row }) => addedBy(members, row.original.userId, t) }),
       column.accessor("date", { header: t("common.date"), enableSorting: true, sortFn: "basic", meta: { className: "whitespace-nowrap" } }),
       column.accessor(tr => `${fromName(tr)} → ${toName(tr)}`, {
         id: "accounts",
@@ -87,7 +154,6 @@ export function Transfers() {
         sortFn: "basic",
         cell: ({ row, getValue }) => <Money cents={getValue()} format={c => formatCents(c, row.original.currency)} />,
       }),
-      column.accessor("note", { header: t("expenses.note"), meta: { className: "text-muted" } }),
       column.display({
         id: "actions",
         header: " ",
@@ -103,30 +169,64 @@ export function Transfers() {
     ],
     // fromName, toName and onDelete are rebuilt from `accounts` on every render, so `accounts` stands in for them.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [t, groups, members, accounts, showGroup, deleting.isPending],
+    [t, accounts, deleting.isPending],
   );
 
+  // The rest of a transfer, under its row: when it was made, where the money left from and where
+  // it arrived, who added it, its group, and its note when it has one.
+  const details = (tr: Transfer) => {
+    const day = new Intl.DateTimeFormat(language, { day: "numeric", month: "long", year: "numeric" }).format(
+      toDate(tr.date),
+    );
+    const items: [string, ReactNode][] = [
+      [t("transfers.executedAt"), day],
+      [t("transfers.from"), fromName(tr)],
+      [t("transfers.to"), toName(tr)],
+      [t("common.addedBy"), addedBy(members, tr.userId, t)],
+      ...(showGroup ? [[t("transactions.group"), nameOf(groups, tr.groupId)] as [string, ReactNode]] : []),
+      ...(tr.note ? [[t("expenses.note"), tr.note] as [string, ReactNode]] : []),
+    ];
+    return (
+      <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-1 py-1 text-sm whitespace-normal">
+        {items.map(([label, value]) => (
+          <Fragment key={label}>
+            <dt className="text-muted">{label}</dt>
+            <dd>{value}</dd>
+          </Fragment>
+        ))}
+      </dl>
+    );
+  };
+
+  const { range } = filter.period;
   return (
     <>
       {notice}
-      <Section
-        title={t("transfers.title")}
-        description={t("transfers.description")}
+      <ListTitle
+        title={title}
         actions={
           <Button isDisabled={missing} onPress={() => open(null)}>
             <Plus className="size-4" />
             {t("common.add")}
           </Button>
         }
-      >
+      />
+      <Section>
+        <FilterBar period={filter.period} isFiltered={filter.isFiltered} onReset={filter.reset}>
+          <SideFilter label={t("transfers.from")} allLabel={t("transfers.allFrom")} value={filter.from} onChange={filter.setFrom} />
+          <SideFilter label={t("transfers.to")} allLabel={t("transfers.allTo")} value={filter.to} onChange={filter.setTo} />
+        </FilterBar>
         <Message error={errorCode(remove.error ?? transfers.error)} />
+        {/* Other filters start on the first page with every row closed. */}
         <RecordTable
+          key={`${range.from}:${range.to}:${filter.from}:${filter.to}`}
           label={t("transfers.title")}
-          emptyText={t("transfers.empty")}
-          data={transfers.data ?? none}
+          emptyText={t(all.length > 0 ? "transfers.emptyPeriod" : "transfers.empty")}
+          data={filter.records}
           columns={columns}
           getRowId={tr => tr.id}
           rowClassName={tr => editingRow(dialog.open && tr.id === dialog.record?.id)}
+          renderDetails={details}
         />
       </Section>
 
@@ -142,4 +242,29 @@ export function Transfers() {
       {confirmDialog}
     </>
   );
+}
+
+// Every side, or one of them: a bank or cash account, crypto or the deposit.
+function SideFilter({
+  label,
+  allLabel,
+  value,
+  onChange,
+}: {
+  label: string;
+  allLabel: string;
+  value: string;
+  onChange: (side: string) => void;
+}) {
+  const { t } = useI18n();
+  const { accounts } = useExpenses();
+  const accountLabel = useAccountLabel();
+  const options = [
+    { id: ALL, label: allLabel },
+    ...accounts.toSorted((a, b) => a.name.localeCompare(b.name)).map(a => ({ id: a.id, label: accountLabel(a) })),
+    ...(["crypto", "deposit"] as const).map(side => ({ id: side, label: t(`transferSide.${side}`) })),
+  ];
+  // An account that has since been deleted shows every side again.
+  const selected = options.some(o => o.id === value) ? value : ALL;
+  return <SearchPicker label={label} value={selected} options={options} onChange={onChange} />;
 }

@@ -78,6 +78,8 @@ export function PlannedPaymentForm({ editing, onSaved }: Props) {
       onSaved(saved);
     },
   });
+  // Who the record goes under ("Added by"); its groups are the ones to pick from.
+  const ownerId = useStore(form.store, state => state.values.userId);
   const kind = useStore(form.store, state => state.values.kind);
   const source = useStore(form.store, state => state.values.source);
   // A payment keeps its category even after the admin hides it.
@@ -99,7 +101,7 @@ export function PlannedPaymentForm({ editing, onSaved }: Props) {
           )}
         </form.AppField>
         {me.role === "admin" && <form.AppField name="userId">{() => <UserSelect members={members} />}</form.AppField>}
-        <form.AppField name="groupId">{() => <GroupSelect groups={groups} />}</form.AppField>
+        <form.AppField name="groupId">{() => <GroupSelect groups={groups} userId={ownerId} />}</form.AppField>
         <form.AppField name="categoryId">
           {field => (
             <field.SelectField

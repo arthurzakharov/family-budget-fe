@@ -91,6 +91,8 @@ export function ImportForm({ onImported }: Props) {
       onImported(result);
     },
   });
+  // Who the record goes under ("Added by"); its groups are the ones to pick from.
+  const ownerId = useStore(form.store, state => state.values.userId);
   const source = useStore(form.store, state => state.values.source);
   const accountId = useStore(form.store, state => state.values.accountId);
 
@@ -135,7 +137,7 @@ export function ImportForm({ onImported }: Props) {
         )}
 
         {me.role === "admin" && <form.AppField name="userId">{() => <UserSelect members={members} />}</form.AppField>}
-        <form.AppField name="groupId">{() => <GroupSelect groups={groups} />}</form.AppField>
+        <form.AppField name="groupId">{() => <GroupSelect groups={groups} userId={ownerId} />}</form.AppField>
         <form.AppField
           name="source"
           listeners={{ onChange: ({ value }) => form.setFieldValue("accountId", firstAccount(accounts, value)) }}

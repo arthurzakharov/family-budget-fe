@@ -1,3 +1,4 @@
+import { useStore } from "@tanstack/react-form";
 import { api, errorCode, request } from "@client/api";
 import { queries, useSaveMutation } from "@client/queries";
 import { useI18n } from "@client/context/i18n";
@@ -74,6 +75,8 @@ export function CryptoTransactionForm({ editing, groups, members, coins, onSaved
       onSaved(saved);
     },
   });
+  // Who the record goes under ("Added by"); its groups are the ones to pick from.
+  const ownerId = useStore(form.store, state => state.values.userId);
 
   return (
     <form.AppForm>
@@ -91,7 +94,7 @@ export function CryptoTransactionForm({ editing, groups, members, coins, onSaved
           )}
         </form.AppField>
         {me.role === "admin" && <form.AppField name="userId">{() => <UserSelect members={members} />}</form.AppField>}
-        <form.AppField name="groupId">{() => <GroupSelect groups={groups} />}</form.AppField>
+        <form.AppField name="groupId">{() => <GroupSelect groups={groups} userId={ownerId} />}</form.AppField>
         <form.AppField name="coin">
           {field => (
             <field.SelectField

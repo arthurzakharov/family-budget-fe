@@ -80,6 +80,8 @@ export function TransferForm({ editing, onSaved }: Props) {
       onSaved(saved);
     },
   });
+  // Who the record goes under ("Added by"); its groups are the ones to pick from.
+  const ownerId = useStore(form.store, state => state.values.userId);
   const accountLabel = useAccountLabel();
   const withAccount = useStore(form.store, state => hasAccount(state.values));
   // Banks first, then cash, then crypto and the deposit.
@@ -93,7 +95,7 @@ export function TransferForm({ editing, onSaved }: Props) {
     <form.AppForm>
       <form.ModalForm error={errorCode(save.error)} submitLabel={editing ? t("common.saveChanges") : t("common.add")}>
         {me.role === "admin" && <form.AppField name="userId">{() => <UserSelect members={members} />}</form.AppField>}
-        <form.AppField name="groupId">{() => <GroupSelect groups={groups} />}</form.AppField>
+        <form.AppField name="groupId">{() => <GroupSelect groups={groups} userId={ownerId} />}</form.AppField>
         <form.AppField name="from">
           {field => (
             <field.SelectField label={t("transfers.from")} isRequired placeholder={t("transfers.select")} options={options} />

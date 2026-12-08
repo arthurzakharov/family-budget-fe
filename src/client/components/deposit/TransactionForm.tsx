@@ -1,3 +1,4 @@
+import { useStore } from "@tanstack/react-form";
 import { api, errorCode, request, toCents } from "@client/api";
 import { queries, useSaveMutation } from "@client/queries";
 import { useI18n } from "@client/context/i18n";
@@ -59,6 +60,8 @@ export function TransactionForm({ editing, groups, members, onSaved }: Props) {
       onSaved(saved);
     },
   });
+  // Who the record goes under ("Added by"); its groups are the ones to pick from.
+  const ownerId = useStore(form.store, state => state.values.userId);
 
   return (
     <form.AppForm>
@@ -75,7 +78,7 @@ export function TransactionForm({ editing, groups, members, onSaved }: Props) {
           )}
         </form.AppField>
         {me.role === "admin" && <form.AppField name="userId">{() => <UserSelect members={members} />}</form.AppField>}
-        <form.AppField name="groupId">{() => <GroupSelect groups={groups} />}</form.AppField>
+        <form.AppField name="groupId">{() => <GroupSelect groups={groups} userId={ownerId} />}</form.AppField>
         <form.AppField name="date">
           {field => <field.DatePickerField label={t("common.date")} isRequired quickPicks />}
         </form.AppField>
