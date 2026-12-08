@@ -7,10 +7,11 @@ import { notify } from "@client/utils/notify";
 import { useCategoryName, useExpenses } from "@client/context/expenses";
 import { categoryKinds } from "@shared/expenses";
 import { Button, Chip, Spinner, Switch } from "@heroui/react";
-import { CirclePlus } from "@gravity-ui/icons";
+import { CirclePlus, Plus } from "@gravity-ui/icons";
 import { FormModal, useAppForm } from "@client/components/form";
 import { Message, Section } from "@client/components/ui";
 import { RecordTable, recordColumns } from "@client/components/RecordTable";
+import { ListTitle } from "@client/components/PeriodFilter";
 import type { Category, CategoryKind } from "@arthurzakharov/family-budget-be-client";
 
 const column = recordColumns<Category>();
@@ -21,8 +22,8 @@ export function Categories() {
   const { t } = useI18n();
   const { categories } = useExpenses();
   const categoryName = useCategoryName();
-  // Whether the "Create category" dialog is open
-  const [creating, setCreating] = useState(false);
+  // The list the "Create category" dialog adds to; null while it is closed
+  const [creating, setCreating] = useState<CategoryKind | null>(null);
 
   // Showing or hiding a category; the server answers with the full, updated category list.
   const save = useReplaceMutation(queries.expenseCategories, ({ id, hidden }: { id: string; hidden: boolean }) =>
@@ -86,33 +87,36 @@ export function Categories() {
   const list = (kind: CategoryKind) => {
     const title = t(kind === "income" ? "expenses.incomeCategories" : "expenses.expenseCategories");
     return (
-      <Section title={title}>
-        <RecordTable
+      <div>
+        <ListTitle
+          title={title}
+          actions={
+            <Button onPress={() => setCreating(kind)}>
+              <Plus className="size-4" />
+              {t("common.add")}
+            </Button>
+          }
+        />
+        <Section>
+          <RecordTable
           label={title}
           data={categories.filter(c => c.kind === kind)}
           columns={columns}
           getRowId={c => c.id}
-          paged={false}
-        />
-      </Section>
+            paged={false}
+          />
+        </Section>
+      </div>
     );
   };
 
   return (
     <>
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
-        <p className="text-sm text-muted">{t("expenses.categoriesHint")}</p>
-        <Button onPress={() => setCreating(true)}>
-          <CirclePlus className="size-4" />
-          {t("common.create")}
-        </Button>
-      </div>
-
       <CreateCategoryModal
-        isOpen={creating}
-        onOpenChange={setCreating}
+        kind={creating}
+        onClose={() => setCreating(null)}
         onCreated={name => {
-          setCreating(false);
+          setCreating(null);
           save.reset();
           notify.created(t("expenses.categoryCreated"), name);
         }}
@@ -131,37 +135,41 @@ export function Categories() {
 // The "Create category" dialog: a name and the list (income or expenses) it goes in. Closes once
 // the category is created; a failure is shown inside it, so nothing typed is lost.
 function CreateCategoryModal({
-  isOpen,
-  onOpenChange,
+  kind,
+  onClose,
   onCreated,
 }: {
-  isOpen: boolean;
-  onOpenChange: (isOpen: boolean) => void;
+  // The list it starts in; null while closed
+  kind: CategoryKind | null;
+  onClose: () => void;
   // Called with the new category's name
   onCreated: (name: string) => void;
 }) {
   const { t } = useI18n();
+  // Kept while the dialog closes, so its form does not jump to another list meanwhile.
+  const [shown, setShown] = useState<CategoryKind>("expense");
+  if (kind !== null && kind !== shown) setShown(kind);
   return (
     <FormModal
-      isOpen={isOpen}
-      onOpenChange={onOpenChange}
+      isOpen={kind !== null}
+      onOpenChange={open => !open && onClose()}
       title={t("expenses.createCategory")}
       icon={<CirclePlus className="size-5" />}
       size="sm"
     >
-      <CreateCategoryForm onCreated={onCreated} />
+      <CreateCategoryForm kind={shown} onCreated={onCreated} />
     </FormModal>
   );
 }
 
-function CreateCategoryForm({ onCreated }: { onCreated: (name: string) => void }) {
+function CreateCategoryForm({ kind, onCreated }: { kind: CategoryKind; onCreated: (name: string) => void }) {
   const { t } = useI18n();
   // The server answers with the full, updated category list.
   const create = useReplaceMutation(queries.expenseCategories, (json: { name: string; kind: CategoryKind }) =>
     request(api.expenses.categories.$post({ json })),
   );
   const form = useAppForm({
-    defaultValues: { name: "", kind: "expense" as CategoryKind },
+    defaultValues: { name: "", kind },
     onSubmit: async ({ value }) => {
       try {
         await create.mutateAsync(value);

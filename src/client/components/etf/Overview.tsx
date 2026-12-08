@@ -1,11 +1,12 @@
 import { ChartAreaStacked } from "@gravity-ui/icons";
+import { TitledSection } from "@client/components/PeriodFilter";
 import { useI18n } from "@client/context/i18n";
 import { useEtf } from "@client/context/etf";
 import { NoRecords } from "@client/components/NoRecords";
 import { AccountIcon } from "@client/components/AccountIcon";
 import { TransactionTable } from "@client/components/deposit/TransactionTable";
 import { SummaryTable } from "@client/components/etf/SummaryTable";
-import { Section, Stat, StatGrid } from "@client/components/ui";
+import {Stat, StatGrid } from "@client/components/ui";
 import { nameOf } from "@client/utils/format";
 import { signedAmount } from "@shared/transactions";
 import type { SavingsTransaction } from "@arthurzakharov/family-budget-be-client";
@@ -44,7 +45,7 @@ export function Overview({ groupIds }: { groupIds: string[] }) {
       </StatGrid>
 
       {holders.size > 1 && (
-        <Section title={t("etf.byAccount")}>
+        <TitledSection title={t("etf.byAccount")}>
           <SummaryTable
             label={t("etf.byAccount")}
             nameHeader={t("savings.account")}
@@ -54,10 +55,10 @@ export function Overview({ groupIds }: { groupIds: string[] }) {
             iconOf={accountIcon}
             format={formatEtf}
           />
-        </Section>
+        </TitledSection>
       )}
 
-      <Section title={t("transactions.title")}>
+      <TitledSection title={t("transactions.title")}>
         <TransactionTable
           transactions={shown}
           format={formatEtf}
@@ -66,11 +67,11 @@ export function Overview({ groupIds }: { groupIds: string[] }) {
           groups={groups}
           members={members}
         />
-      </Section>
+      </TitledSection>
 
       {/* With one group the table would only repeat the totals above, as on the other pages. */}
       {groupIds.length > 1 && (
-        <Section title={t("perGroup.title")}>
+        <TitledSection title={t("perGroup.title")}>
           <SummaryTable
             label={t("perGroup.title")}
             nameHeader={t("transactions.group")}
@@ -79,7 +80,7 @@ export function Overview({ groupIds }: { groupIds: string[] }) {
             nameOf={id => nameOf(groups, id)}
             format={formatEtf}
           />
-        </Section>
+        </TitledSection>
       )}
     </>
   );

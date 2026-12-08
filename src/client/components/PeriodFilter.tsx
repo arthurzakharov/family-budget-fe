@@ -4,6 +4,7 @@ import { Calendar as CalendarIcon, ChevronDown, FunnelXmark } from "@gravity-ui/
 import { parseDate } from "@internationalized/date";
 import { useI18n } from "@client/context/i18n";
 import { todayText } from "@client/components/form";
+import { Section } from "@client/components/ui";
 
 // Filters shared by the record lists (income and expenses, transfers): the days from one to
 // another with a button that jumps to today, this month or all time, and small searchable selects.
@@ -78,6 +79,16 @@ export function ListTitle({ title, actions }: { title: string; actions?: ReactNo
       <h2 className="text-xl font-semibold tracking-tight">{title}</h2>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
+  );
+}
+
+// A card with its title (and any buttons) above it rather than inside, as on every list.
+export function TitledSection({ title, actions, children }: { title: string; actions?: ReactNode; children: ReactNode }) {
+  return (
+    <>
+      <ListTitle title={title} actions={actions} />
+      <Section>{children}</Section>
+    </>
   );
 }
 

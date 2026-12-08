@@ -12,6 +12,7 @@ import { MIN_PASSWORD_LENGTH } from "@shared/validation";
 import { Button, Chip, Input } from "@heroui/react";
 import { Key, PersonGear, PersonPlus, TrashBin } from "@gravity-ui/icons";
 import { editingRow, IconAction, IconActionGap, Message, PageHeader, Section } from "@client/components/ui";
+import { ListTitle } from "@client/components/PeriodFilter";
 import { RecordTable, recordColumns, TablesLoading } from "@client/components/RecordTable";
 import type { Group, PublicUser } from "@arthurzakharov/family-budget-be-client";
 
@@ -166,10 +167,9 @@ export function Users() {
 
   return (
     <>
-      <PageHeader
+      <PageHeader title={t("nav.users")} />
+      <ListTitle
         title={t("nav.users")}
-        // A user must belong to a group, so users can only be created once a group exists.
-        description={groups?.length === 0 ? t("users.noGroupsHint") : undefined}
         actions={
           <Button onPress={() => setCreating(true)} isDisabled={!groups?.length}>
             <PersonPlus className="size-4" />
@@ -177,6 +177,8 @@ export function Users() {
           </Button>
         }
       />
+      {/* A user must belong to a group, so users can only be created once a group exists. */}
+      {groups?.length === 0 && <p className="mb-4 text-sm text-muted">{t("users.noGroupsHint")}</p>}
 
       <CreateUserModal
         isOpen={creating}

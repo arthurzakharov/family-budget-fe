@@ -9,6 +9,7 @@ import { Button, Spinner } from "@heroui/react";
 import { FolderPlus, PersonPlus, PersonXmark } from "@gravity-ui/icons";
 import { FormModal, submitWith, useAppForm } from "@client/components/form";
 import { IconAction, Message, PageHeader, Section } from "@client/components/ui";
+import { ListTitle } from "@client/components/PeriodFilter";
 import { RecordTable, recordColumns, TablesLoading } from "@client/components/RecordTable";
 import type { Group, PublicUser } from "@arthurzakharov/family-budget-be-client";
 
@@ -100,7 +101,8 @@ export function Groups() {
 
   return (
     <>
-      <PageHeader
+      <PageHeader title={t("nav.groups")} />
+      <ListTitle
         title={t("nav.groups")}
         actions={
           <Button onPress={() => setCreating(true)}>
@@ -138,7 +140,9 @@ export function Groups() {
             // The admin stands apart and is never offered.
             const others = users.filter(u => u.role !== "admin" && !u.groupIds.includes(g.id));
             return (
-              <Section key={g.id} title={g.name}>
+              <div key={g.id}>
+                <h3 className="mb-3 text-lg font-semibold tracking-tight">{g.name}</h3>
+                <Section>
                 <RecordTable
                   label={g.name}
                   emptyText={t("groups.noMembers")}
@@ -150,7 +154,8 @@ export function Groups() {
                 {others.length > 0 && (
                   <AddMemberForm users={others} onAdd={userId => setMember(g, userId, true)} />
                 )}
-              </Section>
+                </Section>
+              </div>
             );
           })}
         </div>

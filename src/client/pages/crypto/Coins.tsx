@@ -9,6 +9,7 @@ import { notify } from "@client/utils/notify";
 import { FormModal, useAppForm } from "@client/components/form";
 import { CheckboxField, Section } from "@client/components/ui";
 import { RecordTable, recordColumns } from "@client/components/RecordTable";
+import { ListTitle } from "@client/components/PeriodFilter";
 import { COINS } from "@shared/crypto";
 import type { CoinSymbol } from "@arthurzakharov/family-budget-be-client";
 
@@ -41,14 +42,16 @@ export function Coins() {
 
   return (
     <>
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
-        <p className="text-sm text-muted">{t("crypto.coinsHint")}</p>
-        {/* The dialog starts from the saved coins, so it can only open once they are loaded. */}
-        <Button onPress={() => setChoosing(true)} isDisabled={!enabled}>
-          <Gear className="size-4" />
-          {t("crypto.chooseCoins")}
-        </Button>
-      </div>
+      <ListTitle
+        title={t("crypto.coins")}
+        actions={
+          // The dialog starts from the saved coins, so it can only open once they are loaded.
+          <Button onPress={() => setChoosing(true)} isDisabled={!enabled}>
+            <Gear className="size-4" />
+            {t("crypto.chooseCoins")}
+          </Button>
+        }
+      />
 
       <ChooseCoinsModal
         isOpen={choosing}
@@ -60,8 +63,7 @@ export function Coins() {
         }}
       />
 
-
-      <Section title={t("crypto.coins")}>
+      <Section>
         <RecordTable
           label={t("crypto.coins")}
           emptyText={t("crypto.noCoins")}

@@ -1,4 +1,5 @@
 import { Vault } from "@gravity-ui/icons";
+import { TitledSection } from "@client/components/PeriodFilter";
 import { useI18n } from "@client/context/i18n";
 import { NoRecords } from "@client/components/NoRecords";
 import { useDeposit } from "@client/context/deposit";
@@ -6,7 +7,7 @@ import { RateTable } from "@client/components/deposit/RateTable";
 import { TransactionTable } from "@client/components/deposit/TransactionTable";
 import { PayoutTable } from "@client/components/deposit/PayoutTable";
 import { GroupSummaryTable } from "@client/components/deposit/GroupSummaryTable";
-import { Section, Stat, StatGrid } from "@client/components/ui";
+import {Stat, StatGrid } from "@client/components/ui";
 
 import { forGroups } from "@shared/interest";
 
@@ -27,9 +28,9 @@ export function Overview({ groupIds, showRates = false }: Props) {
   // The deposit's rates, on General only. They are added before the first transaction, so they
   // stay visible above the empty screen too (once there are any).
   const ratesSection = showRates && (
-    <Section title={t("rates.title")}>
+    <TitledSection title={t("rates.title")}>
       <RateTable rates={rates} members={members} />
-    </Section>
+    </TitledSection>
   );
 
   // No transactions for these groups yet (once the data has arrived): say so instead of
@@ -53,19 +54,19 @@ export function Overview({ groupIds, showRates = false }: Props) {
 
       {ratesSection}
 
-      <Section title={t("transactions.title")}>
+      <TitledSection title={t("transactions.title")}>
         <TransactionTable transactions={shown} format={formatDeposit} groups={groups} members={members} totals={view} />
-      </Section>
+      </TitledSection>
 
-      <Section title={t("payouts.title")}>
+      <TitledSection title={t("payouts.title")}>
         <PayoutTable interest={view} groups={groups} />
-      </Section>
+      </TitledSection>
 
       {/* With one group the table would only repeat the totals above, as on Crypto and Expenses. */}
       {groupIds.length > 1 && (
-        <Section title={t("perGroup.title")}>
+        <TitledSection title={t("perGroup.title")}>
           <GroupSummaryTable interest={view} groups={groups} />
-        </Section>
+        </TitledSection>
       )}
     </>
   );

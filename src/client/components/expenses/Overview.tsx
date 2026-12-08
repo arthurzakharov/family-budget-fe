@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { TitledSection } from "@client/components/PeriodFilter";
 import { Receipt } from "@gravity-ui/icons";
 import { queries } from "@client/queries";
 import { useI18n } from "@client/context/i18n";
@@ -6,7 +7,7 @@ import { NoRecords } from "@client/components/NoRecords";
 import { useExpenses } from "@client/context/expenses";
 import { GroupTotalsTable } from "@client/components/expenses/GroupTotalsTable";
 import { EntryRecords, FilterTitle, useEntryFilter } from "@client/components/expenses/EntryRecords";
-import { CurrencyNote, Section, Stat, StatGrid } from "@client/components/ui";
+import {CurrencyNote, Stat, StatGrid } from "@client/components/ui";
 import { summarizeEntries } from "@shared/expenses";
 import { formatCents } from "@client/utils/format";
 import { useMoney } from "@client/context/currency";
@@ -34,9 +35,9 @@ export function Overview({ groupIds }: { groupIds: string[] }) {
   // both. A shorter period would suggest a balance of that period, so then it is not shown.
   const account = filter.period.isAllTime ? accounts.find(a => a.id === filter.account) : undefined;
   const perGroup = groupIds.length > 1 && (
-    <Section title={t("perGroup.title")}>
+    <TitledSection title={t("perGroup.title")}>
       <GroupTotalsTable summary={summary} groupIds={groupIds} groups={groups} />
-    </Section>
+    </TitledSection>
   );
 
   return (

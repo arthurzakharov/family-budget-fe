@@ -11,6 +11,7 @@ import { closedDialog, FormModal, type RecordDialog } from "@client/components/f
 import { CryptoTransactionForm } from "@client/components/crypto/CryptoTransactionForm";
 import { CryptoTransactionTable } from "@client/components/crypto/CryptoTransactionTable";
 import { Message, Section } from "@client/components/ui";
+import { ListTitle } from "@client/components/PeriodFilter";
 import { useConfirmDelete } from "@client/components/ConfirmDelete";
 import type { CryptoTransaction } from "@arthurzakharov/family-budget-be-client";
 
@@ -52,7 +53,7 @@ export function Manage() {
 
   return (
     <>
-      <Section
+      <ListTitle
         title={t("transactions.title")}
         actions={
           <Button onPress={() => open(null)}>
@@ -60,7 +61,8 @@ export function Manage() {
             {t("common.add")}
           </Button>
         }
-      >
+      />
+      <Section>
         <Message error={errorCode(remove.error)} />
         <CryptoTransactionTable
           transactions={transactions}

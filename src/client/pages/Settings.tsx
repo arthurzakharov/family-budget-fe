@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Avatar, Button, Chip, Skeleton, ToggleButton, ToggleButtonGroup } from "@heroui/react";
-import { ArrowRightArrowLeft, ArrowRightFromSquare, At, Key, Pencil } from "@gravity-ui/icons";
+import { ArrowRightArrowLeft, ArrowRightFromSquare, At, Key, Moon, Pencil, Sun } from "@gravity-ui/icons";
 import { languages, useI18n, type Language } from "@client/context/i18n";
 import { useAuthMutation, useCurrentUser } from "@client/context/auth";
 import { MIN_PASSWORD_LENGTH } from "@shared/validation";
@@ -10,6 +10,8 @@ import { api, errorCode, request } from "@client/api";
 import { queries } from "@client/queries";
 import { FormModal, useAppForm } from "@client/components/form";
 import { IconAction, Message, PageHeader, Section } from "@client/components/ui";
+import { ListTitle } from "@client/components/PeriodFilter";
+import { useTheme, type Theme } from "@client/context/theme";
 
 // Language names are shown in their own language, so they are not translated.
 const languageNames: Record<Language, string> = {
@@ -22,8 +24,8 @@ const HIDDEN_PASSWORD = "••••••••";
 
 type Editing = "password" | "workspaceEmail" | "workspacePassword" | null;
 
-// Everything a user can change about themselves and the workspace, one row per thing.
-// The theme is switched from the header, so it is not repeated here.
+// Everything a user can change about themselves and the workspace, one row per thing, and how the
+// app looks (language, theme).
 export function Settings() {
   const { language, setLanguage, t } = useI18n();
   const user = useCurrentUser();
@@ -31,29 +33,31 @@ export function Settings() {
   const workspace = useQuery(queries.workspace);
   const switchUser = useAuthMutation(() => api.auth["switch-user"].$post());
   const logout = useAuthMutation(() => api.auth.logout.$post());
+  const { theme, setTheme } = useTheme();
   const [editing, setEditing] = useState<Editing>(null);
   const close = () => setEditing(null);
 
   return (
     <>
-      <PageHeader
-        title={t("nav.settings")}
-        actions={
-          <div className="flex flex-wrap gap-2">
-            <Button variant="secondary" isDisabled={switchUser.isPending} onPress={() => switchUser.mutate()}>
-              <ArrowRightArrowLeft className="size-4" />
-              {t("settings.switchUser")}
-            </Button>
-            <Button variant="danger-soft" isDisabled={logout.isPending} onPress={() => logout.mutate()}>
-              <ArrowRightFromSquare className="size-4" />
-              {t("auth.logout")}
-            </Button>
-          </div>
-        }
-      />
+      <PageHeader title={t("nav.settings")} />
 
-      <div className="flex flex-col gap-6 [&>*]:mb-0">
-        <Section title={t("settings.account")}>
+      <div className="flex flex-col">
+        <ListTitle
+          title={t("settings.account")}
+          actions={
+            <>
+              <Button variant="secondary" isDisabled={switchUser.isPending} onPress={() => switchUser.mutate()}>
+                <ArrowRightArrowLeft className="size-4" />
+                {t("settings.switchUser")}
+              </Button>
+              <Button variant="danger-soft" isDisabled={logout.isPending} onPress={() => logout.mutate()}>
+                <ArrowRightFromSquare className="size-4" />
+                {t("auth.logout")}
+              </Button>
+            </>
+          }
+        />
+        <Section>
           <SettingList>
             <SettingRow label={t("auth.user")}>
               <span className="flex items-center gap-3">
@@ -77,10 +81,8 @@ export function Settings() {
           </SettingList>
         </Section>
 
-        <Section
-          title={t("settings.workspace")}
-          description={isAdmin ? t("settings.workspaceHint") : t("settings.workspaceAdminOnly")}
-        >
+        <ListTitle title={t("settings.workspace")} />
+        <Section>
           <Message error={errorCode(workspace.error)} />
           <SettingList>
             <SettingRow
@@ -115,7 +117,8 @@ export function Settings() {
           </SettingList>
         </Section>
 
-        <Section title={t("settings.preferences")}>
+        <ListTitle title={t("settings.preferences")} />
+        <Section>
           <SettingList>
             <SettingRow label={t("settings.language")}>
               <ToggleButtonGroup
@@ -135,6 +138,29 @@ export function Settings() {
                     {languageNames[l]}
                   </ToggleButton>
                 ))}
+              </ToggleButtonGroup>
+            </SettingRow>
+            <SettingRow label={t("settings.theme")}>
+              <ToggleButtonGroup
+                aria-label={t("settings.theme")}
+                selectionMode="single"
+                disallowEmptySelection
+                size="sm"
+                selectedKeys={[theme]}
+                onSelectionChange={keys => {
+                  const [picked] = keys;
+                  if (picked !== undefined) setTheme(String(picked) as Theme);
+                }}
+              >
+                <ToggleButton id="light">
+                  <Sun className="size-4" />
+                  {t("theme.light")}
+                </ToggleButton>
+                <ToggleButton id="dark">
+                  <ToggleButtonGroup.Separator />
+                  <Moon className="size-4" />
+                  {t("theme.dark")}
+                </ToggleButton>
               </ToggleButtonGroup>
             </SettingRow>
           </SettingList>

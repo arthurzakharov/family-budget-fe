@@ -1,4 +1,5 @@
 import { ChartLine } from "@gravity-ui/icons";
+import { TitledSection } from "@client/components/PeriodFilter";
 import { useI18n } from "@client/context/i18n";
 import { NoRecords } from "@client/components/NoRecords";
 import { useCrypto, useUpdatePrices } from "@client/context/crypto";
@@ -6,7 +7,7 @@ import { HoldingsTable } from "@client/components/crypto/HoldingsTable";
 import { PricesError, PricesUpdater } from "@client/components/crypto/PricesUpdater";
 import { GroupHoldingsTable } from "@client/components/crypto/GroupHoldingsTable";
 import { CryptoTransactionTable } from "@client/components/crypto/CryptoTransactionTable";
-import { CurrencyNote, Section, Stat, StatGrid } from "@client/components/ui";
+import {CurrencyNote, Stat, StatGrid } from "@client/components/ui";
 import { useMoney } from "@client/context/currency";
 import { summarizeCrypto } from "@shared/crypto";
 
@@ -42,24 +43,20 @@ export function Overview({ groupIds }: Props) {
         <Stat label={t("crypto.gain")} value={formatBase(gain)} tone={gain < 0 ? "danger" : gain > 0 ? "success" : undefined} />
       </StatGrid>
 
-      <Section
-        title={t("crypto.holdings")}
-        description={t("crypto.rateHint")}
-        actions={<PricesUpdater update={updatePrices} />}
-      >
+      <TitledSection title={t("crypto.holdings")} actions={<PricesUpdater update={updatePrices} />}>
         <PricesError update={updatePrices} />
         <HoldingsTable summary={summary} prices={prices} />
-      </Section>
+      </TitledSection>
 
       {groupIds.length > 1 && (
-        <Section title={t("perGroup.title")}>
+        <TitledSection title={t("perGroup.title")}>
           <GroupHoldingsTable summary={summary} groupIds={groupIds} groups={groups} />
-        </Section>
+        </TitledSection>
       )}
 
-      <Section title={t("transactions.title")}>
+      <TitledSection title={t("transactions.title")}>
         <CryptoTransactionTable transactions={shown} members={members} />
-      </Section>
+      </TitledSection>
     </>
   );
 }

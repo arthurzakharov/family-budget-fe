@@ -9,6 +9,7 @@ import { RateForm } from "@client/components/deposit/RateForm";
 import { RateTable } from "@client/components/deposit/RateTable";
 import { SavingsRecords } from "@client/components/savings/SavingsRecords";
 import { Section } from "@client/components/ui";
+import { ListTitle } from "@client/components/PeriodFilter";
 import type { DepositRate } from "@arthurzakharov/family-budget-be-client";
 
 // Adding, editing and deleting rates and transactions. Only for admins and contributors.
@@ -30,7 +31,7 @@ export function Manage() {
 
   return (
     <>
-      <Section
+      <ListTitle
         title={t("rates.title")}
         actions={
           <Button onPress={() => openRate(null)}>
@@ -38,7 +39,8 @@ export function Manage() {
             {t("common.add")}
           </Button>
         }
-      >
+      />
+      <Section>
         <RateTable
           rates={rates}
           members={members}

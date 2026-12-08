@@ -1,7 +1,7 @@
 import type { ComponentType, SVGProps } from "react";
 import { Link, Outlet, type LinkProps } from "@tanstack/react-router";
-import { Avatar, Button, Tooltip } from "@heroui/react";
-import { ChartAreaStacked, ChartLine, Folder, House, Moon, Persons, Receipt, Sun, Vault, Wallet } from "@gravity-ui/icons";
+import { Avatar } from "@heroui/react";
+import { ChartAreaStacked, ChartLine, Folder, House, Persons, Receipt, Vault, Wallet } from "@gravity-ui/icons";
 import { useI18n, type TranslationKey } from "@client/context/i18n";
 import { useCurrentUser } from "@client/context/auth";
 import { useTheme } from "@client/context/theme";
@@ -35,8 +35,7 @@ const activeClass = "!bg-accent !text-accent-foreground";
 export function Layout() {
   const { t } = useI18n();
   const user = useCurrentUser();
-  const { theme, setTheme } = useTheme();
-  const nextTheme = theme === "dark" ? "light" : "dark";
+  const { theme } = useTheme();
 
   return (
     <div className="min-h-screen">
@@ -64,12 +63,6 @@ export function Layout() {
           </nav>
 
           <div className="flex shrink-0 items-center gap-2">
-            <Tooltip delay={300}>
-              <Button isIconOnly variant="ghost" aria-label={t(`theme.${nextTheme}`)} onPress={() => setTheme(nextTheme)}>
-                {theme === "dark" ? <Sun className="size-5" /> : <Moon className="size-5" />}
-              </Button>
-              <Tooltip.Content>{t(`theme.${nextTheme}`)}</Tooltip.Content>
-            </Tooltip>
             {/* Settings open from the user's avatar. */}
             <Link
               to="/settings"

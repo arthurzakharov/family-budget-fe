@@ -14,6 +14,7 @@ import { FormModal } from "@client/components/form";
 import { TransferForm, type SideValue } from "@client/components/expenses/TransferForm";
 import { TransactionTable } from "@client/components/deposit/TransactionTable";
 import { Message, Section, SetupNeeded } from "@client/components/ui";
+import { ListTitle } from "@client/components/PeriodFilter";
 import { useConfirmDelete } from "@client/components/ConfirmDelete";
 import type { SavingsTransaction, Transfer } from "@arthurzakharov/family-budget-be-client";
 
@@ -88,7 +89,7 @@ export function SavingsRecords({ purpose, transactions, format, emptyText }: Pro
           action={{ label: t("setup.toAccounts"), onPress: () => navigate({ to: "/money-flow/accounts" }) }}
         />
       )}
-      <Section
+      <ListTitle
         title={t("transactions.title")}
         actions={
           <>
@@ -109,7 +110,8 @@ export function SavingsRecords({ purpose, transactions, format, emptyText }: Pro
             </Button>
           </>
         }
-      >
+      />
+      <Section>
         <Message error={errorCode(remove.error ?? transfers.error)} />
         <TransactionTable
           transactions={transactions}
