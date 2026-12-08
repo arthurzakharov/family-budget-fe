@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { none, queries } from "@client/queries";
-import type { Account, Category, CategoryKind, Place, TransferSide } from "@arthurzakharov/family-budget-be-client";
+import type { Account, AccountPurpose, Category, CategoryKind, Place } from "@arthurzakharov/family-budget-be-client";
 
 // The expenses page's data, shared by all of its tabs. Each list comes from the query cache, so
 // switching tabs (or coming back to the page) needs no new requests.
@@ -51,11 +51,19 @@ export function useCategoryName() {
   };
 }
 
-// A transfer side's name: its account's, or "Crypto" or "Deposit".
-export function useTransferSideName() {
-  const accountName = useAccountName();
-  return (t: (key: string) => string, side: TransferSide, accountId: string | null) =>
-    accountId === null ? t(`transferSide.${side}`) : accountName(accountId);
+// A transfer side's name: "Outside the books", or its account's name, with the purpose when it
+// says something (anything but everyday money, or an account with several purposes), e.g.
+// "Trade Republic · ETF".
+export function useSideName() {
+  const { accounts } = useExpenses();
+  return (t: (key: string) => string, accountId: string | null, purpose: AccountPurpose | null) => {
+    if (accountId === null) return t("transfers.outside");
+    const account = accounts.find(a => a.id === accountId);
+    if (!account) return "?";
+    return purpose && (purpose !== "current" || account.purposes.length > 1)
+      ? `${account.name} · ${t(`purpose.${purpose}`)}`
+      : account.name;
+  };
 }
 
 // The name of the account a record's money came from or went to.

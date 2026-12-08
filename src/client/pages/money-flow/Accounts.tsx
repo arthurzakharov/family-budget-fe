@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useStore } from "@tanstack/react-form";
 import { useNavigate } from "@tanstack/react-router";
@@ -9,16 +9,16 @@ import { none, queries, useDeleteMutation, useSaveMutation } from "@client/queri
 import { useI18n } from "@client/context/i18n";
 import { usePendingIds } from "@client/utils/pending";
 import { notify } from "@client/utils/notify";
-import { FormModal, useAppForm } from "@client/components/form";
+import { FormModal, useAppForm, useFieldContext } from "@client/components/form";
 import { AccountIcon } from "@client/components/AccountIcon";
 import { RecordTable, recordColumns } from "@client/components/RecordTable";
-import { editingRow, Field, Message, Money, RowActions, Section, SetupNeeded } from "@client/components/ui";
-import { toDate } from "@client/components/PeriodFilter";
+import { CheckboxField, editingRow, Field, Message, Money, RowActions, Section, SetupNeeded } from "@client/components/ui";
+import { ListTitle, toDate } from "@client/components/PeriodFilter";
 import { formatCents } from "@client/utils/format";
 import { useConfirmDelete } from "@client/components/ConfirmDelete";
 import { moneySources } from "@shared/expenses";
 import { useMoney } from "@client/context/currency";
-import type { Account, CurrencyCode, MoneySource } from "@arthurzakharov/family-budget-be-client";
+import type { Account, AccountPurpose, CurrencyCode, MoneySource } from "@arthurzakharov/family-budget-be-client";
 
 const column = recordColumns<Account>();
 
@@ -83,9 +83,13 @@ export function Accounts() {
       header: t("accounts.balance"),
       enableSorting: true,
       sortFn: "basic",
-      cell: ({ row, getValue }) => (
-        <Money cents={getValue()} format={c => formatCents(c, row.original.currency)} signed />
-      ),
+      // Only everyday money has a balance; savings show on their own pages.
+      cell: ({ row, getValue }) =>
+        row.original.purposes.includes("current") ? (
+          <Money cents={getValue()} format={c => formatCents(c, row.original.currency)} signed />
+        ) : (
+          "—"
+        ),
     }),
     column.display({
       id: "opening",
@@ -98,6 +102,10 @@ export function Accounts() {
               amount: formatCents(a.openingBalanceCents, a.currency),
               date: a.openingDate === null ? "" : formatDay(a.openingDate, language),
             }),
+    }),
+    column.accessor(a => a.purposes.map(p => t(`purpose.${p}`)).join(", "), {
+      id: "purposes",
+      header: t("accounts.purposes"),
     }),
     column.accessor("iban", {
       header: t("accounts.iban"),
@@ -131,17 +139,17 @@ export function Accounts() {
       )}
       <Message error={errorCode(remove.error ?? accounts.error)} />
       {moneySources.map(kind => (
-        <Section
-          key={kind}
-          title={t(`accounts.title.${kind}`)}
-          description={t(`accounts.hint.${kind}`)}
-          actions={
-            <Button isDisabled={noCurrency} onPress={() => open(kind, null)}>
-              <Plus className="size-4" />
-              {t("common.add")}
-            </Button>
-          }
-        >
+        <Fragment key={kind}>
+          <ListTitle
+            title={t(`accounts.title.${kind}`)}
+            actions={
+              <Button isDisabled={noCurrency} onPress={() => open(kind, null)}>
+                <Plus className="size-4" />
+                {t("common.add")}
+              </Button>
+            }
+          />
+          <Section>
           <RecordTable
             label={t(`accounts.title.${kind}`)}
             emptyText={t(`accounts.empty.${kind}`)}
@@ -151,7 +159,8 @@ export function Accounts() {
             paged={false}
             rowClassName={a => editingRow(dialog.open && a.id === dialog.record?.id)}
           />
-        </Section>
+          </Section>
+        </Fragment>
       ))}
 
       <FormModal
@@ -173,6 +182,7 @@ type AccountJson = {
   name: string;
   currency?: CurrencyCode;
   iban: string;
+  purposes: AccountPurpose[];
   // In euros (or the account's currency) as typed; "" for 0.
   openingBalance: string;
   // "YYYY-MM-DD", or "" for before every record.
@@ -205,9 +215,37 @@ function useFileUrl(file: File | null) {
 // What adding and editing both send besides the name.
 const shared = (json: AccountJson) => ({
   iban: json.iban,
+  purposes: json.purposes,
   openingBalanceCents: json.openingBalance === "" ? 0 : toCents(json.openingBalance),
   openingDate: json.openingDate || null,
 });
+
+const PURPOSES: AccountPurpose[] = ["current", "deposit", "etf"];
+
+// What a bank account is used for, at least one: everyday money (its balance and records), the
+// deposit, ETFs. Transfers then go to one of them. Use inside <form.AppField name="purposes">.
+function PurposeCheckboxes() {
+  const { t } = useI18n();
+  const field = useFieldContext<AccountPurpose[]>();
+  const picked = field.state.value;
+  return (
+    <fieldset className="flex flex-col gap-2 sm:col-span-2 lg:col-span-3">
+      <legend className="mb-2 text-sm font-medium">{t("accounts.purposes")}</legend>
+      <div className="flex flex-wrap gap-x-6 gap-y-2">
+        {PURPOSES.map(p => (
+          <CheckboxField
+            key={p}
+            label={t(`purpose.${p}`)}
+            isSelected={picked.includes(p)}
+            // The last one stays: an account is for something.
+            isDisabled={picked.length === 1 && picked[0] === p}
+            onChange={on => field.handleChange(PURPOSES.filter(q => (q === p ? on : picked.includes(q))))}
+          />
+        ))}
+      </div>
+    </fieldset>
+  );
+}
 
 // Adds an account of `kind`, or edits `editing` when given.
 // Its currency is picked once, when it is added; editing keeps it. A bank account may keep its
@@ -244,6 +282,7 @@ function AccountForm({
       name: editing?.name ?? "",
       currency: editing?.currency ?? settings.default ?? currencies[0],
       iban: formatIban(editing?.iban ?? null),
+      purposes: editing?.purposes ?? (["current"] as AccountPurpose[]),
       openingBalance: editing && editing.openingBalanceCents !== 0 ? String(editing.openingBalanceCents / 100) : "",
       openingDate: editing?.openingDate ?? "",
     },
@@ -309,9 +348,7 @@ function AccountForm({
           )}
         </div>
         {iconError ? <Message error={iconError} /> : <p className="text-sm text-muted">{t("accounts.iconHint")}</p>}
-        {editing ? (
-          <p className="text-sm text-muted">{t("accounts.currencyFixed", { currency: editing.currency })}</p>
-        ) : (
+        {!editing && (
           <form.AppField name="currency">
             {field => (
               <field.SelectField
@@ -326,9 +363,9 @@ function AccountForm({
           {field => <field.TextField label={t("accounts.openingBalance")} type="number" step="0.01" placeholder="0" />}
         </form.AppField>
         <form.AppField name="openingDate">{field => <field.DatePickerField label={t("accounts.openingDate")} />}</form.AppField>
-        <p className="text-sm text-muted">{t("accounts.openingHint")}</p>
         {kind === "bank" && (
           <>
+            <form.AppField name="purposes">{() => <PurposeCheckboxes />}</form.AppField>
             <form.AppField name="iban">
               {field => (
                 <field.TextField
@@ -340,7 +377,6 @@ function AccountForm({
                 />
               )}
             </form.AppField>
-            <p className="text-sm text-muted">{t("accounts.ibanHint")}</p>
           </>
         )}
       </form.ModalForm>

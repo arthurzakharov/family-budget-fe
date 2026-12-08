@@ -221,14 +221,18 @@ type SelectFieldApi = {
 };
 
 // The first account of a kind, or "" when there is none yet.
-export const firstAccount = (accounts: Account[], kind: MoneySource) => accounts.find(a => a.kind === kind)?.id ?? "";
+// Accounts with everyday money: the ones entries and planned payments go through.
+export const everyday = (accounts: Account[]) => accounts.filter(a => a.purposes.includes("current"));
+
+export const firstAccount = (accounts: Account[], kind: MoneySource) =>
+  everyday(accounts).find(a => a.kind === kind)?.id ?? "";
 
 // Which bank or cash account the money went through; the admin keeps the lists on the Accounts tab.
 export function AccountField({ field, kind }: { field: SelectFieldApi; kind: MoneySource }) {
   const { t } = useI18n();
   const { accounts } = useExpenses();
   const accountOptions = useAccountOptions();
-  const options = accounts.filter(a => a.kind === kind);
+  const options = everyday(accounts).filter(a => a.kind === kind);
   return (
     <field.SelectField
       label={t(`accounts.label.${kind}`)}

@@ -9,6 +9,7 @@ import { useCategoryName, useExpenses } from "@client/context/expenses";
 import { usePendingIds } from "@client/utils/pending";
 import { notify } from "@client/utils/notify";
 import { closedDialog, FormModal, useAppForm, type RecordDialog } from "@client/components/form";
+import { ListTitle } from "@client/components/PeriodFilter";
 import { RecordTable, recordColumns } from "@client/components/RecordTable";
 import { editingRow, Message, RowActions, Section } from "@client/components/ui";
 import { useConfirmDelete } from "@client/components/ConfirmDelete";
@@ -113,17 +114,17 @@ export function Places() {
 
   return (
     <>
-      <Message error={errorCode(remove.error ?? places.error)} />
-      <Section
+      <ListTitle
         title={t("places.title")}
-        description={t("places.hint")}
         actions={
           <Button onPress={() => open(null)}>
             <Plus className="size-4" />
             {t("common.add")}
           </Button>
         }
-      >
+      />
+      <Message error={errorCode(remove.error ?? places.error)} />
+      <Section>
         <RecordTable
           label={t("places.title")}
           emptyText={t("places.empty")}

@@ -58,7 +58,7 @@ export function Overview({ groupIds }: Props) {
       )}
 
       <Section title={t("transactions.title")}>
-        <CryptoTransactionTable transactions={shown} groups={groups} members={members} />
+        <CryptoTransactionTable transactions={shown} members={members} />
       </Section>
     </>
   );

@@ -24,6 +24,10 @@ import { Accounts } from "@client/pages/money-flow/Accounts";
 import { Currencies } from "@client/pages/money-flow/Currencies";
 import { Budget } from "@client/pages/budget/Budget";
 import { Deposit } from "@client/pages/deposit/Deposit";
+import { Etf } from "@client/pages/etf/Etf";
+import { EtfGeneral } from "@client/pages/etf/General";
+import { EtfGroupTab } from "@client/pages/etf/GroupTab";
+import { EtfManage } from "@client/pages/etf/Manage";
 import { General } from "@client/pages/deposit/General";
 import { GroupTab } from "@client/pages/deposit/GroupTab";
 import { Manage } from "@client/pages/deposit/Manage";
@@ -90,6 +94,7 @@ const homeRoute = createRoute({ getParentRoute: () => protectedRoute, path: "/",
 const cryptoRoute = createRoute({ getParentRoute: () => protectedRoute, path: "/crypto", component: Crypto });
 const moneyFlowRoute = createRoute({ getParentRoute: () => protectedRoute, path: "/money-flow", component: MoneyFlow });
 const depositRoute = createRoute({ getParentRoute: () => protectedRoute, path: "/deposit", component: Deposit });
+const etfRoute = createRoute({ getParentRoute: () => protectedRoute, path: "/etf", component: Etf });
 const budgetRoute = createRoute({ getParentRoute: () => protectedRoute, path: "/budget", component: Budget });
 
 // Shared by the deposit and crypto tabs.
@@ -127,6 +132,21 @@ const depositManageRoute = createRoute({
   path: "/manage",
   beforeLoad: editorGuard,
   component: Manage,
+});
+
+// ETF tabs: the same as the deposit's.
+const etfGeneralRoute = createRoute({ getParentRoute: () => etfRoute, path: "/", component: EtfGeneral });
+const etfGroupRoute = createRoute({
+  getParentRoute: () => etfRoute,
+  path: "/groups/$groupId",
+  beforeLoad: groupTabGuard,
+  component: EtfGroupTab,
+});
+const etfManageRoute = createRoute({
+  getParentRoute: () => etfRoute,
+  path: "/manage",
+  beforeLoad: editorGuard,
+  component: EtfManage,
 });
 
 // Crypto tabs: the same as the deposit's, plus the admin's coin list.
@@ -233,6 +253,7 @@ const routeTree = rootRoute.addChildren([
     ]),
     budgetRoute,
     depositRoute.addChildren([depositGeneralRoute, depositGroupRoute, depositManageRoute]),
+    etfRoute.addChildren([etfGeneralRoute, etfGroupRoute, etfManageRoute]),
     settingsRoute,
     adminRoute.addChildren([usersRoute, groupsRoute]),
   ]),

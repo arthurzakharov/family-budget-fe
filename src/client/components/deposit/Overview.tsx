@@ -54,7 +54,7 @@ export function Overview({ groupIds, showRates = false }: Props) {
       {ratesSection}
 
       <Section title={t("transactions.title")}>
-        <TransactionTable transactions={shown} groups={groups} members={members} totals={view} />
+        <TransactionTable transactions={shown} format={formatDeposit} groups={groups} members={members} totals={view} />
       </Section>
 
       <Section title={t("payouts.title")}>

@@ -1,8 +1,9 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { Chip, Table } from "@heroui/react";
 import { ChevronDown } from "@gravity-ui/icons";
-import { useI18n } from "@client/context/i18n";
-import { useDeposit } from "@client/context/deposit";
+import { useI18n, type TranslationKey } from "@client/context/i18n";
+import { useSideName } from "@client/context/expenses";
+import { SideName } from "@client/components/AccountIcon";
 import { useCurrentUser } from "@client/context/auth";
 import { hasSeveralGroups } from "@client/utils/access";
 import { addedBy, formatMoney, nameOf } from "@client/utils/format";
@@ -10,26 +11,31 @@ import { editingRow, Money, RowActions } from "@client/components/ui";
 import { RecordTable, recordColumns } from "@client/components/RecordTable";
 import { signedAmount } from "@shared/transactions";
 import { CAPITAL_GAINS_TAX, SOLIDARITY_SURCHARGE } from "@shared/interest";
-import type { DepositTransaction, Group, Member } from "@arthurzakharov/family-budget-be-client";
+import type { Group, Member, SavingsTransaction } from "@arthurzakharov/family-budget-be-client";
 
 // Interest figures for the footer, in cents: the whole deposit's or one group's.
 export type Totals = { gross: number; tax: number; net: number; balance: number; pending: number };
 
 type Props = {
-  transactions: DepositTransaction[];
+  transactions: SavingsTransaction[];
+  // Formats cents in the savings' currency
+  format: (cents: number) => string;
+  // The table's name and what it says without rows; the deposit's by default
+  label?: TranslationKey;
+  emptyText?: TranslationKey;
   groups: Group[];
   members: Member[];
   // Shows the totals underneath when given
   totals?: Totals;
   // Show Edit and Delete buttons on each row when given
-  onEdit?: (transaction: DepositTransaction) => void;
-  onDelete?: (transaction: DepositTransaction) => void;
+  onEdit?: (transaction: SavingsTransaction) => void;
+  onDelete?: (transaction: SavingsTransaction) => void;
   editingId?: string | null;
   // Whether a record's delete request is running
   isDeleting?: (id: string) => boolean;
 };
 
-const column = recordColumns<DepositTransaction>();
+const column = recordColumns<SavingsTransaction>();
 
 const TOTALS_OPEN_KEY = "deposit.totalsOpen";
 
@@ -61,10 +67,23 @@ const balanceRow = (open: boolean) =>
     ? "[&>td]:font-semibold"
     : "[&>td]:font-semibold [&>td:first-child]:[border-end-start-radius:min(32px,var(--radius-2xl))] [&>td:last-child]:[border-end-end-radius:min(32px,var(--radius-2xl))]";
 
-// Sortable, paged list of transactions, optionally with totals underneath.
-export function TransactionTable({ transactions, groups, members, totals, onEdit, onDelete, editingId, isDeleting }: Props) {
+// Sortable, paged list of savings transactions (the deposit's or ETFs'), optionally with totals
+// underneath: which account holds the savings, and where the money came from or went to.
+export function TransactionTable({
+  transactions,
+  format: formatDeposit,
+  label = "transactions.title",
+  emptyText = "transactions.empty",
+  groups,
+  members,
+  totals,
+  onEdit,
+  onDelete,
+  editingId,
+  isDeleting,
+}: Props) {
   const { t } = useI18n();
-  const { formatDeposit } = useDeposit();
+  const sideName = useSideName();
   // A user in one group always sees that group, so the column would say nothing.
   const showGroup = hasSeveralGroups(useCurrentUser());
   const editable = onEdit !== undefined && onDelete !== undefined;
@@ -101,6 +120,20 @@ export function TransactionTable({ transactions, groups, members, totals, onEdit
         sortFn: "basic",
         meta: { isRowHeader: true, className: "whitespace-nowrap" },
       }),
+      column.accessor(tx => sideName(t, tx.accountId, null), {
+        id: "account",
+        header: t("savings.account"),
+        enableSorting: true,
+        sortFn: "text",
+        cell: ({ row }) => <SideName accountId={row.original.accountId} purpose={null} />,
+      }),
+      column.accessor(tx => sideName(t, tx.otherAccountId, tx.otherPurpose), {
+        id: "other",
+        header: t("savings.other"),
+        enableSorting: true,
+        sortFn: "text",
+        cell: ({ row }) => <SideName accountId={row.original.otherAccountId} purpose={row.original.otherPurpose} />,
+      }),
       column.accessor(tx => signedAmount(tx), {
         id: "amount",
         header: t("transactions.amount"),
@@ -125,7 +158,7 @@ export function TransactionTable({ transactions, groups, members, totals, onEdit
           ]
         : []),
     ],
-    [t, groups, members, showGroup, editable, onEdit, onDelete, isDeleting, formatDeposit],
+    [t, groups, members, showGroup, editable, onEdit, onDelete, isDeleting, formatDeposit, sideName],
   );
 
   // The totals cover every transaction shown, not only the open page.
@@ -138,7 +171,7 @@ export function TransactionTable({ transactions, groups, members, totals, onEdit
   // Breakdown rows (`isDetail`) are quieter than the balance and indented to line up with its
   // label after the chevron. They are always in the table, so the columns keep their widths when
   // the totals open or close; closed, they fold to no height (padding, border and content).
-  const totalRow = (id: string, label: ReactNode, value: string, isDetail = false) => {
+  const totalRow = (id: string, content: ReactNode, value: string, isDetail = false) => {
     const folded = isDetail && !showTotals;
     // The content's height animates between none and its own by moving the grid row from 0fr to 1fr.
     const fold = (content: ReactNode) =>
@@ -156,7 +189,7 @@ export function TransactionTable({ transactions, groups, members, totals, onEdit
       );
     return (
       <Table.Row key={id} id={id} className={isDetail ? `${detailRow} ${folded ? foldedRow : ""}` : balanceRow(showTotals)}>
-        <Table.Cell colSpan={showGroup ? 4 : 3}>{fold(label)}</Table.Cell>
+        <Table.Cell colSpan={showGroup ? 6 : 5}>{fold(content)}</Table.Cell>
         <Table.Cell colSpan={editable ? 2 : 1} className="tabular-nums">
           {fold(value)}
         </Table.Cell>
@@ -182,8 +215,8 @@ export function TransactionTable({ transactions, groups, members, totals, onEdit
 
   return (
     <RecordTable
-      label={t("transactions.title")}
-      emptyText={t("transactions.empty")}
+      label={t(label)}
+      emptyText={t(emptyText)}
       data={transactions}
       columns={columns}
       getRowId={tx => tx.id}

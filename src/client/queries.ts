@@ -75,6 +75,8 @@ export const queries = {
   depositRates: queryOptions({ queryKey: ["deposit", "rates"], queryFn: () => request(api.deposit.rates.$get()) }),
   // Worked out by the server from the transactions and rates, so it is fetched again when they change.
   depositInterest: queryOptions({ queryKey: ["deposit", "interest"], queryFn: () => request(api.deposit.interest.$get()) }),
+  // Money put into and taken out of ETF savings: transfers to and from accounts' "etf" purpose.
+  etfTransactions: queryOptions({ queryKey: ["etf", "transactions"], queryFn: () => request(api.etf.transactions.$get()) }),
 };
 
 type Record = { id: string };
@@ -89,6 +91,9 @@ type Options = {
 };
 
 // Adds or changes one record of a cached list; the saved record replaces the cached one.
+// What changes with a transfer besides the list: balances, and the deposit and ETF savings made of transfers.
+export const TRANSFER_DEPENDENTS: QueryKey[] = [["expenses", "accounts"], ["deposit"], ["etf"]];
+
 export function useSaveMutation<T extends Record, V>(
   list: { queryKey: QueryKey },
   mutationFn: (vars: V) => Promise<T>,

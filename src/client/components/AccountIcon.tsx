@@ -1,6 +1,7 @@
 import { Avatar } from "@heroui/react";
-import { useAccountLabel, useExpenses } from "@client/context/expenses";
-import type { Account } from "@arthurzakharov/family-budget-be-client";
+import { useAccountLabel, useExpenses, useSideName } from "@client/context/expenses";
+import { useI18n } from "@client/context/i18n";
+import type { Account, AccountPurpose } from "@arthurzakharov/family-budget-be-client";
 
 type IconAccount = Pick<Account, "id" | "name" | "kind" | "iconVersion">;
 
@@ -50,6 +51,16 @@ export function AccountName({ accountId }: { accountId: string }) {
   const { accounts } = useExpenses();
   const account = accounts.find(a => a.id === accountId);
   return account ? <AccountWithIcon account={account} /> : <>?</>;
+}
+
+// One side of a transfer: its account (icon, then name and purpose), or "Outside the books".
+export function SideName({ accountId, purpose }: { accountId: string | null; purpose: AccountPurpose | null }) {
+  const { t } = useI18n();
+  const { accounts } = useExpenses();
+  const sideName = useSideName();
+  const account = accounts.find(a => a.id === accountId);
+  const name = sideName(t, accountId, purpose);
+  return account ? <AccountWithIcon account={account} label={name} /> : <>{name}</>;
 }
 
 // Options for an account select: the icon, then the account's label; `text` stays plain for

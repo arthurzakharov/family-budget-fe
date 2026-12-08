@@ -1,20 +1,27 @@
 import { useEffect, useState } from "react";
 import { useStore } from "@tanstack/react-form";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Chip } from "@heroui/react";
+import { Button, Chip } from "@heroui/react";
 import { api, errorCode, request } from "@client/api";
-import { queries } from "@client/queries";
+import { queries, TRANSFER_DEPENDENTS } from "@client/queries";
 import { useI18n } from "@client/context/i18n";
 import { useCurrentUser } from "@client/context/auth";
 import { useExpenses } from "@client/context/expenses";
-import { useAccountOptions } from "@client/components/AccountIcon";
+import { AccountWithIcon, useAccountOptions } from "@client/components/AccountIcon";
 import { useAppForm } from "@client/components/form";
 import { CheckboxField, Field, Message, SelectField } from "@client/components/ui";
 import { addedBy, formatCents } from "@client/utils/format";
 import { UserSelect } from "@client/components/UserSelect";
 import { defaultGroup, GroupSelect } from "@client/components/GroupSelect";
-import { AccountField, firstAccount, SourceToggle } from "@client/components/expenses/EntryForm";
-import type { ImportPreview, ImportResult, ImportSuspect, MoneySource } from "@arthurzakharov/family-budget-be-client";
+import { AccountField, everyday, firstAccount, SourceToggle } from "@client/components/expenses/EntryForm";
+import type {
+  AccountPurpose,
+  ImportChoice,
+  ImportPreview,
+  ImportResult,
+  ImportSuspect,
+  MoneySource,
+} from "@arthurzakharov/family-budget-be-client";
 
 type Props = {
   // Called after the server has added the statement's records
@@ -27,7 +34,8 @@ type Props = {
 // already there (same day, kind, place and amount; added by hand, say) are listed: those ticked as
 // separate payments are imported, the rest left out as duplicates. Rows to or from the IBAN of
 // another of the household's accounts become transfers with it; top-ups (Revolut's, which name
-// no IBAN) become transfers from the account picked for them.
+// no IBAN) become transfers from the account picked for them. A transfer to an account with several
+// purposes (Trade Republic: the deposit and ETFs, say) asks which one, row by row.
 // Shown inside a FormModal, which mounts it afresh each time it opens.
 export function ImportForm({ onImported }: Props) {
   const { t } = useI18n();
@@ -40,6 +48,8 @@ export function ImportForm({ onImported }: Props) {
   const [transferAccountId, setTransferAccountId] = useState("");
   // Keys of suspect rows ticked as separate payments.
   const [keep, setKeep] = useState<string[]>([]);
+  // The purpose picked for each row that asks for one, by row key.
+  const [purposes, setPurposes] = useState<Record<string, AccountPurpose>>({});
 
   const preview = useMutation({
     mutationFn: ({ file, accountId, transferAccountId }: { file: File; accountId: string; transferAccountId: string }) =>
@@ -54,15 +64,21 @@ export function ImportForm({ onImported }: Props) {
       file: File;
       accountId: string;
       transferAccountId?: string;
+      purposes?: string;
       groupId: string;
       userId?: string;
       keep: string[];
     }) =>
       request(api.expenses.imports.$post({ form })),
     onSuccess: () => {
-      // New records and transfers, and maybe new places.
-      for (const query of [queries.expenseEntries, queries.transfers, queries.places]) {
-        qc.invalidateQueries({ queryKey: query.queryKey });
+      // New records and transfers, and maybe new places; transfers move balances and savings.
+      for (const queryKey of [
+        queries.expenseEntries.queryKey,
+        queries.transfers.queryKey,
+        queries.places.queryKey,
+        ...TRANSFER_DEPENDENTS,
+      ]) {
+        qc.invalidateQueries({ queryKey });
       }
     },
   });
@@ -82,6 +98,9 @@ export function ImportForm({ onImported }: Props) {
           file,
           accountId: value.accountId,
           ...(hasTransfers && { transferAccountId: otherAccountId }),
+          ...(choices.length > 0 && {
+            purposes: JSON.stringify(Object.fromEntries(choices.map(c => [c.key, purposes[c.key]]))),
+          }),
           groupId: value.groupId,
           ...(value.userId && { userId: value.userId }),
           keep: (info?.suspects ?? []).map(s => s.key).filter(key => keep.includes(key)),
@@ -98,8 +117,9 @@ export function ImportForm({ onImported }: Props) {
   const accountId = useStore(form.store, state => state.values.accountId);
 
   const account = accounts.find(a => a.id === accountId);
-  // Top-ups come from another account in the same currency; the first one until another is picked.
-  const others = accounts.filter(a => a.id !== accountId && a.currency === account?.currency);
+  // Top-ups come from another account's everyday money, in the same currency; the first one until
+  // another is picked.
+  const others = everyday(accounts).filter(a => a.id !== accountId && a.currency === account?.currency);
   const otherAccountId = others.some(a => a.id === transferAccountId) ? transferAccountId : (others[0]?.id ?? "");
 
   // A new file or account: ask again what the statement holds and what is there already. The
@@ -113,6 +133,8 @@ export function ImportForm({ onImported }: Props) {
   const wrongCurrency = info && account && info.currencies.some(c => c !== account.currency);
   // Only top-ups need their account picked; the backend finds the others by IBAN.
   const hasTransfers = info?.topUps ?? false;
+  const choices = info?.choices ?? [];
+  const unpicked = choices.some(c => !purposes[c.key]);
   const toggleKeep = (key: string, kept: boolean) =>
     setKeep(keys => (kept ? [...keys, key] : keys.filter(k => k !== key)));
 
@@ -121,7 +143,9 @@ export function ImportForm({ onImported }: Props) {
       <form.ModalForm
         error={errorCode(save.error ?? preview.error)}
         submitLabel={t("import.submit")}
-        isDisabled={!info?.format || info.rows === 0 || Boolean(wrongCurrency) || (hasTransfers && !otherAccountId)}
+        isDisabled={
+          !info?.format || info.rows === 0 || Boolean(wrongCurrency) || (hasTransfers && !otherAccountId) || unpicked
+        }
       >
         <Field
           label={t("import.file")}
@@ -135,6 +159,13 @@ export function ImportForm({ onImported }: Props) {
         {wrongCurrency && <Message error="errors.importCurrency" />}
         {info && !preview.isPending && info.suspects.length > 0 && (
           <Suspects suspects={info.suspects} keep={keep} onToggle={toggleKeep} />
+        )}
+        {info && !preview.isPending && choices.length > 0 && (
+          <Choices
+            choices={choices}
+            picked={purposes}
+            onPick={(key, purpose) => setPurposes(p => ({ ...p, [key]: purpose }))}
+          />
         )}
 
         {me.role === "admin" && <form.AppField name="userId">{() => <UserSelect members={members} />}</form.AppField>}
@@ -188,6 +219,58 @@ function PreviewSummary({ preview }: { preview: ImportPreview }) {
       {preview.transfers > 0 && <p className="text-muted">{t("import.transfers", { count: preview.transfers })}</p>}
       {preview.duplicates > 0 && <p className="text-muted">{t("import.duplicates", { count: preview.duplicates })}</p>}
       {preview.skipped > 0 && <p className="text-muted">{t("import.skipped", { count: preview.skipped })}</p>}
+    </div>
+  );
+}
+
+// Transfer rows to an account with several purposes: each says which one it is of, e.g. the
+// deposit or ETFs. The statement's own text (the payment reference) helps tell them apart.
+function Choices({
+  choices,
+  picked,
+  onPick,
+}: {
+  choices: ImportChoice[];
+  picked: Record<string, AccountPurpose>;
+  onPick: (key: string, purpose: AccountPurpose) => void;
+}) {
+  const { t } = useI18n();
+  const { accounts } = useExpenses();
+  return (
+    <div className="flex flex-col gap-2 rounded-lg border border-accent p-3 text-sm">
+      <p className="font-medium">{t("import.choices")}</p>
+      <ul className="flex flex-col gap-3">
+        {choices.map(c => {
+          const account = accounts.find(a => a.id === c.accountId);
+          return (
+            <li key={c.key} className="flex flex-col gap-1">
+              <div className="flex flex-wrap items-center gap-x-2">
+                <span className="text-muted">{c.date}</span>
+                <span className={c.kind === "income" ? "text-success" : "text-danger"}>
+                  {c.kind === "income" ? "+" : "−"}
+                  {formatCents(c.amountCents, c.currency)}
+                </span>
+                <span>{c.kind === "income" ? t("transfers.from") : t("transfers.to")}:</span>
+                {account ? <AccountWithIcon account={account} /> : "?"}
+              </div>
+              {c.details && <p className="text-muted">{c.details}</p>}
+              <div className="flex flex-wrap gap-2">
+                {c.purposes.map(p => (
+                  <Button
+                    key={p}
+                    size="sm"
+                    variant={picked[c.key] === p ? "primary" : "secondary"}
+                    aria-pressed={picked[c.key] === p}
+                    onPress={() => onPick(c.key, p)}
+                  >
+                    {t(`purpose.${p}`)}
+                  </Button>
+                ))}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }

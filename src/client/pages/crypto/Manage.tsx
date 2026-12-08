@@ -64,7 +64,6 @@ export function Manage() {
         <Message error={errorCode(remove.error)} />
         <CryptoTransactionTable
           transactions={transactions}
-          groups={groups}
           members={members}
           onEdit={open}
           onDelete={onDelete}

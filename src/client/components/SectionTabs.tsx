@@ -9,6 +9,7 @@ import type { Group } from "@arthurzakharov/family-budget-be-client";
 // The pages that share this tab layout, and where each of their tabs lives.
 const paths = {
   deposit: { general: "/deposit", group: (id: string) => `/deposit/groups/${id}`, manage: "/deposit/manage" },
+  etf: { general: "/etf", group: (id: string) => `/etf/groups/${id}`, manage: "/etf/manage" },
   crypto: { general: "/crypto", group: (id: string) => `/crypto/groups/${id}`, manage: "/crypto/manage" },
   moneyFlow: { general: "/money-flow", group: (id: string) => `/money-flow/groups/${id}`, manage: "/money-flow/manage" },
 } as const;

@@ -1,7 +1,7 @@
 import type { ComponentType, SVGProps } from "react";
 import { Link, Outlet, type LinkProps } from "@tanstack/react-router";
 import { Avatar, Button, Tooltip } from "@heroui/react";
-import { ChartLine, Folder, House, Moon, Persons, Receipt, Sun, Vault, Wallet } from "@gravity-ui/icons";
+import { ChartAreaStacked, ChartLine, Folder, House, Moon, Persons, Receipt, Sun, Vault, Wallet } from "@gravity-ui/icons";
 import { useI18n, type TranslationKey } from "@client/context/i18n";
 import { useCurrentUser } from "@client/context/auth";
 import { useTheme } from "@client/context/theme";
@@ -21,6 +21,7 @@ const navItems: NavItem[] = [
   { to: "/", label: "nav.home", icon: House },
   { to: "/crypto", label: "nav.crypto", icon: ChartLine },
   { to: "/deposit", label: "nav.deposit", icon: Vault },
+  { to: "/etf", label: "nav.etf", icon: ChartAreaStacked },
   { to: "/money-flow", label: "nav.moneyFlow", icon: Receipt },
   { to: "/budget", label: "nav.budget", icon: Wallet },
   { to: "/users", label: "nav.users", icon: Persons, adminOnly: true },
