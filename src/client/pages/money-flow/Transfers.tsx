@@ -37,7 +37,7 @@ const sideKey = (side: TransferSide, accountId: string | null) => accountId ?? s
 const fromKey = (tr: Transfer) => sideKey(tr.fromSide, tr.fromAccountId);
 const toKey = (tr: Transfer) => sideKey(tr.toSide, tr.toAccountId);
 
-// What the transfers card shows: the days from one to another (this month up to today at first),
+// What the transfers card shows: the days from one to another (all time at first),
 // where the money left from and where it arrived (each ALL or one side), and the transfers that
 // match, newest first (by day, then the last added first).
 type TransferFilter = ReturnType<typeof useTransferFilter>;

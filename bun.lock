@@ -5,7 +5,7 @@
     "": {
       "name": "bun-react-template",
       "dependencies": {
-        "@arthurzakharov/family-budget-be-client": "0.19.0",
+        "@arthurzakharov/family-budget-be-client": "0.20.0",
         "@gravity-ui/icons": "^2.23.1",
         "@heroui/react": "^3.2.7",
         "@heroui/styles": "^3.2.7",
@@ -38,7 +38,7 @@
 
     "@adobe/react-spectrum-workflow": ["@adobe/react-spectrum-workflow@2.3.5", "", { "peerDependencies": { "react": "^16.8.0 || ^17.0.0-rc.1 || ^18.0.0 || ^19.0.0", "react-dom": "^16.8.0 || ^17.0.0-rc.1 || ^18.0.0 || ^19.0.0" } }, "sha512-b53VIPwPWKb/T5gzE3qs+QlGP5gVrw/LnWV3xMksDU+CRl3rzOKUwxIGiZO8ICyYh1WiyqY4myGlPU/nAynBUg=="],
 
-    "@arthurzakharov/family-budget-be-client": ["@arthurzakharov/family-budget-be-client@0.19.0", "https://npm.pkg.github.com/download/@arthurzakharov/family-budget-be-client/0.19.0/829da06bf1e64666764febdc3f049e5092970186", { "peerDependencies": { "hono": "^4.13.12" } }, "sha512-TGne568UIVw+0D7H2QlNV9/bcKGn521eAV2jrORSuOIP3KPl6vWptz9kKB6EEZUqfJJLAmRAnf97Ne3ePCwP2g=="],
+    "@arthurzakharov/family-budget-be-client": ["@arthurzakharov/family-budget-be-client@0.20.0", "https://npm.pkg.github.com/download/@arthurzakharov/family-budget-be-client/0.20.0/3d5a405826923d377fdec7f7b0e8006474fd4bae", { "peerDependencies": { "hono": "^4.13.12" } }, "sha512-mSH/Sjjo2TelIDZcijtryOjZJy8rpHkclsWJY3fITi/UDRx2JXmexBGsmIi1ADwZvzefyDQ6p8khqXEU2tdVDQ=="],
 
     "@babel/runtime": ["@babel/runtime@7.29.13", "", {}, "sha512-v+oN26xP4YIlQsbQ/CbTH1WG5m/l/DjKKZNy/Kp3f/AFvbgt7Em/D0FeMM3O2hX0YzeN2M16W8lOpyhIkfCBcQ=="],
 

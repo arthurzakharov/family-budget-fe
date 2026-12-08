@@ -29,10 +29,10 @@ export function Overview({ groupIds }: { groupIds: string[] }) {
   const summary = summarizeEntries(filter.records, convert, groupIds);
   // Totals are in the default currency; other currencies count at the current exchange rate.
   const otherCurrencies = filter.records.some(e => e.currency !== base);
-  // With one account picked, what it holds today (opening balance plus every record and transfer,
-  // see Account.balanceCents); only the admin gets balances.
-  const account = accounts.find(a => a.id === filter.account);
-  const balance = account?.balanceCents ?? null;
+  // With one account picked and all time shown, what it holds today: its opening balance plus every
+  // record and transfer (see Account.balanceCents), so it differs from the net, which leaves out
+  // both. A shorter period would suggest a balance of that period, so then it is not shown.
+  const account = filter.period.isAllTime ? accounts.find(a => a.id === filter.account) : undefined;
   const perGroup = groupIds.length > 1 && (
     <Section title={t("perGroup.title")}>
       <GroupTotalsTable summary={summary} groupIds={groupIds} groups={groups} />
@@ -43,15 +43,15 @@ export function Overview({ groupIds }: { groupIds: string[] }) {
     <>
       <FilterTitle filter={filter} />
       {otherCurrencies && base && <CurrencyNote base={base} unconverted={summary.unconverted} />}
-      <StatGrid four={balance !== null}>
+      <StatGrid four={account !== undefined}>
         <Stat label={t("expenses.income")} value={formatBaseCents(summary.income)} tone="success" />
         <Stat label={t("expenses.expenses")} value={formatBaseCents(summary.expenses)} tone="danger" />
         <Stat label={t("expenses.net")} value={formatBaseCents(summary.net)} tone={summary.net < 0 ? "danger" : "accent"} />
-        {account && balance !== null && (
+        {account && (
           <Stat
             label={t("overview.accountBalance")}
-            value={formatCents(balance, account.currency)}
-            tone={balance < 0 ? "danger" : undefined}
+            value={formatCents(account.balanceCents, account.currency)}
+            tone={account.balanceCents < 0 ? "danger" : undefined}
           />
         )}
       </StatGrid>

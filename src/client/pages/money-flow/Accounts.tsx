@@ -78,7 +78,7 @@ export function Accounts() {
     }),
     column.accessor("currency", { header: t("currency.label"), enableSorting: true, sortFn: "text" }),
     // What it holds today, and what that counts from.
-    column.accessor(a => a.balanceCents ?? 0, {
+    column.accessor("balanceCents", {
       id: "balance",
       header: t("accounts.balance"),
       enableSorting: true,

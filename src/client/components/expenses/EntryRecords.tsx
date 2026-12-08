@@ -11,7 +11,7 @@ import type { ExpenseEntry } from "@arthurzakharov/family-budget-be-client";
 // The category and place filters' value for records without one.
 const NONE = "none";
 
-// What the records card shows: the days from one to another (this month up to today at first),
+// What the records card shows: the days from one to another (all time at first),
 // an account (or ALL), a category and a place (each ALL, NONE or one), and the records that match,
 // newest first. Kept by the page when more of it (e.g. the totals above the card) follows the same
 // filters.
@@ -92,7 +92,7 @@ type Props = Omit<Parameters<typeof EntryTable>[0], "entries"> & {
 };
 
 // The "Income and expenses" card: the records from one day to another, newest first, of one
-// account, category and place, or of all. It opens on this month up to today and on every account,
+// account, category and place, or of all. It opens on all time and on every account,
 // category and place.
 export function EntryRecords({ entries, filter, children, ...table }: Props) {
   const { t } = useI18n();

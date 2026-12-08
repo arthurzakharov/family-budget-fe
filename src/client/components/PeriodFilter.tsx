@@ -30,32 +30,36 @@ function jumpRanges(dates: string[]): Record<Jump, DayRange> {
   };
 }
 
-// The days a list shows, of records dated `dates`: this month up to today at first. Kept by the
-// page when more of it (e.g. the title) follows the same days.
+// The days a list shows, of records dated `dates`: all time at first. Kept by the page when more
+// of it (e.g. the title) follows the same days. Until days are picked by hand, the range follows
+// the jump button's choice, so all time grows as records arrive (they load after the page opens).
 export type PeriodFilter = ReturnType<typeof usePeriodFilter>;
+const DEFAULT_JUMP: Jump = "all";
 export function usePeriodFilter(dates: string[]) {
   const ranges = jumpRanges(dates);
-  const [range, setRange] = useState<DayRange>(ranges.month);
+  // Days picked by hand; null while the range is the jump's.
+  const [picked, setPicked] = useState<DayRange | null>(null);
   // Where the jump button goes (see JumpButton).
-  const [jump, setJump] = useState<Jump>("month");
+  const [jump, setJump] = useState<Jump>(DEFAULT_JUMP);
+  const range = picked ?? ranges[jump];
   return {
     range,
-    setRange,
+    setRange: setPicked,
     // The ranges of the jump button, and picking one of them (which also goes there).
     ranges,
     jump,
     goTo: (to: Jump) => {
       setJump(to);
-      setRange(ranges[to]);
+      setPicked(null);
     },
     isAllTime: sameRange(range, ranges.all),
     // Whether a day is in the range.
     includes: (date: string) => range.from <= date && date <= range.to,
-    // Whether the days differ from how the list opens, and setting them back.
-    isFiltered: !sameRange(range, ranges.month) || jump !== "month",
+    // Whether the days differ from how the list opens (all time), and setting them back.
+    isFiltered: picked !== null || jump !== DEFAULT_JUMP,
     reset: () => {
-      setRange(ranges.month);
-      setJump("month");
+      setPicked(null);
+      setJump(DEFAULT_JUMP);
     },
   };
 }
@@ -126,8 +130,8 @@ export const toDate = (day: string) => {
 };
 
 // Goes to today, this month (up to today) or all time: the button goes to the one picked last
-// (this month at first), the arrow next to it picks another and goes there. Which one it is is
-// kept with the filters, so resetting them sets it back to this month.
+// (all time at first), the arrow next to it picks another and goes there. Which one it is is
+// kept with the filters, so resetting them sets it back to all time.
 function JumpButton({ period: { jump, goTo, ranges, range } }: { period: PeriodFilter }) {
   const { t } = useI18n();
   return (
