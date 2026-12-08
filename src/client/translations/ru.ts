@@ -391,6 +391,7 @@ export const ru: Record<TranslationKey, string> = {
   "period.today": "Сегодня",
   "period.jumpTo": "Перейти к сегодняшнему дню, этому месяцу или всему времени",
   "overview.title": "Движение денег за {period}",
+  "overview.accountBalance": "Баланс счёта на сегодня",
   "overview.titleAllTime": "Движение денег за всё время",
   "common.import": "Импорт",
   "common.edit": "Изменить",

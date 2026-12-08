@@ -1,4 +1,6 @@
+import { useQuery } from "@tanstack/react-query";
 import { Receipt } from "@gravity-ui/icons";
+import { queries } from "@client/queries";
 import { useI18n } from "@client/context/i18n";
 import { NoRecords } from "@client/components/NoRecords";
 import { useExpenses } from "@client/context/expenses";
@@ -6,16 +8,19 @@ import { GroupTotalsTable } from "@client/components/expenses/GroupTotalsTable";
 import { EntryRecords, FilterTitle, useEntryFilter } from "@client/components/expenses/EntryRecords";
 import { CurrencyNote, Section, Stat, StatGrid } from "@client/components/ui";
 import { summarizeEntries } from "@shared/expenses";
+import { formatCents } from "@client/utils/format";
 import { useMoney } from "@client/context/currency";
 
 // Read-only view of income and expenses, narrowed to some groups. A title says which period,
 // account, category and place the records card is filtered to, and the totals above it follow the same filters.
 export function Overview({ groupIds }: { groupIds: string[] }) {
   const { t } = useI18n();
-  const { groups, categories, entries, isLoading } = useExpenses();
+  const { groups, categories, entries, accounts, isLoading } = useExpenses();
   const { base, convert, formatBaseCents } = useMoney();
   const shown = entries.filter(e => groupIds.includes(e.groupId));
   const filter = useEntryFilter(shown);
+  // Balances change with every record, so the accounts are fetched afresh here.
+  useQuery({ ...queries.accounts, refetchOnMount: "always" });
   // Nothing recorded for these groups yet (once the data has arrived): say so instead of
   // showing empty tables and zero totals.
   if (!isLoading && shown.length === 0) {
@@ -24,6 +29,10 @@ export function Overview({ groupIds }: { groupIds: string[] }) {
   const summary = summarizeEntries(filter.records, convert, groupIds);
   // Totals are in the default currency; other currencies count at the current exchange rate.
   const otherCurrencies = filter.records.some(e => e.currency !== base);
+  // With one account picked, what it holds today (opening balance plus every record and transfer,
+  // see Account.balanceCents); only the admin gets balances.
+  const account = accounts.find(a => a.id === filter.account);
+  const balance = account?.balanceCents ?? null;
   const perGroup = groupIds.length > 1 && (
     <Section title={t("perGroup.title")}>
       <GroupTotalsTable summary={summary} groupIds={groupIds} groups={groups} />
@@ -34,10 +43,17 @@ export function Overview({ groupIds }: { groupIds: string[] }) {
     <>
       <FilterTitle filter={filter} />
       {otherCurrencies && base && <CurrencyNote base={base} unconverted={summary.unconverted} />}
-      <StatGrid>
+      <StatGrid four={balance !== null}>
         <Stat label={t("expenses.income")} value={formatBaseCents(summary.income)} tone="success" />
         <Stat label={t("expenses.expenses")} value={formatBaseCents(summary.expenses)} tone="danger" />
         <Stat label={t("expenses.net")} value={formatBaseCents(summary.net)} tone={summary.net < 0 ? "danger" : "accent"} />
+        {account && balance !== null && (
+          <Stat
+            label={t("overview.accountBalance")}
+            value={formatCents(balance, account.currency)}
+            tone={balance < 0 ? "danger" : undefined}
+          />
+        )}
       </StatGrid>
 
       {perGroup}

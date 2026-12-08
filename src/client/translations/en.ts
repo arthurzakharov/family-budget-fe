@@ -388,6 +388,7 @@ export const en = {
   "period.today": "Today",
   "period.jumpTo": "Go to today, this month or all time",
   "overview.title": "Money flow for {period}",
+  "overview.accountBalance": "Account balance today",
   "overview.titleAllTime": "Money flow for all time",
   "common.import": "Import",
   "common.edit": "Edit",

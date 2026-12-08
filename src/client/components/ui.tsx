@@ -356,8 +356,9 @@ export function Stat({ label, value, tone }: { label: ReactNode; value: ReactNod
   );
 }
 
-export function StatGrid({ children }: { children: ReactNode }) {
-  return <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{children}</div>;
+// Stat cards in a row: three on wide screens, or four when `four` (two on medium ones).
+export function StatGrid({ children, four = false }: { children: ReactNode; four?: boolean }) {
+  return <div className={`mb-6 grid gap-4 sm:grid-cols-2 ${four ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}>{children}</div>;
 }
 
 // Says which currency totals are in when other currencies are around, and how many records are
