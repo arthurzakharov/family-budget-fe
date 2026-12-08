@@ -24,8 +24,9 @@ type Props = {
 // which says which bank's layout it is and what it holds; Import then adds its rows under the
 // picked user, group and account. Rows imported before are left out. Rows that look like records
 // already there (same day, kind, place and amount; added by hand, say) are listed: those ticked as
-// separate payments are imported, the rest left out as duplicates. Top-ups (money from the
-// household's other accounts) become transfers from the account picked for them.
+// separate payments are imported, the rest left out as duplicates. Rows to or from the IBAN of
+// another of the household's accounts become transfers with it; top-ups (Revolut's, which name
+// no IBAN) become transfers from the account picked for them.
 // Shown inside a FormModal, which mounts it afresh each time it opens.
 export function ImportForm({ onImported }: Props) {
   const { t } = useI18n();
@@ -107,7 +108,8 @@ export function ImportForm({ onImported }: Props) {
 
   const info = file ? preview.data : undefined;
   const wrongCurrency = info && account && info.currencies.some(c => c !== account.currency);
-  const hasTransfers = (info?.transfers ?? 0) > 0;
+  // Only top-ups need their account picked; the backend finds the others by IBAN.
+  const hasTransfers = info?.topUps ?? false;
   const toggleKeep = (key: string, kept: boolean) =>
     setKeep(keys => (kept ? [...keys, key] : keys.filter(k => k !== key)));
 

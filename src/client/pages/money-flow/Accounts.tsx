@@ -72,6 +72,10 @@ export function Accounts() {
       ),
     }),
     column.accessor("currency", { header: t("currency.label"), enableSorting: true, sortFn: "text" }),
+    column.accessor("iban", {
+      header: t("accounts.iban"),
+      cell: ({ getValue }) => formatIban(getValue()) || "—",
+    }),
     column.display({
       id: "actions",
       header: " ",
@@ -138,10 +142,14 @@ export function Accounts() {
   );
 }
 
-type AccountJson = { name: string; kind?: MoneySource; currency?: CurrencyCode };
+type AccountJson = { name: string; currency?: CurrencyCode; iban: string };
 
-// Adds an account of `kind`, or renames `editing` when given.
-// Its currency is picked once, when it is added; renaming keeps it.
+// An IBAN in groups of four, as people read it: DE89 3704 0044 …; "" for none.
+const formatIban = (iban: string | null) => iban?.replace(/(.{4})(?=.)/g, "$1 ") ?? "";
+
+// Adds an account of `kind`, or edits `editing` when given.
+// Its currency is picked once, when it is added; editing keeps it. A bank account may keep its
+// IBAN, so statement rows to or from it are imported as transfers with it.
 function AccountForm({
   kind,
   editing,
@@ -157,12 +165,16 @@ function AccountForm({
   const save = useSaveMutation(queries.accounts, (json: AccountJson) =>
     request(
       editing
-        ? api.expenses.accounts[":id"].$put({ param: { id: editing.id }, json: { name: json.name } })
-        : api.expenses.accounts.$post({ json: { name: json.name, kind, currency: json.currency } }),
+        ? api.expenses.accounts[":id"].$put({ param: { id: editing.id }, json: { name: json.name, iban: json.iban } })
+        : api.expenses.accounts.$post({ json: { name: json.name, kind, currency: json.currency, iban: json.iban } }),
     ),
   );
   const form = useAppForm({
-    defaultValues: { name: editing?.name ?? "", currency: editing?.currency ?? settings.default ?? currencies[0] },
+    defaultValues: {
+      name: editing?.name ?? "",
+      currency: editing?.currency ?? settings.default ?? currencies[0],
+      iban: formatIban(editing?.iban ?? null),
+    },
     onSubmit: async ({ value }) => {
       let saved;
       try {
@@ -195,6 +207,22 @@ function AccountForm({
               />
             )}
           </form.AppField>
+        )}
+        {kind === "bank" && (
+          <>
+            <form.AppField name="iban">
+              {field => (
+                <field.TextField
+                  label={t("accounts.iban")}
+                  type="text"
+                  maxLength={42}
+                  autoComplete="off"
+                  placeholder="DE00 0000 0000 0000 0000 00"
+                />
+              )}
+            </form.AppField>
+            <p className="text-sm text-muted">{t("accounts.ibanHint")}</p>
+          </>
         )}
       </form.ModalForm>
     </form.AppForm>
