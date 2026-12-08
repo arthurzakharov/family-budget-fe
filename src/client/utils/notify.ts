@@ -7,4 +7,6 @@ export const notify = {
   created: (title: string, description?: string) => toast.success(title, { description }),
   updated: (title: string, description?: string) => toast(title, { variant: "accent", description }),
   deleted: (title: string, description?: string) => toast.danger(title, { description }),
+  // Something that did not work out, e.g. an icon the server refused after the account was saved.
+  failed: (title: string, description?: string) => toast.danger(title, { description }),
 };

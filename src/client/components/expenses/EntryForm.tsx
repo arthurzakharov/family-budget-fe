@@ -6,13 +6,13 @@ import { useCurrentUser } from "@client/context/auth";
 import {
   findPlace,
   suggestedCategory,
-  useAccountLabel,
   useCategoryName,
   useExpenses,
   usePlaceName,
 } from "@client/context/expenses";
 import { nowTimeText, todayText, useAppForm, type ToggleOption } from "@client/components/form";
 import { useEffect, useRef, type ReactNode } from "react";
+import { useAccountOptions } from "@client/components/AccountIcon";
 import { UserSelect } from "@client/components/UserSelect";
 import { defaultGroup, GroupSelect } from "@client/components/GroupSelect";
 import { MAX_NOTE_LENGTH, MAX_PLACE_LENGTH, moneySources } from "@shared/expenses";
@@ -216,7 +216,7 @@ type SelectFieldApi = {
     label: string;
     isRequired?: boolean;
     placeholder?: string;
-    options: { id: string; label: string }[];
+    options: { id: string; label: ReactNode; text?: string }[];
   }) => ReactNode;
 };
 
@@ -227,14 +227,14 @@ export const firstAccount = (accounts: Account[], kind: MoneySource) => accounts
 export function AccountField({ field, kind }: { field: SelectFieldApi; kind: MoneySource }) {
   const { t } = useI18n();
   const { accounts } = useExpenses();
-  const accountLabel = useAccountLabel();
+  const accountOptions = useAccountOptions();
   const options = accounts.filter(a => a.kind === kind);
   return (
     <field.SelectField
       label={t(`accounts.label.${kind}`)}
       isRequired
       placeholder={t(options.length > 0 ? "accounts.select" : `accounts.noneYet.${kind}`)}
-      options={options.map(a => ({ id: a.id, label: accountLabel(a) }))}
+      options={accountOptions(options)}
     />
   );
 }

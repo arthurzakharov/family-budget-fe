@@ -7,6 +7,7 @@ import { hasSeveralGroups } from "@client/utils/access";
 import { addedBy, formatCents, nameOf } from "@client/utils/format";
 import { editingRow, Money, RowActions } from "@client/components/ui";
 import { RecordTable, recordColumns } from "@client/components/RecordTable";
+import { AccountName } from "@client/components/AccountIcon";
 import { signedEntry } from "@shared/expenses";
 import type { ExpenseEntry } from "@arthurzakharov/family-budget-be-client";
 
@@ -86,6 +87,7 @@ export function EntryTable({ entries, emptyText, onEdit, onDelete, editingId, is
         header: t("source.label"),
         enableSorting: true,
         sortFn: "text",
+        cell: ({ row }) => <AccountName accountId={row.original.accountId} />,
       }),
       ...(editable
         ? [

@@ -204,11 +204,19 @@ function DayField({ label, value, onChange }: { label: string; value: string; on
   );
 }
 
-export type Option = { id: string; label: string };
+// `icon` (e.g. an account's) goes before the label in the list; the field itself shows the label.
+export type Option = { id: string; label: string; icon?: ReactNode };
 
 const optionItem = (o: Option) => (
   <ListBox.Item key={o.id} id={o.id} textValue={o.label}>
-    {o.label}
+    {o.icon ? (
+      <span className="inline-flex items-center gap-1.5">
+        {o.icon}
+        {o.label}
+      </span>
+    ) : (
+      o.label
+    )}
     <ListBox.ItemIndicator />
   </ListBox.Item>
 );

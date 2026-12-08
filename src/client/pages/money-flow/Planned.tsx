@@ -1,3 +1,4 @@
+import { AccountName } from "@client/components/AccountIcon";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button, Chip } from "@heroui/react";
@@ -111,7 +112,11 @@ export function Planned() {
           </div>
         ),
       }),
-      column.accessor(p => sourceName(p), { id: "source", header: t("source.label") }),
+      column.accessor(p => sourceName(p), {
+        id: "source",
+        header: t("source.label"),
+        cell: ({ row }) => <AccountName accountId={row.original.accountId} />,
+      }),
       column.accessor(p => t(`planned.interval.${p.intervalMonths}`), { id: "repeats", header: t("planned.repeats") }),
       column.accessor("startDate", {
         header: t("planned.startDate"),

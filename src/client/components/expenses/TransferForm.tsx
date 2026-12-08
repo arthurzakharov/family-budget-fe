@@ -2,7 +2,8 @@ import { api, errorCode, request, toCents } from "@client/api";
 import { queries, useSaveMutation } from "@client/queries";
 import { useI18n } from "@client/context/i18n";
 import { useCurrentUser } from "@client/context/auth";
-import { useAccountLabel, useExpenses } from "@client/context/expenses";
+import { useExpenses } from "@client/context/expenses";
+import { useAccountOptions } from "@client/components/AccountIcon";
 import { useStore } from "@tanstack/react-form";
 import { CurrencyField, firstAccount } from "@client/components/expenses/EntryForm";
 import { todayText, useAppForm } from "@client/components/form";
@@ -82,12 +83,15 @@ export function TransferForm({ editing, onSaved }: Props) {
   });
   // Who the record goes under ("Added by"); its groups are the ones to pick from.
   const ownerId = useStore(form.store, state => state.values.userId);
-  const accountLabel = useAccountLabel();
+  const accountOptions = useAccountOptions();
   const withAccount = useStore(form.store, state => hasAccount(state.values));
   // Banks first, then cash, then crypto and the deposit.
   const options = [
-    ...accounts.filter(a => a.kind === "bank").map(a => ({ id: a.id, label: accountLabel(a) })),
-    ...accounts.filter(a => a.kind === "cash").map(a => ({ id: a.id, label: `${t("source.cash")}: ${accountLabel(a)}` })),
+    ...accountOptions(accounts.filter(a => a.kind === "bank")),
+    ...accountOptions(
+      accounts.filter(a => a.kind === "cash"),
+      `${t("source.cash")}: `,
+    ),
     ...others.map(side => ({ id: side, label: t(`transferSide.${side}`) })),
   ];
 

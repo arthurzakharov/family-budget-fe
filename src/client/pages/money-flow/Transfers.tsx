@@ -26,6 +26,7 @@ import {
   type PeriodFilter,
 } from "@client/components/PeriodFilter";
 import { useAccountsNeeded } from "@client/components/expenses/AccountsNeeded";
+import { AccountIcon, AccountName } from "@client/components/AccountIcon";
 import { useConfirmDelete } from "@client/components/ConfirmDelete";
 import type { Transfer, TransferSide } from "@arthurzakharov/family-budget-be-client";
 
@@ -140,11 +141,11 @@ export function Transfers() {
         enableSorting: true,
         sortFn: "text",
         meta: { isRowHeader: true },
-        cell: ({ row }) => (
-          <span className="flex items-center gap-1 whitespace-nowrap">
-            {fromName(row.original)}
-            <ArrowRight className="size-3.5 text-muted" />
-            {toName(row.original)}
+        cell: ({ row: { original: tr } }) => (
+          <span className="flex items-center gap-1.5 whitespace-nowrap">
+            <SideName side={tr.fromSide} accountId={tr.fromAccountId} />
+            <ArrowRight className="size-3.5 shrink-0 text-muted" />
+            <SideName side={tr.toSide} accountId={tr.toAccountId} />
           </span>
         ),
       }),
@@ -180,8 +181,8 @@ export function Transfers() {
     );
     const items: [string, ReactNode][] = [
       [t("transfers.executedAt"), day],
-      [t("transfers.from"), fromName(tr)],
-      [t("transfers.to"), toName(tr)],
+      [t("transfers.from"), <SideName side={tr.fromSide} accountId={tr.fromAccountId} />],
+      [t("transfers.to"), <SideName side={tr.toSide} accountId={tr.toAccountId} />],
       [t("common.addedBy"), addedBy(members, tr.userId, t)],
       ...(showGroup ? [[t("transactions.group"), nameOf(groups, tr.groupId)] as [string, ReactNode]] : []),
       ...(tr.note ? [[t("expenses.note"), tr.note] as [string, ReactNode]] : []),
@@ -261,10 +262,18 @@ function SideFilter({
   const accountLabel = useAccountLabel();
   const options = [
     { id: ALL, label: allLabel },
-    ...accounts.toSorted((a, b) => a.name.localeCompare(b.name)).map(a => ({ id: a.id, label: accountLabel(a) })),
+    ...accounts
+      .toSorted((a, b) => a.name.localeCompare(b.name))
+      .map(a => ({ id: a.id, label: accountLabel(a), icon: <AccountIcon account={a} /> })),
     ...(["crypto", "deposit"] as const).map(side => ({ id: side, label: t(`transferSide.${side}`) })),
   ];
   // An account that has since been deleted shows every side again.
   const selected = options.some(o => o.id === value) ? value : ALL;
   return <SearchPicker label={label} value={selected} options={options} onChange={onChange} />;
+}
+
+// One side of a transfer: a bank or cash account (icon, then name), crypto or the deposit.
+function SideName({ side, accountId }: { side: TransferSide; accountId: string | null }) {
+  const { t } = useI18n();
+  return accountId === null ? <>{t(`transferSide.${side}`)}</> : <AccountName accountId={accountId} />;
 }

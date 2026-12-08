@@ -1,3 +1,4 @@
+import { AccountName } from "@client/components/AccountIcon";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button, Chip } from "@heroui/react";
@@ -6,7 +7,7 @@ import { api, errorCode, request, toCents } from "@client/api";
 import { none, queries, useSaveMutation } from "@client/queries";
 import { useI18n } from "@client/context/i18n";
 import { useCurrentUser } from "@client/context/auth";
-import { useCategoryName, useExpenses, useSourceName } from "@client/context/expenses";
+import { useCategoryName, useExpenses } from "@client/context/expenses";
 import { hasSeveralGroups } from "@client/utils/access";
 import { formatCents, nameOf } from "@client/utils/format";
 import { notify } from "@client/utils/notify";
@@ -76,7 +77,6 @@ function NotificationRow({ entry, onClose, isClosing }: { entry: ExpenseEntry; o
   const me = useCurrentUser();
   const { groups, categories } = useExpenses();
   const categoryName = useCategoryName();
-  const sourceName = useSourceName();
   const [amount, setAmount] = useState(String(entry.amountCents / 100));
   const confirm = useSaveMutation(queries.expenseEntries, (amountCents: number) =>
     request(api.expenses.entries[":id"].confirm.$put({ param: { id: entry.id }, json: { amountCents } })),
@@ -107,7 +107,7 @@ function NotificationRow({ entry, onClose, isClosing }: { entry: ExpenseEntry; o
           )}
         </div>
         <div className="text-sm text-muted">
-          {entry.date} · {t(income ? "type.income" : "type.expense")} · {sourceName(entry)}
+          {entry.date} · {t(income ? "type.income" : "type.expense")} · <AccountName accountId={entry.accountId} />
           {hasSeveralGroups(me) && ` · ${nameOf(groups, entry.groupId)}`}
         </div>
         <Message error={errorCode(confirm.error)} />

@@ -6,7 +6,8 @@ import { api, errorCode, request } from "@client/api";
 import { queries } from "@client/queries";
 import { useI18n } from "@client/context/i18n";
 import { useCurrentUser } from "@client/context/auth";
-import { useAccountLabel, useExpenses } from "@client/context/expenses";
+import { useExpenses } from "@client/context/expenses";
+import { useAccountOptions } from "@client/components/AccountIcon";
 import { useAppForm } from "@client/components/form";
 import { CheckboxField, Field, Message, SelectField } from "@client/components/ui";
 import { addedBy, formatCents } from "@client/utils/format";
@@ -33,7 +34,7 @@ export function ImportForm({ onImported }: Props) {
   const me = useCurrentUser();
   const qc = useQueryClient();
   const { groups, members, accounts } = useExpenses();
-  const accountLabel = useAccountLabel();
+  const accountOptions = useAccountOptions();
   const [file, setFile] = useState<File | null>(null);
   // Where top-ups come from; "" until picked (only asked when the statement has some).
   const [transferAccountId, setTransferAccountId] = useState("");
@@ -152,7 +153,7 @@ export function ImportForm({ onImported }: Props) {
             placeholder={t(others.length > 0 ? "accounts.select" : "import.noTransferAccount")}
             value={otherAccountId}
             onChange={setTransferAccountId}
-            options={others.map(a => ({ id: a.id, label: accountLabel(a) }))}
+            options={accountOptions(others)}
           />
         )}
       </form.ModalForm>

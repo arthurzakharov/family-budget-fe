@@ -4,6 +4,7 @@ import { useAccountLabel, useCategoryName, useExpenses, usePlaceName } from "@cl
 import { Section } from "@client/components/ui";
 import { ALL, FilterBar, ListTitle, SearchPicker, usePeriodFilter, usePeriodText } from "@client/components/PeriodFilter";
 import { EntryTable } from "@client/components/expenses/EntryTable";
+import { AccountIcon } from "@client/components/AccountIcon";
 import { dayRange, periodRecords } from "@shared/expenses";
 import type { ExpenseEntry } from "@arthurzakharov/family-budget-be-client";
 
@@ -124,7 +125,9 @@ function AccountFilter({ value, onChange }: { value: string; onChange: (account:
   const label = useAccountLabel();
   const options = [
     { id: ALL, label: t("accounts.all") },
-    ...[...accounts].sort((a, b) => a.name.localeCompare(b.name)).map(a => ({ id: a.id, label: label(a) })),
+    ...[...accounts]
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .map(a => ({ id: a.id, label: label(a), icon: <AccountIcon account={a} /> })),
   ];
   // An account that has since been deleted shows every account again.
   const selected = options.some(o => o.id === value) ? value : ALL;
