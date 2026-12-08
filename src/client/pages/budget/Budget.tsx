@@ -13,7 +13,8 @@ import { visibleGroups } from "@client/utils/access";
 import { formatCents } from "@client/utils/format";
 import { useMoney } from "@client/context/currency";
 import { notify } from "@client/utils/notify";
-import { Field, Message, Money, PageHeader, Section, SelectField, Stat, StatGrid } from "@client/components/ui";
+import { Field, Message, Money, PageHeader, SelectField, Stat, StatGrid } from "@client/components/ui";
+import { TitledSection } from "@client/components/PeriodFilter";
 import { addMonths, firstDay, goalFor, lastDay, monthBudget, monthOf } from "@shared/budget";
 import { kindOf } from "@shared/expenses";
 import { canEdit } from "@shared/roles";
@@ -100,10 +101,10 @@ export function Budget() {
             />
           </StatGrid>
 
-          <Section
-            title={t("budget.free")}
-            description={budget.daysLeft > 0 ? t("budget.daysLeft", { days: budget.daysLeft }) : t("budget.monthOver")}
-          >
+          <TitledSection title={t("budget.free")}>
+            <p className="mb-4 text-sm text-muted">
+              {budget.daysLeft > 0 ? t("budget.daysLeft", { days: budget.daysLeft }) : t("budget.monthOver")}
+            </p>
             {budget.free < 0 && <Message error="budget.overGoal" />}
             {budget.perDay !== null && (
               <StatGrid>
@@ -114,7 +115,7 @@ export function Budget() {
             {canEdit(me) && groupId && (
               <GoalForm key={`${groupId}-${month}`} groupId={groupId} month={month} goals={goals.data ?? none} />
             )}
-          </Section>
+          </TitledSection>
 
           <UpcomingList month={month} groupId={groupId} />
         </>
@@ -186,7 +187,7 @@ function UpcomingList({ month, groupId }: { month: string; groupId: string }) {
   const list = (upcoming.data ?? none).filter(u => u.groupId === groupId);
 
   return (
-    <Section title={t("budget.upcoming")}>
+    <TitledSection title={t("budget.upcoming")}>
       {list.length === 0 ? (
         <p className="text-muted">{t("budget.noUpcoming")}</p>
       ) : (
@@ -208,6 +209,6 @@ function UpcomingList({ month, groupId }: { month: string; groupId: string }) {
           })}
         </ul>
       )}
-    </Section>
+    </TitledSection>
   );
 }
