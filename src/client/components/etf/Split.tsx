@@ -1,5 +1,5 @@
-import { Fragment, useMemo } from "react";
-import { Plus, TrashBin } from "@gravity-ui/icons";
+import { Fragment, useMemo, useState } from "react";
+import { Plus } from "@gravity-ui/icons";
 import { Button } from "@heroui/react";
 import { useStore } from "@tanstack/react-form";
 import { api, errorCode, request } from "@client/api";
@@ -9,7 +9,7 @@ import { useI18n } from "@client/context/i18n";
 import { useEtf } from "@client/context/etf";
 import { notify } from "@client/utils/notify";
 import { useAppForm } from "@client/components/form";
-import { Money } from "@client/components/ui";
+import { Money, RowActions } from "@client/components/ui";
 import { RecordTable, recordColumns } from "@client/components/RecordTable";
 import { signedAmount } from "@shared/transactions";
 import { parsePositive, percentOf, splitCents, type SplitMode } from "@shared/etf-split";
@@ -32,8 +32,8 @@ const currencySymbol = (currency: string, language: string) =>
 const partsOf = (allocations: EtfAllocation[], transferId: string) =>
   allocations.filter(a => a.transferId === transferId);
 
-// One part as typed: a fund, its amount or share (see SplitMode) and the units, if known. `key`
-// keeps React's rows apart while parts are added and taken away.
+// One part as typed: a fund and its amount or share (see SplitMode). `units` are the ones saved
+// with it before, kept while its fund stays (they value the fund); `key` keeps React's rows apart.
 type PartRow = { key: string; etfId: string; mode: SplitMode; value: string; units: string };
 
 const newRow = (over: Partial<PartRow> = {}): PartRow => ({
@@ -45,14 +45,20 @@ const newRow = (over: Partial<PartRow> = {}): PartRow => ({
   ...over,
 });
 
-// Splits a transfer to or from ETFs among the funds, one fund at a time: "+" adds a part, which
-// takes a fund, an amount or a share of the transfer, and the units. Together the parts are at
-// most the transfer's amount; what is left stays not split, shown as an amount and a share.
-// Shown inside a FormModal.
+// The part being added or edited.
+type Draft = { etfId: string; mode: SplitMode; value: string };
+const emptyDraft: Draft = { etfId: "", mode: "amount", value: "" };
+
+// Splits a transfer to or from ETFs among the funds, one fund at a time. "Add fund" opens a part
+// to fill in: a fund, € or %, and the amount or share. Done, it is listed as a fund with its
+// amount and share, to edit or delete. Together the parts are at most the transfer's amount;
+// what is left stays not split. Shown inside a FormModal.
 export function SplitForm({ transaction, onDone }: { transaction: SavingsTransaction; onDone: () => void }) {
   const { t, language } = useI18n();
   const { funds, allocations, formatEtf } = useEtf();
   const total = transaction.amountCents;
+  // Which part is open: a new one, the row at that index, or none.
+  const [editing, setEditing] = useState<"new" | number | null>(null);
   // The server answers with the transfer's new parts; the other transfers' stay as cached.
   const qc = useQueryClient();
   const save = useMutation({
@@ -83,18 +89,17 @@ export function SplitForm({ transaction, onDone }: { transaction: SavingsTransac
           units: p.units == null ? "" : String(p.units),
         }),
       ),
+      draft: emptyDraft,
     },
     onSubmit: async ({ value }) => {
       const cents = splitCents(value.rows, total);
-      const parts = value.rows
-        .map((r, i) => ({
-          etfId: r.etfId,
-          amountCents: cents[i]!,
-          units: parsePositive(r.units),
-          // Kept so the part opens as a share again.
-          percent: r.mode === "percent" ? parsePositive(r.value) : null,
-        }))
-        .filter(p => p.etfId !== "" && p.amountCents > 0);
+      const parts = value.rows.map((r, i) => ({
+        etfId: r.etfId,
+        amountCents: cents[i]!,
+        units: parsePositive(r.units),
+        // Kept so the part opens as a share again.
+        percent: r.mode === "percent" ? parsePositive(r.value) : null,
+      }));
       try {
         await save.mutateAsync({ parts });
       } catch {
@@ -105,90 +110,141 @@ export function SplitForm({ transaction, onDone }: { transaction: SavingsTransac
     },
   });
   const rows = useStore(form.store, state => state.values.rows);
-  const cents = splitCents(rows, total);
+  const draft = useStore(form.store, state => state.values.draft);
+  // The parts as they would be with the open one in its place.
+  const shown: Draft[] =
+    editing === null ? rows : editing === "new" ? [...rows, draft] : rows.map((r, i) => (i === editing ? draft : r));
+  const cents = splitCents(shown, total);
   const left = total - cents.reduce((sum, c) => sum + c, 0);
-  // A part with an amount needs its fund.
-  const incomplete = rows.some((r, i) => r.etfId === "" && cents[i]! > 0);
-  const symbol = currencySymbol(transaction.currency, language);
-  const modes = [
-    { id: "amount", label: symbol },
-    { id: "percent", label: "%" },
-  ];
+  const draftValue = parsePositive(draft.value);
+  const draftReady = draft.etfId !== "" && draftValue !== null && (draft.mode === "amount" || draftValue <= 100);
   const both = (c: number) => `${formatEtf(c)} · ${formatPercent(percentOf(c, total), language)}`;
+  const fundName = (id: string) => funds.find(f => f.id === id)?.name ?? "?";
+
+  const open = (at: "new" | number) => {
+    const row = at === "new" ? emptyDraft : rows[at]!;
+    form.setFieldValue("draft", { etfId: row.etfId, mode: row.mode, value: row.value });
+    setEditing(at);
+  };
+  const done = () => {
+    if (editing === "new") form.pushFieldValue("rows", newRow(draft));
+    else if (editing !== null) {
+      const row = rows[editing]!;
+      form.replaceFieldValue("rows", editing, {
+        ...row,
+        ...draft,
+        // Units belong to the fund they were saved with.
+        units: row.etfId === draft.etfId ? row.units : "",
+      });
+    }
+    setEditing(null);
+  };
+  const remove = (i: number) => {
+    void form.removeFieldValue("rows", i);
+    if (editing === i) setEditing(null);
+    else if (typeof editing === "number" && editing > i) setEditing(editing - 1);
+  };
+
+  // The open part: its fund (each fund once), € or %, and the amount or share.
+  const editor = (at: number) => {
+    const taken = new Set(rows.filter((_, j) => j !== editing).map(r => r.etfId));
+    const options = funds
+      .filter(f => !taken.has(f.id))
+      .map(f => ({ id: f.id, label: `${f.name} · ${f.isin}`, text: f.name }));
+    return (
+      <fieldset key="editor" className="flex flex-col gap-3 rounded-xl border border-border p-3">
+        <legend className="sr-only">{t(editing === "new" ? "etf.addPart" : "etf.editPart")}</legend>
+        <form.AppField name="draft.etfId">
+          {field => <field.SelectField label={t("etf.fund")} options={options} placeholder={t("etf.pickFund")} />}
+        </form.AppField>
+        <div className="grid grid-cols-2 items-end gap-3">
+          <form.AppField name="draft.mode">
+            {field => (
+              <field.ToggleField
+                label={t("etf.splitBy")}
+                options={[
+                  { id: "amount", label: currencySymbol(transaction.currency, language), tone: "accent" },
+                  { id: "percent", label: "%", tone: "accent" },
+                ]}
+              />
+            )}
+          </form.AppField>
+          <form.AppField name="draft.value">
+            {field => (
+              <field.TextField
+                label={draft.mode === "percent" ? t("etf.share") : t("etf.amount")}
+                type="number"
+                min="0"
+                max={draft.mode === "percent" ? "100" : undefined}
+                step={draft.mode === "percent" ? "any" : "0.01"}
+                placeholder="0"
+              />
+            )}
+          </form.AppField>
+        </div>
+        {cents[at]! > 0 && <p className="text-sm text-muted tabular-nums">= {both(cents[at]!)}</p>}
+        <div className="flex justify-end gap-2">
+          <Button variant="secondary" size="sm" onPress={() => setEditing(null)}>
+            {t("common.cancel")}
+          </Button>
+          <Button size="sm" isDisabled={!draftReady} onPress={done}>
+            {t("etf.partDone")}
+          </Button>
+        </div>
+      </fieldset>
+    );
+  };
 
   return (
     <form.AppForm>
       <form.ModalForm
         error={errorCode(save.error)}
         submitLabel={t("common.saveChanges")}
-        isDisabled={left < 0 || incomplete}
+        isDisabled={left < 0 || editing !== null}
       >
         <p className="text-sm">
           {transaction.date} · {formatEtf(total)}
         </p>
-        {funds.length === 0 ? (
-          <p className="text-sm text-muted">{t("etf.noFunds")}</p>
-        ) : (
-          <p className="text-sm text-muted">{t("etf.unitsHint")}</p>
+        {funds.length === 0 && <p className="text-sm text-muted">{t("etf.noFunds")}</p>}
+        {rows.length > 0 && (
+          <ul className="flex flex-col divide-y divide-border">
+            {rows.map((row, i) =>
+              editing === i ? (
+                <li key={row.key} className="py-2">
+                  {editor(i)}
+                </li>
+              ) : (
+                <li key={row.key} className="flex items-center gap-3 py-2">
+                  <span className="min-w-0 flex-1 truncate font-medium">{fundName(row.etfId)}</span>
+                  <span className="tabular-nums">{formatEtf(cents[i]!)}</span>
+                  <span className="w-16 text-right text-muted tabular-nums">
+                    {formatPercent(percentOf(cents[i]!, total), language)}
+                  </span>
+                  <RowActions
+                    onEdit={editing === null ? () => open(i) : undefined}
+                    onDelete={() => remove(i)}
+                  />
+                </li>
+              ),
+            )}
+          </ul>
         )}
-        {rows.map((row, i) => {
-          // Each fund once: the others' funds are not offered.
-          const taken = new Set(rows.filter((_, j) => j !== i).map(r => r.etfId));
-          const options = funds
-            .filter(f => !taken.has(f.id))
-            .map(f => ({ id: f.id, label: `${f.name} · ${f.isin}`, text: f.name }));
-          return (
-            <fieldset key={row.key} className="flex flex-col gap-3 rounded-xl border border-border p-3">
-              <legend className="sr-only">{t("etf.part", { n: i + 1 })}</legend>
-              <div className="flex items-end gap-2">
-                <form.AppField name={`rows[${i}].etfId`}>
-                  {field => <field.SelectField label={t("etf.fund")} options={options} placeholder={t("etf.pickFund")} />}
-                </form.AppField>
-                <Button
-                  isIconOnly
-                  variant="ghost"
-                  aria-label={t("etf.removePart")}
-                  onPress={() => form.removeFieldValue("rows", i)}
-                >
-                  <TrashBin />
-                </Button>
-              </div>
-              <div className="grid grid-cols-[5rem_1fr_1fr] gap-3">
-                <form.AppField name={`rows[${i}].mode`}>
-                  {field => <field.SelectField label={`${symbol} / %`} options={modes} />}
-                </form.AppField>
-                <form.AppField name={`rows[${i}].value`}>
-                  {field => (
-                    <field.TextField
-                      label={row.mode === "percent" ? t("etf.share") : t("etf.amount")}
-                      type="number"
-                      min="0"
-                      max={row.mode === "percent" ? "100" : undefined}
-                      step={row.mode === "percent" ? "any" : "0.01"}
-                      placeholder="0"
-                    />
-                  )}
-                </form.AppField>
-                <form.AppField name={`rows[${i}].units`}>
-                  {field => <field.TextField label={t("etf.units")} type="number" min="0" step="any" placeholder="—" />}
-                </form.AppField>
-              </div>
-              {cents[i]! > 0 && <p className="text-sm text-muted tabular-nums">= {both(cents[i]!)}</p>}
-            </fieldset>
-          );
-        })}
-        <Button
-          variant="secondary"
-          className="self-start"
-          isDisabled={rows.length >= funds.length}
-          onPress={() => form.pushFieldValue("rows", newRow())}
-        >
-          <Plus />
-          {t("etf.addPart")}
-        </Button>
+        {editing === "new" && editor(rows.length)}
+        {editing === null && (
+          <Button
+            variant="secondary"
+            className="self-start"
+            isDisabled={rows.length >= funds.length}
+            onPress={() => open("new")}
+          >
+            <Plus />
+            {t("etf.addPart")}
+          </Button>
+        )}
         <p className={`text-sm tabular-nums ${left < 0 ? "text-danger" : "text-muted"}`}>
           {left < 0 ? t("etf.splitTooMuch", { amount: both(-left) }) : t("etf.notSplit", { amount: both(left) })}
         </p>
+        {editing !== null && <p className="text-sm text-muted">{t("etf.finishPart")}</p>}
       </form.ModalForm>
     </form.AppForm>
   );
@@ -202,24 +258,17 @@ export function useSplitDetails() {
   return (tx: SavingsTransaction) => {
     const parts = partsOf(allocations, tx.transferId);
     const left = tx.amountCents - parts.reduce((sum, p) => sum + p.amountCents, 0);
-    const rows: [string, number, number | null][] = [
-      ...parts.map((p): [string, number, number | null] => [
-        funds.find(f => f.id === p.etfId)?.name ?? "?",
-        p.amountCents,
-        p.units,
-      ]),
-      ...(left > 0 ? [[t("etf.notSplitLabel"), left, null] as [string, number, null]] : []),
+    const rows: [string, number][] = [
+      ...parts.map((p): [string, number] => [funds.find(f => f.id === p.etfId)?.name ?? "?", p.amountCents]),
+      ...(left > 0 ? [[t("etf.notSplitLabel"), left] as [string, number]] : []),
     ];
     return (
-      <dl className="grid grid-cols-[max-content_max-content_max-content_1fr] gap-x-6 gap-y-1 py-1 text-sm whitespace-normal">
-        {rows.map(([name, cents, units]) => (
+      <dl className="grid grid-cols-[max-content_max-content_1fr] gap-x-6 gap-y-1 py-1 text-sm whitespace-normal">
+        {rows.map(([name, cents]) => (
           <Fragment key={name}>
             <dt className={name === t("etf.notSplitLabel") ? "text-muted" : undefined}>{name}</dt>
             <dd className="tabular-nums">{formatEtf(cents)}</dd>
             <dd className="text-muted tabular-nums">{formatPercent(percentOf(cents, tx.amountCents), language)}</dd>
-            <dd className="text-muted tabular-nums">
-              {units !== null && t("etf.unitsCount", { units: formatUnits(units, language) })}
-            </dd>
           </Fragment>
         ))}
       </dl>
