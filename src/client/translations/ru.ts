@@ -172,6 +172,8 @@ export const ru: Record<TranslationKey, string> = {
   "import.outside": "Внешний мир (доход или расход)",
   "import.outsideAt": "{place} (доход или расход)",
   "import.undecided": "Ещё нужно решить строк: {count}, они подсвечены ниже",
+  "import.rowReady": "Готово к импорту",
+  "import.rowNeeds": "Нужно решение",
   "errors.importKeep": "Не удалось прочитать отмеченные операции",
   "errors.duplicateEntry":
     "Такая запись уже есть: та же дата, тип, место и сумма. Если это отдельная операция, нажмите «Добавить всё равно».",

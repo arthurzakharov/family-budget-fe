@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Chip } from "@heroui/react";
+import { CircleCheckFill, TriangleExclamationFill } from "@gravity-ui/icons";
 import { api, ApiError, errorCode, request } from "@client/api";
 import { none, queries, TRANSACTION_DEPENDENTS } from "@client/queries";
 import { useI18n } from "@client/context/i18n";
@@ -334,7 +335,9 @@ function RowCard({
   const told = row.toldAccountId ? accounts.find(a => a.id === row.toldAccountId) : undefined;
 
   return (
-    <li className={`flex flex-col gap-3 rounded-xl border border-border p-4 text-sm ${isUndecided ? "bg-warning-soft/40" : ""}`}>
+    <li
+      className={`flex flex-col gap-3 rounded-xl border p-4 text-sm ${isUndecided ? "border-warning bg-warning-soft/40" : "border-border"}`}
+    >
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <span className="text-muted">{row.date}</span>
         <span className={income ? "text-success" : "text-danger"}>
@@ -343,6 +346,14 @@ function RowCard({
         </span>
         <span className="font-bold">{row.place || "—"}</span>
         {row.pending && <PendingChip />}
+        {/* Whether everything the row needs is decided: a check, or a warning while something is missing. */}
+        <span className="ml-auto">
+          {isUndecided ? (
+            <TriangleExclamationFill className="size-4 text-warning" aria-label={t("import.rowNeeds")} />
+          ) : (
+            <CircleCheckFill className="size-4 text-success" aria-label={t("import.rowReady")} />
+          )}
+        </span>
       </div>
       {row.details && row.details !== row.place && <p className="text-muted">{row.details}</p>}
 

@@ -169,6 +169,8 @@ export const en = {
   "import.outside": "Outside (income or expense)",
   "import.outsideAt": "{place} (income or expense)",
   "import.undecided": "{count} rows still need deciding: they are highlighted below",
+  "import.rowReady": "Ready to import",
+  "import.rowNeeds": "Needs a decision",
   "errors.importKeep": "The ticked rows could not be read",
   "errors.duplicateEntry":
     "Such a record is there already: same day, kind, place and amount. If this is a separate payment, press “Add anyway”.",
