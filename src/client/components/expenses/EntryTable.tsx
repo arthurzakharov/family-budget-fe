@@ -51,14 +51,14 @@ export function EntryTable({ entries, emptyText, onEdit, onDelete, editingId, is
         cell: ({ row, getValue }) => (
           <div className="flex flex-wrap items-center gap-1">
             {row.original.categoryId === null ? (
-              <Chip size="sm" color="warning" variant="soft">
+              <Chip size="sm" color="warning" variant="soft" className="whitespace-nowrap">
                 {getValue()}
               </Chip>
             ) : (
               getValue()
             )}
             {row.original.needsConfirmation && (
-              <Chip size="sm" color="warning" variant="soft">
+              <Chip size="sm" color="warning" variant="soft" className="whitespace-nowrap">
                 {t("expenses.unconfirmed")}
               </Chip>
             )}
