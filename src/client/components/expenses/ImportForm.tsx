@@ -233,7 +233,7 @@ export function ImportForm({ onImported }: Props) {
         )}
 
         {info && rows.length > 0 && (
-          <ul className="col-span-full flex flex-col divide-y divide-border rounded-lg border border-border">
+          <ul className="col-span-full flex flex-col gap-3">
             {rows.map(row => (
               <RowCard
                 key={row.key}
@@ -334,7 +334,7 @@ function RowCard({
   const told = row.toldAccountId ? accounts.find(a => a.id === row.toldAccountId) : undefined;
 
   return (
-    <li className={`flex flex-col gap-3 p-4 text-sm ${isUndecided ? "bg-warning-soft/40" : ""}`}>
+    <li className={`flex flex-col gap-3 rounded-xl border border-border p-4 text-sm ${isUndecided ? "bg-warning-soft/40" : ""}`}>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <span className="text-muted">{row.date}</span>
         <span className={income ? "text-success" : "text-danger"}>
