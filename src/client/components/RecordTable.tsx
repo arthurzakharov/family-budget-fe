@@ -1,7 +1,7 @@
 // A list of records (transactions, expense entries...) driven by TanStack Table and drawn with
 // HeroUI's Table: click a column header to sort, and long lists are split into pages. Rows with
 // details (see `renderDetails`) open and close like an accordion.
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   createColumnHelper,
   createPaginatedRowModel,
@@ -90,7 +90,8 @@ type Props<T extends RowData> = {
   rowClassName?: (record: T) => string | undefined;
   // Rows under the records, e.g. totals. Shown on every page, and only when there are records.
   footer?: ReactNode;
-  // The order before any header is clicked; by default the order of `data`.
+  // The order before any header is clicked. By default the newest first when there is a sortable
+  // "date" column (see sortsByDate), else the order of `data`.
   initialSorting?: SortingState;
   // Short summaries show every row; lists that grow are split into pages.
   paged?: boolean;
@@ -98,6 +99,13 @@ type Props<T extends RowData> = {
   // the row). Like cell templates, it is called, not mounted, so it must not use hooks.
   renderDetails?: (record: T) => ReactNode;
 };
+
+// Whether the columns have a sortable "date" column: records, which then show the newest first.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- columns hold values of different types
+const sortsByDate = (columns: ColumnDef<typeof features, any, any>[]) =>
+  columns.some(
+    c => c.enableSorting === true && (("id" in c && c.id === "date") || ("accessorKey" in c && c.accessorKey === "date")),
+  );
 
 export function RecordTable<T extends RowData>({
   label,
@@ -107,7 +115,7 @@ export function RecordTable<T extends RowData>({
   getRowId,
   rowClassName,
   footer,
-  initialSorting = [],
+  initialSorting,
   paged = true,
   renderDetails,
 }: Props<T>) {
@@ -121,7 +129,13 @@ export function RecordTable<T extends RowData>({
     setExpanded(expanded === id ? null : id);
   };
   const onClosed = (id: string) => setClosing(c => (c === id ? null : c));
-  const [sorting, setSorting] = useState<SortingState>(initialSorting);
+  const byDate = sortsByDate(columns);
+  const [sorting, setSorting] = useState<SortingState>(
+    () => initialSorting ?? (byDate ? [{ id: "date", desc: true }] : []),
+  );
+  // Records come oldest first (by day, then as they were added). Reversed, the newest of a day
+  // also comes first, as sorting keeps the order of equal days.
+  const rowsData = useMemo(() => (byDate ? data.toReversed() : data), [byDate, data]);
   const [pagination, setPagination] = useState<PaginationState>({
     pageIndex: 0,
     pageSize: paged ? PAGE_SIZE : Number.MAX_SAFE_INTEGER,
@@ -129,7 +143,7 @@ export function RecordTable<T extends RowData>({
 
   const table = useTable({
     features,
-    data,
+    data: rowsData,
     columns,
     getRowId,
     defaultColumn: { enableSorting: false },

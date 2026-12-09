@@ -5,7 +5,6 @@ import { Crypto } from "@client/pages/crypto/Crypto";
 import { General as CryptoGeneral } from "@client/pages/crypto/General";
 import { GroupTab as CryptoGroupTab } from "@client/pages/crypto/GroupTab";
 import { Manage as CryptoManage } from "@client/pages/crypto/Manage";
-import { Coins } from "@client/pages/crypto/Coins";
 import { MoneyFlow } from "@client/pages/money-flow/MoneyFlow";
 import { General as MoneyFlowGeneral } from "@client/pages/money-flow/General";
 import { GroupTab as MoneyFlowGroupTab } from "@client/pages/money-flow/GroupTab";
@@ -99,11 +98,6 @@ function editorGuard({ context }: { context: RouterContext }) {
   if (context.auth.stage !== "user" || !canEdit(context.auth.user)) throw redirect({ to: "/" });
 }
 
-// Admin-only tabs.
-function adminGuard({ context }: { context: RouterContext }) {
-  if (context.auth.stage !== "user" || context.auth.user.role !== "admin") throw redirect({ to: "/" });
-}
-
 // Deposit tabs
 const depositGeneralRoute = createRoute({ getParentRoute: () => depositRoute, path: "/", component: General });
 const depositGroupRoute = createRoute({
@@ -134,7 +128,7 @@ const etfManageRoute = createRoute({
   component: EtfManage,
 });
 
-// Crypto tabs: the same as the deposit's, plus the admin's coin list.
+// Crypto tabs: the same as the deposit's (the admin's coin list is in the settings).
 const cryptoGeneralRoute = createRoute({ getParentRoute: () => cryptoRoute, path: "/", component: CryptoGeneral });
 const cryptoGroupRoute = createRoute({
   getParentRoute: () => cryptoRoute,
@@ -147,12 +141,6 @@ const cryptoManageRoute = createRoute({
   path: "/manage",
   beforeLoad: editorGuard,
   component: CryptoManage,
-});
-const cryptoCoinsRoute = createRoute({
-  getParentRoute: () => cryptoRoute,
-  path: "/coins",
-  beforeLoad: adminGuard,
-  component: Coins,
 });
 
 // Expenses tabs: the same as the deposit's, plus planned payments and transfers.
@@ -211,7 +199,7 @@ const routeTree = rootRoute.addChildren([
   chooseUserRoute,
   protectedRoute.addChildren([
     homeRoute,
-    cryptoRoute.addChildren([cryptoGeneralRoute, cryptoGroupRoute, cryptoManageRoute, cryptoCoinsRoute]),
+    cryptoRoute.addChildren([cryptoGeneralRoute, cryptoGroupRoute, cryptoManageRoute]),
     moneyFlowRoute.addChildren([
       moneyFlowGeneralRoute,
       moneyFlowGroupRoute,

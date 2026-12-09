@@ -11,6 +11,7 @@ export const en = {
   "settings.account": "Account",
   "settings.moneyFlowSetup": "Money flow lists",
   "settings.etfFunds": "ETF funds",
+  "settings.cryptoCoins": "Crypto coins",
   "settings.preferences": "Preferences",
   "settings.workspace": "Workspace",
   "settings.changeEmail": "Change email",

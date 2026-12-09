@@ -14,6 +14,7 @@ export const ru: Record<TranslationKey, string> = {
   "settings.account": "Аккаунт",
   "settings.moneyFlowSetup": "Справочники денежного потока",
   "settings.etfFunds": "Фонды ETF",
+  "settings.cryptoCoins": "Криптовалюты",
   "settings.preferences": "Настройки интерфейса",
   "settings.workspace": "Рабочее пространство",
   "settings.changeEmail": "Изменить email",

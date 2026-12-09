@@ -5,7 +5,7 @@ import { SectionTabs } from "@client/components/SectionTabs";
 import { PageHeader } from "@client/components/ui";
 import { TablesLoading } from "@client/components/RecordTable";
 
-// The crypto page: the same tabs as the deposit, plus the admin's coin list.
+// The crypto page: the same tabs as the deposit. The admin picks the coins in the settings.
 export function Crypto() {
   const { t } = useI18n();
   const { isLoading } = useCrypto();
@@ -23,5 +23,5 @@ export function Crypto() {
 
 function Tabs() {
   const { groups } = useCrypto();
-  return <SectionTabs section="crypto" groups={groups} adminTabs={[{ to: "/crypto/coins", label: "crypto.coins" }]} />;
+  return <SectionTabs section="crypto" groups={groups} />;
 }

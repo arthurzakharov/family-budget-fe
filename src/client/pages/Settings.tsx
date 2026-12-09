@@ -28,6 +28,7 @@ import { Accounts } from "@client/pages/money-flow/Accounts";
 import { Categories } from "@client/pages/money-flow/Categories";
 import { Places } from "@client/pages/money-flow/Places";
 import { Funds } from "@client/pages/etf/Funds";
+import { Coins } from "@client/pages/crypto/Coins";
 import { useTheme, type Theme } from "@client/context/theme";
 import { UserAvatar, useAvatarPicker } from "@client/components/UserAvatar";
 
@@ -49,6 +50,7 @@ export const SETTINGS_SECTIONS = [
   "groups",
   "moneyFlow",
   "etfFunds",
+  "cryptoCoins",
 ] as const;
 export type SettingsSectionId = (typeof SETTINGS_SECTIONS)[number];
 
@@ -253,6 +255,9 @@ export function Settings() {
             </SettingsSection>
             <SettingsSection id="etfFunds" title={t("settings.etfFunds")}>
               <Funds />
+            </SettingsSection>
+            <SettingsSection id="cryptoCoins" title={t("settings.cryptoCoins")}>
+              <Coins />
             </SettingsSection>
           </>
         )}

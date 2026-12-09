@@ -19,21 +19,19 @@ type Props = {
   groups: Group[];
   // Tabs after Manage records for everyone who may change records (not viewers)
   editorTabs?: { to: "/money-flow/planned" | "/money-flow/transfers"; label: string }[];
-  // Admin-only tabs after those, e.g. the crypto page's coin list
-  adminTabs?: { to: "/crypto/coins"; label: string }[];
 };
 
 // Tabs of a money page: General, one per group the user may see, Manage records and any
-// further tabs (not for viewers), then any admin-only tabs. Each tab is a route; the selected tab
+// further tabs (not for viewers). The admin's lists (coins, funds...) are in the settings. Each tab is a route; the selected tab
 // follows the URL.
-export function SectionTabs({ section, groups, editorTabs = [], adminTabs = [] }: Props) {
+export function SectionTabs({ section, groups, editorTabs = [] }: Props) {
   const { t } = useI18n();
   const me = useCurrentUser();
   const navigate = useNavigate();
   const pathname = useRouterState({ select: s => s.location.pathname.replace(/\/+$/, "") || "/" });
   const to = paths[section];
   const groupTabs = hasGroupTabs(me) ? visibleGroups(me, groups) : [];
-  const extra = [...(canEdit(me) ? editorTabs : []), ...(me.role === "admin" ? adminTabs : [])];
+  const extra = canEdit(me) ? editorTabs : [];
 
   const tabs = [
     { id: to.general, label: t("tabs.general") },
