@@ -1,7 +1,8 @@
 import { useEffect, useRef } from "react";
 import { useStore } from "@tanstack/react-form";
+import { useQuery } from "@tanstack/react-query";
 import { api, errorCode, request, toCents } from "@client/api";
-import { queries, TRANSACTION_DEPENDENTS, useSaveMutation } from "@client/queries";
+import { none, queries, TRANSACTION_DEPENDENTS, useSaveMutation } from "@client/queries";
 import { useI18n } from "@client/context/i18n";
 import { useCurrentUser } from "@client/context/auth";
 import { findPlace, suggestedCategory, useCategoryName, useExpenses, usePlaceName } from "@client/context/expenses";
@@ -9,10 +10,11 @@ import { nowTimeText, todayText, useAppForm } from "@client/components/form";
 import { UserSelect } from "@client/components/UserSelect";
 import { defaultGroup, GroupSelect } from "@client/components/GroupSelect";
 import { everyday, useAllAccountOptions, usePurposeOptions } from "@client/components/expenses/fields";
-import { MAX_NOTE_LENGTH, MAX_PLACE_LENGTH } from "@shared/expenses";
+import { intervals, MAX_NOTE_LENGTH, MAX_PLACE_LENGTH } from "@shared/expenses";
 import type {
   Account,
   AccountPurpose,
+  IntervalMonths,
   Transaction,
   TransactionKind,
 } from "@arthurzakharov/family-budget-be-client";
@@ -90,6 +92,9 @@ export function TransactionForm({ editing, initial, onSaved }: Props) {
     ? { accountId: editing.toAccountId, purpose: editing.toPurpose }
     : (initial?.to ?? { accountId: null, purpose: null });
   const startKind = editing?.kind ?? kindOfSides(from, to);
+  // The planned payment the edited transaction fulfils, if any.
+  const plans = useQuery(queries.plannedPayments);
+  const plan = (plans.data ?? none).find(p => p.id === editing?.plannedPaymentId);
 
   const form = useAppForm({
     defaultValues: {
@@ -108,6 +113,10 @@ export function TransactionForm({ editing, initial, onSaved }: Props) {
       time: editing?.hasTime ? editing.completedAt.slice(11, 16) : nowTimeText(),
       amount: editing ? String(editing.amountCents / 100) : "",
       note: editing?.note ?? "",
+      // Whether it repeats, and how often: marking it planned makes a planned payment of it (or
+      // links it to the one like it), unticking unlinks it. Sent only when it changes.
+      planned: editing ? editing.plannedPaymentId !== null : false,
+      plannedInterval: String(plan?.intervalMonths ?? 1),
     },
     onSubmit: async ({ value }) => {
       const own = { accountId: value.account, purpose: purposeOf(accounts, value.account, value.accountPurpose) };
@@ -122,6 +131,15 @@ export function TransactionForm({ editing, initial, onSaved }: Props) {
                 to: { accountId: value.other, purpose: purposeOf(accounts, value.other, value.otherPurpose) },
               };
       const entry = value.kind !== "transfer";
+      const interval = Number(value.plannedInterval) as IntervalMonths;
+      const linked = editing?.plannedPaymentId != null;
+      const plannedInterval = value.planned
+        ? linked && (plan === undefined || plan.intervalMonths === interval)
+          ? undefined
+          : interval
+        : linked
+          ? null
+          : undefined;
       let saved;
       try {
         saved = await save.mutateAsync({
@@ -138,6 +156,7 @@ export function TransactionForm({ editing, initial, onSaved }: Props) {
           categoryId: entry ? value.categoryId || null : null,
           place: entry ? value.place.trim() : "",
           userId: value.userId || undefined,
+          ...(plannedInterval !== undefined && { plannedInterval }),
           ...(allowDuplicate.current && { allowDuplicate: true }),
         });
       } catch {
@@ -153,6 +172,14 @@ export function TransactionForm({ editing, initial, onSaved }: Props) {
   const other = useStore(form.store, state => state.values.other);
   const place = useStore(form.store, state => state.values.place);
   const exactTime = useStore(form.store, state => state.values.exactTime);
+  const planned = useStore(form.store, state => state.values.planned);
+  // The planned payments may arrive after the form opened: it then shows their interval.
+  const planInterval = plan?.intervalMonths;
+  useEffect(() => {
+    if (planInterval && !form.getFieldMeta("plannedInterval")?.isDirty) {
+      form.setFieldValue("plannedInterval", String(planInterval));
+    }
+  }, [planInterval, form]);
   const values = useStore(form.store, state => state.values);
   const { reset } = save;
   useEffect(() => {
@@ -299,6 +326,20 @@ export function TransactionForm({ editing, initial, onSaved }: Props) {
         <form.AppField name="amount">
           {field => <field.TextField label={t("transactions.amount")} type="number" required min="0.01" step="0.01" />}
         </form.AppField>
+        <div className="flex flex-col gap-2">
+          <form.AppField name="planned">{field => <field.CheckboxField label={t("expenses.plannedCheck")} />}</form.AppField>
+          {planned && (
+            <form.AppField name="plannedInterval">
+              {field => (
+                <field.SelectField
+                  label={t("planned.repeats")}
+                  isRequired
+                  options={intervals.map(months => ({ id: String(months), label: t(`planned.interval.${months}`) }))}
+                />
+              )}
+            </form.AppField>
+          )}
+        </div>
         <form.AppField name="note">
           {field => (
             <field.TextField

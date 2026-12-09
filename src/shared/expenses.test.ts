@@ -26,7 +26,6 @@ const entry = (over: Partial<Entry>): Entry => ({
   note: "",
   placeId: null,
   plannedPaymentId: null,
-  needsConfirmation: false,
   // Noon of its day, not an exact time, as for an entry added by hand.
   startedAt: `${over.date ?? "2026-01-01"} 12:00:00`,
   completedAt: `${over.date ?? "2026-01-01"} 12:00:00`,

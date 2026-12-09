@@ -1,7 +1,6 @@
-import type { Category, SavingsGoal, UpcomingPayment } from "@arthurzakharov/family-budget-be-client";
+import type { SavingsGoal, UpcomingPayment } from "@arthurzakharov/family-budget-be-client";
 import type { Entry } from "@shared/expenses";
 import { convertCents, type Convert } from "@shared/currencies";
-import { kindOf } from "@shared/expenses";
 
 // Months are "YYYY-MM", days "YYYY-MM-DD"; both compare and sort as text.
 
@@ -38,7 +37,7 @@ export type MonthBudget = {
   // Money that has come in and gone out this month
   income: number;
   spent: number;
-  // Planned payments still to come this month
+  // Planned income and expenses of the month that no transaction has fulfilled yet
   plannedIncome: number;
   plannedSpending: number;
   goal: number;
@@ -56,9 +55,9 @@ type MonthBudgetParams = {
   month: string;
   today: string;
   groupId: string;
-  categories: Category[];
   entries: Entry[];
-  // Planned payments still to come (any group, any time); only the group's in the month count
+  // Planned payments not fulfilled yet (any group, any time); only the group's income and
+  // expenses in the month count, not transfers between its accounts
   upcoming: UpcomingPayment[];
   goals: SavingsGoal[];
   // Into the default currency, which goals are in; money without an exchange rate is left out
@@ -71,13 +70,11 @@ export function monthBudget({
   month,
   today,
   groupId,
-  categories,
   entries,
   upcoming,
   goals,
   convert,
 }: MonthBudgetParams): MonthBudget {
-  const isIncome = (categoryId: string) => kindOf(categories, categoryId) === "income";
   let income = 0;
   let spent = 0;
   for (const e of entries) {
@@ -92,8 +89,8 @@ export function monthBudget({
   for (const u of upcoming) {
     const cents = convertCents(convert, u.amountCents, u.currency);
     if (u.groupId !== groupId || monthOf(u.date) !== month || cents === null) continue;
-    if (isIncome(u.categoryId)) plannedIncome += cents;
-    else plannedSpending += cents;
+    if (u.kind === "income") plannedIncome += cents;
+    else if (u.kind === "expense") plannedSpending += cents;
   }
 
   const goal = goalFor(goals, groupId, month);

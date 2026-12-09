@@ -1,14 +1,8 @@
 import { expect, test } from "bun:test";
-import type { Category, UpcomingPayment } from "@arthurzakharov/family-budget-be-client";
+import type { UpcomingPayment } from "@arthurzakharov/family-budget-be-client";
 import type { Entry } from "@shared/expenses";
 import { addMonths, goalFor, lastDay, monthBudget } from "@shared/budget";
 import { converter } from "@shared/currencies";
-
-const categories: Category[] = [
-  { id: "groceries", kind: "expense", name: null, hidden: false },
-  { id: "housing", kind: "expense", name: null, hidden: false },
-  { id: "salary", kind: "income", name: null, hidden: false },
-];
 
 const entry = (over: Partial<Entry>): Entry => ({
   id: crypto.randomUUID(),
@@ -26,7 +20,6 @@ const entry = (over: Partial<Entry>): Entry => ({
   note: "",
   placeId: null,
   plannedPaymentId: null,
-  needsConfirmation: false,
   // Noon of its day, not an exact time, as for an entry added by hand.
   startedAt: `${over.date ?? "2026-03-05"} 12:00:00`,
   completedAt: `${over.date ?? "2026-03-05"} 12:00:00`,
@@ -38,12 +31,15 @@ const entry = (over: Partial<Entry>): Entry => ({
 const upcoming = (over: Partial<UpcomingPayment>): UpcomingPayment => ({
   plannedPaymentId: "p",
   groupId: "g1",
+  kind: "expense",
+  fromAccountId: "b1",
+  fromPurpose: "current",
+  toAccountId: null,
+  toPurpose: null,
+  placeId: null,
   categoryId: "housing",
   amountCents: 90000,
   currency: "EUR",
-  fixedAmount: true,
-  source: "bank",
-  accountId: "b1",
   note: "",
   date: "2026-03-31",
   ...over,
@@ -71,7 +67,6 @@ test("free money is spread over the days left in the month", () => {
     month: "2026-03",
     today: "2026-03-15",
     groupId: "g1",
-    categories,
     entries: [
       entry({ kind: "income", categoryId: "salary", amountCents: 300000 }),
       entry({ amountCents: 50000 }),
@@ -83,7 +78,9 @@ test("free money is spread over the days left in the month", () => {
     ],
     upcoming: [
       upcoming({}),
-      upcoming({ categoryId: "salary", amountCents: 20000, date: "2026-03-20" }),
+      upcoming({ kind: "income", categoryId: "salary", amountCents: 20000, date: "2026-03-20" }),
+      // Transfers between the group's accounts are neither.
+      upcoming({ kind: "transfer", categoryId: null, toAccountId: "b2", toPurpose: "deposit" }),
       upcoming({ date: "2026-04-30" }),
       upcoming({ currency: "UAH" }),
     ],
@@ -106,7 +103,7 @@ test("free money is spread over the days left in the month", () => {
 });
 
 test("a past month has no days left; a future one has all of them", () => {
-  const base = { groupId: "g1", categories, entries: [], upcoming: [], goals: [], convert: converter("EUR", {}) };
+  const base = { groupId: "g1", entries: [], upcoming: [], goals: [], convert: converter("EUR", {}) };
   expect(monthBudget({ ...base, month: "2026-02", today: "2026-03-15" })).toMatchObject({ daysLeft: 0, perDay: null });
   expect(monthBudget({ ...base, month: "2026-04", today: "2026-03-15" })).toMatchObject({ daysLeft: 30, perDay: 0 });
 });

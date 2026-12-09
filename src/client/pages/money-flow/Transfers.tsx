@@ -28,6 +28,7 @@ import {
 } from "@client/components/PeriodFilter";
 import { useAccountsNeeded } from "@client/components/expenses/AccountsNeeded";
 import { AccountIcon, SideName } from "@client/components/AccountIcon";
+import { PlannedIcon } from "@client/components/expenses/Planned";
 import { useConfirmDelete } from "@client/components/ConfirmDelete";
 import type { Account, AccountPurpose, Transaction } from "@arthurzakharov/family-budget-be-client";
 
@@ -169,6 +170,7 @@ export function Transfers() {
             <SideName accountId={tr.fromAccountId} purpose={tr.fromPurpose} short />
             <ArrowRight className="size-3.5 shrink-0 text-muted" />
             <SideName accountId={tr.toAccountId} purpose={tr.toPurpose} short />
+            {tr.plannedPaymentId !== null && <PlannedIcon />}
           </span>
         ),
       }),

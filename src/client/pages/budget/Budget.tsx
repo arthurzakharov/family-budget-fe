@@ -1,4 +1,4 @@
-import { AccountName } from "@client/components/AccountIcon";
+import { PlannedTitle, PlannedSides } from "@client/components/expenses/Planned";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button, Spinner } from "@heroui/react";
@@ -7,7 +7,7 @@ import { api, errorCode, request, toCents } from "@client/api";
 import { none, queries } from "@client/queries";
 import { useI18n } from "@client/context/i18n";
 import { useCurrentUser } from "@client/context/auth";
-import { useCategoryName, useExpenses } from "@client/context/expenses";
+import { useExpenses } from "@client/context/expenses";
 import { todayText } from "@client/components/form";
 import { visibleGroups } from "@client/utils/access";
 import { formatCents } from "@client/utils/format";
@@ -16,7 +16,6 @@ import { notify } from "@client/utils/notify";
 import { Field, Message, Money, PageHeader, SelectField, Stat, StatGrid } from "@client/components/ui";
 import { TitledSection } from "@client/components/PeriodFilter";
 import { addMonths, firstDay, goalFor, lastDay, monthBudget, monthOf } from "@shared/budget";
-import { kindOf } from "@shared/expenses";
 import { canEdit } from "@shared/roles";
 import type { SavingsGoal } from "@arthurzakharov/family-budget-be-client";
 
@@ -28,7 +27,7 @@ export function Budget() {
   const { t, language } = useI18n();
   const me = useCurrentUser();
   const today = todayText();
-  const { groups, categories, entries, isLoading } = useExpenses();
+  const { groups, entries, isLoading } = useExpenses();
   const shownGroups = visibleGroups(me, groups);
   const [pickedGroup, setGroup] = useState("");
   const groupId = pickedGroup || shownGroups[0]?.id || "";
@@ -41,7 +40,6 @@ export function Budget() {
     month,
     today,
     groupId,
-    categories,
     entries,
     upcoming: upcoming.data ?? none,
     goals: goals.data ?? none,
@@ -195,11 +193,9 @@ function GoalForm({ groupId, month, goals }: { groupId: string; month: string; g
   );
 }
 
-// The group's planned payments still to come in the month.
+// The group's planned payments of the month that no transaction has fulfilled yet.
 function UpcomingList({ month, groupId }: { month: string; groupId: string }) {
   const { t } = useI18n();
-  const { categories } = useExpenses();
-  const categoryName = useCategoryName();
   const upcoming = useQuery(queries.upcomingPayments(firstDay(month), lastDay(month)));
   const list = (upcoming.data ?? none).filter(u => u.groupId === groupId);
 
@@ -209,29 +205,21 @@ function UpcomingList({ month, groupId }: { month: string; groupId: string }) {
         <p className="text-muted">{t("budget.noUpcoming")}</p>
       ) : (
         <ul className="flex flex-col divide-y divide-separator">
-          {list.map(u => {
-            const income = kindOf(categories, u.categoryId) === "income";
-            return (
-              <li
-                key={`${u.plannedPaymentId}-${u.date}`}
-                className="flex flex-wrap items-center justify-between gap-2 py-2"
-              >
-                <div>
-                  <span className="font-medium">{categoryName(t, u.categoryId)}</span>
-                  {u.note && <span className="text-muted"> · {u.note}</span>}
-                  <div className="text-sm text-muted">
-                    {u.date} · <AccountName accountId={u.accountId} /> ·{" "}
-                    {t(u.fixedAmount ? "planned.fixed" : "planned.estimate")}
-                  </div>
+          {list.map(u => (
+            <li key={`${u.plannedPaymentId}-${u.date}`} className="flex flex-wrap items-center justify-between gap-2 py-2">
+              <div>
+                <PlannedTitle record={u} />
+                <div className="text-sm text-muted">
+                  {u.date} · <PlannedSides record={u} />
                 </div>
-                <Money
-                  cents={income ? u.amountCents : -u.amountCents}
-                  format={c => formatCents(c, u.currency)}
-                  signed
-                />
-              </li>
-            );
-          })}
+              </div>
+              <Money
+                cents={u.kind === "expense" ? -u.amountCents : u.amountCents}
+                format={c => formatCents(c, u.currency)}
+                signed={u.kind !== "transfer"}
+              />
+            </li>
+          ))}
         </ul>
       )}
     </TitledSection>

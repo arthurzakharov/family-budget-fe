@@ -9,7 +9,6 @@ import { MoneyFlow } from "@client/pages/money-flow/MoneyFlow";
 import { General as MoneyFlowGeneral } from "@client/pages/money-flow/General";
 import { GroupTab as MoneyFlowGroupTab } from "@client/pages/money-flow/GroupTab";
 import { Manage as MoneyFlowManage } from "@client/pages/money-flow/Manage";
-import { Planned } from "@client/pages/money-flow/Planned";
 import { Transfers } from "@client/pages/money-flow/Transfers";
 import { Budget } from "@client/pages/budget/Budget";
 import { Deposit } from "@client/pages/deposit/Deposit";
@@ -143,7 +142,7 @@ const cryptoManageRoute = createRoute({
   component: CryptoManage,
 });
 
-// Expenses tabs: the same as the deposit's, plus planned payments and transfers.
+// Expenses tabs: the same as the deposit's, plus transfers.
 const moneyFlowGeneralRoute = createRoute({
   getParentRoute: () => moneyFlowRoute,
   path: "/",
@@ -160,12 +159,6 @@ const moneyFlowManageRoute = createRoute({
   path: "/manage",
   beforeLoad: editorGuard,
   component: MoneyFlowManage,
-});
-const moneyFlowPlannedRoute = createRoute({
-  getParentRoute: () => moneyFlowRoute,
-  path: "/planned",
-  beforeLoad: editorGuard,
-  component: Planned,
 });
 const moneyFlowTransfersRoute = createRoute({
   getParentRoute: () => moneyFlowRoute,
@@ -204,7 +197,6 @@ const routeTree = rootRoute.addChildren([
       moneyFlowGeneralRoute,
       moneyFlowGroupRoute,
       moneyFlowManageRoute,
-      moneyFlowPlannedRoute,
       moneyFlowTransfersRoute,
     ]),
     budgetRoute,

@@ -61,9 +61,6 @@ export const queries = {
   // The workspace's bank and cash accounts, each saying whether a record uses it (then it cannot
   // be deleted).
   accounts: queryOptions({ queryKey: ["expenses", "accounts"], queryFn: () => request(api.expenses.accounts.$get()) }),
-  // Transactions planned payments made that this user has not closed yet. Fetching them also makes
-  // the transactions of payments that came due, so the list is fetched again after them.
-  notifications: queryOptions({ queryKey: ["notifications"], queryFn: () => request(api.notifications.$get()) }),
   // What the home screen's total wealth adds up by default; the admin sets it.
   wealth: queryOptions({ queryKey: ["wealth"], queryFn: () => request(api.wealth.$get()) }),
   savingsGoals: queryOptions({ queryKey: ["budget", "goals"], queryFn: () => request(api.budget.goals.$get()) }),
@@ -99,12 +96,13 @@ type Options = {
 
 // What changes with a transaction besides the list: balances, the deposit and ETF savings made of
 // transactions, crypto's money, its matches, trades' links (a deleted transfer unlinks them), the
-// places (saving one may add a place or teach it a category) and the notifications (saving confirms
-// an estimated amount, deleting closes its notification).
+// places (saving one may add a place or teach it a category) and the planned payments (marking one
+// planned makes or links one; a new one like a planned payment links to it).
 export const TRANSACTION_DEPENDENTS: QueryKey[] = [
   ["expenses", "accounts"],
   ["expenses", "places"],
-  ["notifications"],
+  ["expenses", "planned"],
+  ["expenses", "upcoming"],
   ["deposit"],
   ["etf"],
   ["crypto", "transfers"],

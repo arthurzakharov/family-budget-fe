@@ -5,7 +5,6 @@ import { useI18n, type TranslationKey } from "@client/context/i18n";
 import { useCurrentUser } from "@client/context/auth";
 import { useTheme } from "@client/context/theme";
 import { UserAvatar } from "@client/components/UserAvatar";
-import { Notifications } from "@client/components/Notifications";
 import { RatesUpdater } from "@client/context/currency";
 import logoLight from "@client/assets/logos/familienbudget-light.svg";
 import logoDark from "@client/assets/logos/familienbudget-dark.svg";
@@ -73,7 +72,6 @@ export function Layout() {
       </header>
 
       <main className="mx-auto min-w-0 max-w-6xl px-4 py-6 sm:py-8">
-        <Notifications />
         <RatesUpdater />
         <Outlet />
       </main>

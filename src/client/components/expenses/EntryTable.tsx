@@ -8,6 +8,7 @@ import { addedBy, formatCents, nameOf } from "@client/utils/format";
 import { editingRow, Money, PendingChip, RowActions } from "@client/components/ui";
 import { RecordTable, recordColumns } from "@client/components/RecordTable";
 import { SideName } from "@client/components/AccountIcon";
+import { PlannedIcon } from "@client/components/expenses/Planned";
 import { entryAccount, signedEntry, type Entry } from "@shared/expenses";
 
 type Props = {
@@ -46,8 +47,8 @@ export function EntryTable({ entries, emptyText, onEdit, onDelete, editingId, is
         enableSorting: true,
         sortFn: "text",
         meta: { isRowHeader: true },
-        // Imported records wait for the admin to give their place a category; estimated amounts
-        // wait for a confirmation.
+        // Imported records wait for the admin to give their place a category; a clock marks
+        // records that fulfil a planned payment.
         cell: ({ row, getValue }) => (
           <div className="flex flex-wrap items-center gap-1">
             {row.original.categoryId === null ? (
@@ -57,11 +58,7 @@ export function EntryTable({ entries, emptyText, onEdit, onDelete, editingId, is
             ) : (
               getValue()
             )}
-            {row.original.needsConfirmation && (
-              <Chip size="sm" color="warning" variant="soft" className="whitespace-nowrap">
-                {t("expenses.unconfirmed")}
-              </Chip>
-            )}
+            {row.original.plannedPaymentId !== null && <PlannedIcon />}
           </div>
         ),
       }),
@@ -151,7 +148,7 @@ export function EntryTable({ entries, emptyText, onEdit, onDelete, editingId, is
             [
               t("expenses.planned"),
               <Chip size="sm" variant="soft">
-                {t(e.needsConfirmation ? "expenses.unconfirmed" : "expenses.planned")}
+                {t("expenses.planned")}
               </Chip>,
             ] as [string, ReactNode],
           ]

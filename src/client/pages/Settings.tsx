@@ -27,6 +27,7 @@ import { Currencies } from "@client/pages/Currencies";
 import { Accounts } from "@client/pages/money-flow/Accounts";
 import { Categories } from "@client/pages/money-flow/Categories";
 import { Places } from "@client/pages/money-flow/Places";
+import { Planned } from "@client/pages/money-flow/Planned";
 import { Funds } from "@client/pages/etf/Funds";
 import { Coins } from "@client/pages/crypto/Coins";
 import { DeleteRecords } from "@client/pages/DeleteRecords";
@@ -58,8 +59,8 @@ export const SETTINGS_SECTIONS = [
 ] as const;
 export type SettingsSectionId = (typeof SETTINGS_SECTIONS)[number];
 
-// The money flow lists the admin keeps (accounts, categories, places, currencies), as tabs of one section; `&tab=places` picks one.
-export const MONEY_FLOW_SETUP_TABS = ["accounts", "categories", "places", "currencies"] as const;
+// The money flow lists the admin keeps (accounts, categories, places, currencies, planned payments), as tabs of one section; `&tab=places` picks one.
+export const MONEY_FLOW_SETUP_TABS = ["accounts", "categories", "places", "currencies", "planned"] as const;
 export type MoneyFlowSetupTab = (typeof MONEY_FLOW_SETUP_TABS)[number];
 
 const route = getRouteApi("/protected/settings");
@@ -325,12 +326,14 @@ function MoneyFlowSetup() {
     categories: "expenses.categories",
     places: "places.tab",
     currencies: "currency.tab",
+    planned: "planned.tab",
   };
   const panels: Record<MoneyFlowSetupTab, ReactNode> = {
     accounts: <Accounts />,
     categories: <Categories />,
     places: <Places />,
     currencies: <Currencies />,
+    planned: <Planned />,
   };
   return (
     <Tabs selectedKey={selected} onSelectionChange={key => setSelected(key as MoneyFlowSetupTab)}>

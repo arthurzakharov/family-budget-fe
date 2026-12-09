@@ -93,12 +93,6 @@ export function useSideName() {
   };
 }
 
-// The name of the account a record's money came from or went to.
-export function useAccountName() {
-  const { accounts } = useExpenses();
-  return (accountId: string) => accounts.find(a => a.id === accountId)?.name ?? "?";
-}
-
 // An account's name for pickers and tables, with its currency once there is more than one
 // currency around, e.g. "Mono · UAH".
 export function useAccountLabel() {
@@ -125,8 +119,3 @@ export function suggestedCategory(place: Place | undefined, kind: CategoryKind, 
   return categories.find(c => c.id === id && c.kind === kind && !c.hidden)?.id;
 }
 
-// Where a planned payment's money comes from or goes to: its bank or cash account's name.
-export function useSourceName() {
-  const accountName = useAccountName();
-  return (record: { accountId: string }) => accountName(record.accountId);
-}

@@ -117,6 +117,7 @@ export function Manage() {
               [
                 t(result.transfers > 0 ? "import.resultWithTransfers" : "import.result", result),
                 result.updated > 0 ? t("import.resultUpdated", { count: result.updated }) : null,
+                result.planned > 0 ? t("import.resultPlanned", { count: result.planned }) : null,
               ]
                 .filter(Boolean)
                 .join(". "),

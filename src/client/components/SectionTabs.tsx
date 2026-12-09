@@ -18,7 +18,7 @@ type Props = {
   section: keyof typeof paths;
   groups: Group[];
   // Tabs after Manage records for everyone who may change records (not viewers)
-  editorTabs?: { to: "/money-flow/planned" | "/money-flow/transfers"; label: string }[];
+  editorTabs?: { to: "/money-flow/transfers"; label: string }[];
 };
 
 // Tabs of a money page: General, one per group the user may see, Manage records and any
