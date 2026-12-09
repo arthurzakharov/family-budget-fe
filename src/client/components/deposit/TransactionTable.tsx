@@ -28,6 +28,8 @@ type Props = {
   onSplit?: (transaction: SavingsTransaction) => void;
   // What opens under a row (e.g. its split among ETFs); rows do not open without it
   renderDetails?: (transaction: SavingsTransaction) => ReactNode;
+  // A row's background, e.g. whether it is split among ETFs; the row being edited shows as such
+  rowTone?: (transaction: SavingsTransaction) => string | undefined;
   // Show Edit and Delete buttons on each row when given
   onEdit?: (transaction: SavingsTransaction) => void;
   onDelete?: (transaction: SavingsTransaction) => void;
@@ -79,6 +81,7 @@ export function TransactionTable({
   totals,
   onSplit,
   renderDetails,
+  rowTone,
   onEdit,
   onDelete,
   editingId,
@@ -233,7 +236,7 @@ export function TransactionTable({
       data={transactions}
       columns={columns}
       getRowId={tx => tx.id}
-      rowClassName={tx => editingRow(tx.id === editingId)}
+      rowClassName={tx => editingRow(tx.id === editingId) ?? rowTone?.(tx)}
       renderDetails={renderDetails}
       footer={
         totals && (

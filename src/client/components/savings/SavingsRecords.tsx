@@ -28,9 +28,10 @@ type Props = {
   emptyText: TranslationKey;
   // The list's title; "Transactions" by default
   title?: TranslationKey;
-  // A button on each row to split it (e.g. among ETFs), and what opens under a row
+  // A button on each row to split it (e.g. among ETFs), what opens under a row, and its background
   onSplit?: (transaction: SavingsTransaction) => void;
   renderDetails?: (transaction: SavingsTransaction) => ReactNode;
+  rowTone?: (transaction: SavingsTransaction) => string | undefined;
 };
 
 // The dialog: whether it is open, the transfer it edits (null: adding), and where added money starts.
@@ -48,6 +49,7 @@ export function SavingsRecords({
   title = "transactions.title",
   onSplit,
   renderDetails,
+  rowTone,
 }: Props) {
   const { t } = useI18n();
   const navigate = useNavigate();
@@ -134,6 +136,7 @@ export function SavingsRecords({
           members={members}
           onSplit={onSplit}
           renderDetails={renderDetails}
+          rowTone={rowTone}
           onEdit={onEdit}
           onDelete={onDelete}
           isDeleting={deleting.isPending}

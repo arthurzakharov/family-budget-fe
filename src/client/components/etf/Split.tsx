@@ -250,6 +250,16 @@ export function SplitForm({ transaction, onDone }: { transaction: SavingsTransac
   );
 }
 
+// A transfer's row background: light green once it is split among the funds in full, light
+// orange while some of it is not split yet.
+export function useSplitTone() {
+  const { allocations } = useEtf();
+  return (tx: SavingsTransaction) => {
+    const split = partsOf(allocations, tx.transferId).reduce((sum, p) => sum + p.amountCents, 0);
+    return split >= tx.amountCents ? "[&>td]:bg-success-soft" : "[&>td]:bg-warning-soft";
+  };
+}
+
 // What opens under a transfer's row: how much of it went into (or came out of) each fund, as an
 // amount and a share, and what is not split yet.
 export function useSplitDetails() {
