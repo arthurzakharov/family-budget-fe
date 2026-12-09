@@ -39,6 +39,7 @@ export const en = {
   "settings.switchUser": "Switch user",
   "settings.changePassword": "Change password",
   "settings.currentPassword": "Current password",
+  "settings.wealth": "Total wealth",
 
   "auth.welcome": "Family Budget",
   "auth.signupWorkspaceTitle": "Create your workspace",
@@ -639,6 +640,19 @@ export const en = {
   "errors.importGroup": "Pick a group for each row",
   "errors.importRows": "The rows' decisions could not be read",
   "errors.transactionIds": "Invalid notifications",
+  "errors.wealthParts": "Pick what total wealth adds up",
+  "home.summary": "Summary",
+  "home.totalWealth": "Total wealth",
+  "home.accountsTotal": "All accounts",
+  "home.putIn": "Put in",
+  "wealth.parts": "Included in total wealth",
+  "wealth.nothing": "Nothing picked",
+  "wealth.hint": "What the home screen's total wealth adds up by default. Everyone can still change it on their own screen.",
+  "wealth.saved": "Total wealth now adds up",
+  "wealth.part.moneyFlow": "Money in the accounts",
+  "wealth.part.deposit": "Deposit",
+  "wealth.part.etf": "ETF",
+  "wealth.part.crypto": "Crypto",
 };
 
 export type TranslationKey = keyof typeof en;

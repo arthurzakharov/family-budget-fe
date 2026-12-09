@@ -64,6 +64,8 @@ export const queries = {
   // Transactions planned payments made that this user has not closed yet. Fetching them also makes
   // the transactions of payments that came due, so the list is fetched again after them.
   notifications: queryOptions({ queryKey: ["notifications"], queryFn: () => request(api.notifications.$get()) }),
+  // What the home screen's total wealth adds up by default; the admin sets it.
+  wealth: queryOptions({ queryKey: ["wealth"], queryFn: () => request(api.wealth.$get()) }),
   savingsGoals: queryOptions({ queryKey: ["budget", "goals"], queryFn: () => request(api.budget.goals.$get()) }),
 
   depositTransactions: queryOptions({

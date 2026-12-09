@@ -172,6 +172,54 @@ export function SelectField({
   );
 }
 
+// A labelled HeroUI select that picks any number of options; the trigger lists the picked ones.
+export function MultiSelectField({
+  label,
+  options,
+  placeholder,
+  isDisabled,
+  className,
+  value,
+  onChange,
+}: {
+  label: string;
+  options: { id: string; label: ReactNode; text?: string }[];
+  placeholder?: string;
+  isDisabled?: boolean;
+  className?: string;
+  value: string[];
+  onChange: (value: string[]) => void;
+}) {
+  return (
+    <Select
+      className={`w-full ${className ?? ""}`}
+      selectionMode="multiple"
+      placeholder={placeholder}
+      isDisabled={isDisabled}
+      fullWidth
+      variant="secondary"
+      value={value}
+      onChange={(keys: Key | Key[] | null) => onChange(Array.isArray(keys) ? keys.map(String) : [])}
+    >
+      <Label>{label}</Label>
+      <Select.Trigger>
+        <Select.Value />
+        <Select.Indicator />
+      </Select.Trigger>
+      <Select.Popover>
+        <ListBox selectionMode="multiple">
+          {options.map(o => (
+            <ListBox.Item key={o.id} id={o.id} textValue={o.text ?? (typeof o.label === "string" ? o.label : o.id)}>
+              {o.label}
+              <ListBox.ItemIndicator />
+            </ListBox.Item>
+          ))}
+        </ListBox>
+      </Select.Popover>
+    </Select>
+  );
+}
+
 // A checkbox that is sent with the form as name=value when ticked.
 export function CheckboxField({
   label,

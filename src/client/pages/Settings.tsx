@@ -30,6 +30,7 @@ import { Places } from "@client/pages/money-flow/Places";
 import { Funds } from "@client/pages/etf/Funds";
 import { Coins } from "@client/pages/crypto/Coins";
 import { DeleteRecords } from "@client/pages/DeleteRecords";
+import { WealthSettings } from "@client/pages/WealthSettings";
 import { useTheme, type Theme } from "@client/context/theme";
 import { UserAvatar, useAvatarPicker } from "@client/components/UserAvatar";
 
@@ -52,6 +53,7 @@ export const SETTINGS_SECTIONS = [
   "moneyFlow",
   "etfFunds",
   "cryptoCoins",
+  "wealth",
   "deleteRecords",
 ] as const;
 export type SettingsSectionId = (typeof SETTINGS_SECTIONS)[number];
@@ -260,6 +262,9 @@ export function Settings() {
             </SettingsSection>
             <SettingsSection id="cryptoCoins" title={t("settings.cryptoCoins")}>
               <Coins />
+            </SettingsSection>
+            <SettingsSection id="wealth" title={t("settings.wealth")}>
+              <WealthSettings />
             </SettingsSection>
             <SettingsSection id="deleteRecords" title={t("settings.deleteRecords")}>
               <DeleteRecords />
