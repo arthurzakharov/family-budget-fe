@@ -31,8 +31,9 @@ export function Overview({ groupIds }: { groupIds: string[] }) {
   // Totals are in the default currency; other currencies count at the current exchange rate.
   const otherCurrencies = filter.records.some(e => e.currency !== base);
   // With one account picked and all time shown, what it holds today: its opening balance plus every
-  // record and transfer (see Account.balanceCents), so it differs from the net, which leaves out
-  // both. A shorter period would suggest a balance of that period, so then it is not shown.
+  // record and transfer (see Account.balanceCents). It takes the net's place: next to each other
+  // the two would look like they should match, but the net leaves out both. A shorter period would
+  // suggest a balance of that period, so then it is not shown.
   const account = filter.period.isAllTime ? accounts.find(a => a.id === filter.account) : undefined;
   const perGroup = groupIds.length > 1 && (
     <TitledSection title={t("perGroup.title")}>
@@ -44,16 +45,17 @@ export function Overview({ groupIds }: { groupIds: string[] }) {
     <>
       <FilterTitle filter={filter} />
       {otherCurrencies && base && <CurrencyNote base={base} unconverted={summary.unconverted} />}
-      <StatGrid four={account !== undefined}>
+      <StatGrid>
         <Stat label={t("expenses.income")} value={formatBaseCents(summary.income)} tone="success" />
         <Stat label={t("expenses.expenses")} value={formatBaseCents(summary.expenses)} tone="danger" />
-        <Stat label={t("expenses.net")} value={formatBaseCents(summary.net)} tone={summary.net < 0 ? "danger" : "accent"} />
-        {account && (
+        {account ? (
           <Stat
             label={t("overview.accountBalance")}
             value={formatCents(account.balanceCents, account.currency)}
             tone={account.balanceCents < 0 ? "danger" : undefined}
           />
+        ) : (
+          <Stat label={t("expenses.net")} value={formatBaseCents(summary.net)} tone={summary.net < 0 ? "danger" : "accent"} />
         )}
       </StatGrid>
 
