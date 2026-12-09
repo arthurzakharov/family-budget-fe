@@ -233,7 +233,7 @@ export function ImportForm({ onImported }: Props) {
         )}
 
         {info && rows.length > 0 && (
-          <ul className="col-span-full flex flex-col divide-y divide-separator rounded-lg border border-separator">
+          <ul className="col-span-full flex flex-col divide-y divide-border rounded-lg border border-border">
             {rows.map(row => (
               <RowCard
                 key={row.key}
@@ -334,14 +334,14 @@ function RowCard({
   const told = row.toldAccountId ? accounts.find(a => a.id === row.toldAccountId) : undefined;
 
   return (
-    <li className={`flex flex-col gap-2 p-3 text-sm ${isUndecided ? "bg-warning-soft/40" : ""}`}>
+    <li className={`flex flex-col gap-3 p-4 text-sm ${isUndecided ? "bg-warning-soft/40" : ""}`}>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <span className="text-muted">{row.date}</span>
         <span className={income ? "text-success" : "text-danger"}>
           {income ? "+" : "−"}
           {formatCents(row.amountCents, row.currency)}
         </span>
-        <span className="font-medium">{row.place || "—"}</span>
+        <span className="font-bold">{row.place || "—"}</span>
         {row.pending && <PendingChip />}
       </div>
       {row.details && row.details !== row.place && <p className="text-muted">{row.details}</p>}
@@ -359,7 +359,7 @@ function RowCard({
       )}
 
       {!isLeftOut && (
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="flex flex-col gap-3">
           {told ? (
             <div className="flex flex-col gap-1">
               <span className="text-muted">{t(income ? "transfers.from" : "transfers.to")}</span>
