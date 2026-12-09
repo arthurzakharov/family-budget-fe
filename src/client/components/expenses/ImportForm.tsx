@@ -153,8 +153,13 @@ export function ImportForm({ onImported }: Props) {
   const ownPurposes = info?.ownPurposes ?? none;
   // Users a row can go under: never the admin, who only manages records.
   const userOptions = users.filter(u => u.role !== "admin").map(u => ({ id: u.id, label: u.name }));
-  // Groups to set for every row: the admin's users' or the current user's.
-  const allGroups = isAdmin ? groups : groups.filter(g => me.groupIds.includes(g.id));
+  // What every row has in common, shown in "Set for every row"; "" while rows differ.
+  const common = (values: (string | undefined)[]) =>
+    values.length > 0 && values.every(v => v === values[0]) ? (values[0] ?? "") : "";
+  // Groups only need picking for rows whose user is in several; the groups those users all share
+  // can be set for every such row at once.
+  const choosing = rows.filter(r => groupsOf(r).length > 1);
+  const allGroups = groups.filter(g => choosing.length > 0 && choosing.every(r => groupsOf(r).some(o => o.id === g.id)));
 
   return (
     <form.AppForm>
@@ -192,7 +197,7 @@ export function ImportForm({ onImported }: Props) {
         {info && <PreviewSummary preview={info} open={open} />}
         {wrongCurrency && <Message error="errors.importCurrency" />}
 
-        {rows.length > 1 && (isAdmin || allGroups.length > 1 || ownPurposes.length > 1) && (
+        {rows.length > 1 && (isAdmin || allGroups.length > 0 || ownPurposes.length > 1) && (
           <div className="col-span-full flex flex-col gap-2 rounded-lg bg-default p-3">
             <p className="text-sm font-medium">{t("import.forAll")}</p>
             <div className="grid gap-3 sm:grid-cols-3">
@@ -200,16 +205,16 @@ export function ImportForm({ onImported }: Props) {
                 <SelectField
                   label={t("common.addedBy")}
                   placeholder={t("common.selectUser")}
-                  value=""
+                  value={common(rows.map(r => decisions[r.key]?.userId))}
                   onChange={userId => userId && decideAll({ userId })}
                   options={userOptions}
                 />
               )}
-              {allGroups.length > 1 && (
+              {allGroups.length > 0 && (
                 <SelectField
                   label={t("transactions.group")}
                   placeholder={t("transactions.selectGroup")}
-                  value=""
+                  value={common(choosing.map(groupOf))}
                   onChange={groupId => groupId && decideAll({ groupId })}
                   options={allGroups.map(g => ({ id: g.id, label: g.name }))}
                 />
@@ -218,7 +223,7 @@ export function ImportForm({ onImported }: Props) {
                 <SelectField
                   label={t("import.ownPurpose")}
                   placeholder={t("transfers.selectPurpose")}
-                  value=""
+                  value={common(rows.map(r => decisions[r.key]?.ownPurpose))}
                   onChange={p => p && decideAll({ ownPurpose: p as AccountPurpose })}
                   options={ownPurposes.map(p => ({ id: p, label: t(`purpose.${p}`) }))}
                 />

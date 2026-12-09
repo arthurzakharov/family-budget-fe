@@ -99,7 +99,7 @@ export function EntryTable({ entries, emptyText, onEdit, onDelete, editingId, is
         header: t("source.label"),
         enableSorting: true,
         sortFn: "text",
-        cell: ({ row }) => <SideName {...entryAccount(row.original)} />,
+        cell: ({ row }) => <SideName {...entryAccount(row.original)} short />,
       }),
       ...(editable
         ? [

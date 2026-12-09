@@ -54,22 +54,27 @@ export function AccountName({ accountId }: { accountId: string }) {
 }
 
 // One side of a transaction: its account (icon, then name and purpose), or the world outside
-// (its place, when given).
+// (its place, when given). `short` writes the purpose as a letter or two (e.g. "D" for the
+// deposit), with the full name on hover.
 export function SideName({
   accountId,
   purpose,
   placeId = null,
+  short = false,
 }: {
   accountId: string | null;
   purpose: AccountPurpose | null;
   placeId?: string | null;
+  short?: boolean;
 }) {
   const { t } = useI18n();
   const { accounts } = useExpenses();
   const sideName = useSideName();
   const account = accounts.find(a => a.id === accountId);
-  const name = sideName(t, accountId, purpose, placeId);
-  return account ? <AccountWithIcon account={account} label={name} /> : <>{name}</>;
+  const name = sideName(t, accountId, purpose, placeId, short);
+  if (!account) return <>{name}</>;
+  const label = <AccountWithIcon account={account} label={name} />;
+  return short ? <span title={sideName(t, accountId, purpose, placeId)}>{label}</span> : label;
 }
 
 // Options for an account select: the icon, then the account's label; `text` stays plain for

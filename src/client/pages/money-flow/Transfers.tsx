@@ -166,9 +166,9 @@ export function Transfers() {
         meta: { isRowHeader: true },
         cell: ({ row: { original: tr } }) => (
           <span className="flex items-center gap-1.5 whitespace-nowrap">
-            <SideName accountId={tr.fromAccountId} purpose={tr.fromPurpose} />
+            <SideName accountId={tr.fromAccountId} purpose={tr.fromPurpose} short />
             <ArrowRight className="size-3.5 shrink-0 text-muted" />
-            <SideName accountId={tr.toAccountId} purpose={tr.toPurpose} />
+            <SideName accountId={tr.toAccountId} purpose={tr.toPurpose} short />
           </span>
         ),
       }),

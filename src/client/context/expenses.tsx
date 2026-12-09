@@ -81,12 +81,14 @@ export function useSideName() {
     purpose: AccountPurpose | null,
     // The world outside's side: its place, when it names one
     placeId: string | null = null,
+    // The purpose as a letter or two, e.g. "D" for the deposit, for tight table columns
+    short = false,
   ) => {
     if (accountId === null) return places.find(p => p.id === placeId)?.name ?? t("transfers.outside");
     const account = accounts.find(a => a.id === accountId);
     if (!account) return "?";
     return purpose && (purpose !== "current" || account.purposes.length > 1)
-      ? `${account.name} · ${t(`purpose.${purpose}`)}`
+      ? `${account.name} · ${t(`${short ? "purposeShort" : "purpose"}.${purpose}`)}`
       : account.name;
   };
 }
