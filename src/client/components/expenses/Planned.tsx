@@ -1,4 +1,4 @@
-import { ArrowRight, Clock } from "@gravity-ui/icons";
+import { ArrowLeft, ArrowRight, Clock } from "@gravity-ui/icons";
 import { useI18n } from "@client/context/i18n";
 import { useCategoryName, usePlaceName } from "@client/context/expenses";
 import { SideName } from "@client/components/AccountIcon";
@@ -48,6 +48,23 @@ export function PlannedSides({ record }: { record: Sides }) {
       <SideName accountId={record.fromAccountId} purpose={record.fromPurpose} placeId={record.placeId} short />
       <ArrowRight className="size-3.5 shrink-0 text-muted" />
       <SideName accountId={record.toAccountId} purpose={record.toPurpose} placeId={record.placeId} short />
+    </span>
+  );
+}
+
+// The same on two lines: where the money leaves, then where it arrives.
+export function PlannedSidesStacked({ record }: { record: Sides }) {
+  const { t } = useI18n();
+  return (
+    <span className="inline-flex flex-col gap-1 whitespace-nowrap">
+      <span className="inline-flex items-center gap-1.5" title={t("transfers.from")}>
+        <ArrowLeft className="size-3.5 shrink-0 text-muted" aria-label={t("transfers.from")} />
+        <SideName accountId={record.fromAccountId} purpose={record.fromPurpose} placeId={record.placeId} short />
+      </span>
+      <span className="inline-flex items-center gap-1.5" title={t("transfers.to")}>
+        <ArrowRight className="size-3.5 shrink-0 text-muted" aria-label={t("transfers.to")} />
+        <SideName accountId={record.toAccountId} purpose={record.toPurpose} placeId={record.placeId} short />
+      </span>
     </span>
   );
 }

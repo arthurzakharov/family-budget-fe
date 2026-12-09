@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Accordion, Chip, Tabs } from "@heroui/react";
 import { Pencil } from "@gravity-ui/icons";
@@ -10,11 +10,11 @@ import { usePendingIds } from "@client/utils/pending";
 import { notify } from "@client/utils/notify";
 import { closedDialog, FormModal, todayText, type RecordDialog } from "@client/components/form";
 import { PlannedPaymentForm } from "@client/components/expenses/PlannedPaymentForm";
-import { PlannedSides, PlannedTitle } from "@client/components/expenses/Planned";
+import { PlannedSidesStacked } from "@client/components/expenses/Planned";
 import { RecordTable, recordColumns } from "@client/components/RecordTable";
 import { editingRow, Message, Money, RowActions, Section } from "@client/components/ui";
 import { useConfirmDelete } from "@client/components/ConfirmDelete";
-import { formatCents, nameOf } from "@client/utils/format";
+import { formatCents } from "@client/utils/format";
 import { addMonths, lastDay, monthOf } from "@shared/budget";
 import { amountOn, covers, periodOf } from "@shared/planned";
 import type { PlannedPayment, TransactionKind } from "@arthurzakharov/family-budget-be-client";
@@ -54,8 +54,10 @@ export function Planned() {
   const deleting = usePendingIds();
   const { confirmDelete, dialog: confirmDialog } = useConfirmDelete();
 
+  const kindTitle = (p: PlannedPayment) => (p.kind === "transfer" ? t("type.transfer") : categoryName(t, p.categoryId));
+  const name = (p: PlannedPayment) => placeName(p.placeId) || kindTitle(p);
   const title = (p: PlannedPayment) =>
-    [p.kind === "transfer" ? t("type.transfer") : categoryName(t, p.categoryId), placeName(p.placeId), p.note]
+    [kindTitle(p), placeName(p.placeId), p.note]
       .filter(Boolean)
       .join(" · ");
   const describe = (p: PlannedPayment) => `${title(p)} · ${formatCents(amountOn(p, today), p.currency)}`;
@@ -82,16 +84,50 @@ export function Planned() {
     return (payments.data ?? none).map((p): Row => ({ ...p, next: next.get(p.id) ?? null, active: covers(p, today) }));
   }, [payments.data, upcoming.data, today]);
 
-  const kinds = KINDS.filter(k => k !== "transfer" || rows.some(p => p.kind === k));
+  // The groups that have planned payments, in the groups' order: a switcher only when there are several.
+  const planGroups = groups.filter(g => rows.some(p => p.groupId === g.id));
+  const [groupId, setGroupId] = useState<string | null>(null);
+  const shownGroup = planGroups.find(g => g.id === groupId) ?? planGroups[0];
+  const inGroup = shownGroup ? rows.filter(p => p.groupId === shownGroup.id) : rows;
+  // A row's details: when it is planned, and its last and next payments.
+  const details = (p: Row) => {
+    const items: [string, ReactNode][] = [
+      ...(p.kind === "transfer" ? [] : [[t("expenses.category"), categoryName(t, p.categoryId)] as [string, ReactNode]]),
+      ...(p.note ? [[t("expenses.note"), p.note] as [string, ReactNode]] : []),
+      [t("planned.from"), p.startDate ?? <span className="text-muted">{t("planned.fromStart")}</span>],
+      [t("planned.till"), p.endDate ?? <span className="text-muted">{t("planned.openEnd")}</span>],
+      [
+        t("planned.last"),
+        p.lastDate ? (
+          <>
+            {p.lastDate} <span className="text-muted">({t("planned.count", { count: p.count })})</span>
+          </>
+        ) : (
+          "–"
+        ),
+      ],
+      [t("planned.next"), p.next ?? <span className="text-muted">{t("planned.ended")}</span>],
+    ];
+    return (
+      <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-1 py-1 text-sm whitespace-normal">
+        {items.map(([label, value]) => (
+          <Fragment key={label}>
+            <dt className="text-muted">{label}</dt>
+            <dd>{value}</dd>
+          </Fragment>
+        ))}
+      </dl>
+    );
+  };
+
+  const kinds = KINDS.filter(k => k !== "transfer" || inGroup.some(p => p.kind === k));
 
   const columns = useMemo(
     () => [
-      ...(groups.length > 1
-        ? [column.accessor(p => nameOf(groups, p.groupId), { id: "group", header: t("transactions.group"), enableSorting: true, sortFn: "text" })]
-        : []),
-      column.accessor(p => title(p), {
+      // The place; the category and note are in the details (the category stands here when there is no place).
+      column.accessor(p => name(p), {
         id: "title",
-        header: t("expenses.category"),
+        header: t("places.label"),
         enableSorting: true,
         sortFn: "text",
         meta: { isRowHeader: true },
@@ -99,7 +135,7 @@ export function Planned() {
           const p = row.original;
           return (
             <div className="flex flex-col items-start gap-0.5">
-              <PlannedTitle record={p} />
+              <span className="font-medium">{name(p)}</span>
               {!p.active && (
                 <Chip size="sm" variant="soft">
                   {p.endDate !== null && periodOf(p, p.endDate) < periodOf(p, today)
@@ -117,6 +153,7 @@ export function Planned() {
         header: t("transactions.amount"),
         enableSorting: true,
         sortFn: "basic",
+        meta: { className: "whitespace-nowrap" },
         cell: ({ row, getValue }) => {
           const p = row.original;
           const history = [
@@ -140,46 +177,9 @@ export function Planned() {
       column.display({
         id: "sides",
         header: `${t("transfers.from")} → ${t("transfers.to")}`,
-        cell: ({ row }) => <PlannedSides record={row.original} />,
+        cell: ({ row }) => <PlannedSidesStacked record={row.original} />,
       }),
       column.accessor(p => t(`planned.interval.${p.intervalMonths}`), { id: "repeats", header: t("planned.repeats") }),
-      column.accessor(p => p.startDate ?? "", {
-        id: "startDate",
-        header: t("planned.startDate"),
-        enableSorting: true,
-        sortFn: "basic",
-        meta: { className: "whitespace-nowrap" },
-        cell: ({ getValue }) => getValue() || <span className="text-muted">{t("planned.fromStart")}</span>,
-      }),
-      column.accessor(p => p.endDate ?? "", {
-        id: "endDate",
-        header: t("planned.endDate"),
-        meta: { className: "whitespace-nowrap" },
-        cell: ({ getValue }) => getValue() || <span className="text-muted">{t("planned.noEnd")}</span>,
-      }),
-      column.accessor(p => p.lastDate ?? "", {
-        id: "last",
-        header: t("planned.last"),
-        enableSorting: true,
-        sortFn: "basic",
-        meta: { className: "whitespace-nowrap" },
-        cell: ({ row, getValue }) =>
-          getValue() ? (
-            <span>
-              {getValue()} <span className="text-muted">({t("planned.count", { count: row.original.count })})</span>
-            </span>
-          ) : (
-            "–"
-          ),
-      }),
-      column.accessor(p => p.next ?? "", {
-        id: "next",
-        header: t("planned.next"),
-        enableSorting: true,
-        sortFn: "basic",
-        meta: { className: "whitespace-nowrap" },
-        cell: ({ getValue }) => getValue() || <span className="text-muted">{t("planned.ended")}</span>,
-      }),
       column.display({
         id: "actions",
         header: " ",
@@ -195,18 +195,32 @@ export function Planned() {
     ],
     // title and describe are rebuilt on every render, so `categories`, `places` and `accounts` stand in for them.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [t, today, groups, categories, places, accounts, deleting.isPending],
+    [t, today, categories, places, accounts, deleting.isPending],
   );
 
   return (
     <>
       <p className="mb-4 text-sm text-muted">{t("planned.hint")}</p>
       <Message error={errorCode(remove.error ?? payments.error)} />
+      {planGroups.length > 1 && (
+        <Tabs selectedKey={shownGroup?.id} onSelectionChange={key => setGroupId(String(key))}>
+          <Tabs.ListContainer className="mb-4">
+            <Tabs.List aria-label={t("transactions.group")}>
+              {planGroups.map(g => (
+                <Tabs.Tab key={g.id} id={g.id} className="whitespace-nowrap">
+                  {g.name}
+                  <Tabs.Indicator />
+                </Tabs.Tab>
+              ))}
+            </Tabs.List>
+          </Tabs.ListContainer>
+        </Tabs>
+      )}
       <Tabs selectedKey={kind} onSelectionChange={key => setKind(key as TransactionKind)}>
         <Tabs.ListContainer className="mb-4">
           <Tabs.List aria-label={t("planned.title")}>
             {kinds.map(k => {
-              const active = rows.filter(p => p.kind === k && p.active);
+              const active = inGroup.filter(p => p.kind === k && p.active);
               return (
                 <Tabs.Tab key={k} id={k} className="h-auto flex-col gap-0 py-1.5 whitespace-nowrap">
                   <span>{t(`planned.kind.${k}`)}</span>
@@ -221,7 +235,7 @@ export function Planned() {
           </Tabs.List>
         </Tabs.ListContainer>
         {kinds.map(k => {
-          const ofKind = rows.filter(p => p.kind === k);
+          const ofKind = inGroup.filter(p => p.kind === k);
           const inactive = ofKind.filter(p => !p.active);
           return (
             <Tabs.Panel key={k} id={k} className="flex flex-col gap-4">
@@ -232,6 +246,7 @@ export function Planned() {
                   data={ofKind.filter(p => p.active)}
                   columns={columns}
                   getRowId={p => p.id}
+                  renderDetails={details}
                   rowClassName={p => editingRow(dialog.open && p.id === dialog.record?.id)}
                 />
               </Section>
@@ -253,6 +268,7 @@ export function Planned() {
                             data={inactive}
                             columns={columns}
                             getRowId={p => p.id}
+                            renderDetails={details}
                             rowClassName={p =>
                               `opacity-60 ${editingRow(dialog.open && p.id === dialog.record?.id) ?? ""}`
                             }
