@@ -250,13 +250,15 @@ export function SplitForm({ transaction, onDone }: { transaction: SavingsTransac
   );
 }
 
-// A transfer's row background: light green once it is split among the funds in full, light
-// orange while some of it is not split yet.
+// The colour of a transfer's split button: light green once it is split among the funds in full,
+// light orange while some of it is not split yet.
 export function useSplitTone() {
   const { allocations } = useEtf();
   return (tx: SavingsTransaction) => {
     const split = partsOf(allocations, tx.transferId).reduce((sum, p) => sum + p.amountCents, 0);
-    return split >= tx.amountCents ? "[&>td]:bg-success-soft" : "[&>td]:bg-warning-soft";
+    return split >= tx.amountCents
+      ? "bg-success-soft text-success-soft-foreground"
+      : "bg-warning-soft text-warning-soft-foreground";
   };
 }
 

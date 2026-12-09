@@ -268,11 +268,14 @@ export function IconAction({
   isPending = false,
   isDisabled = false,
   disabledReason,
+  className,
 }: {
   label: string;
   icon: ReactNode;
   onPress: () => void;
   danger?: boolean;
+  // E.g. a colour saying the state of what it acts on
+  className?: string;
   isPending?: boolean;
   isDisabled?: boolean;
   // Shown on hover instead of the label while disabled
@@ -284,6 +287,7 @@ export function IconAction({
         size="sm"
         variant={danger ? "danger-soft" : "ghost"}
         aria-label={label}
+        className={className}
         onPress={onPress}
         isPending={isPending}
         isDisabled={isDisabled}

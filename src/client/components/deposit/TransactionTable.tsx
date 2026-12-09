@@ -28,8 +28,8 @@ type Props = {
   onSplit?: (transaction: SavingsTransaction) => void;
   // What opens under a row (e.g. its split among ETFs); rows do not open without it
   renderDetails?: (transaction: SavingsTransaction) => ReactNode;
-  // A row's background, e.g. whether it is split among ETFs; the row being edited shows as such
-  rowTone?: (transaction: SavingsTransaction) => string | undefined;
+  // The split button's colour, e.g. whether the row is split among ETFs in full
+  splitTone?: (transaction: SavingsTransaction) => string | undefined;
   // Show Edit and Delete buttons on each row when given
   onEdit?: (transaction: SavingsTransaction) => void;
   onDelete?: (transaction: SavingsTransaction) => void;
@@ -81,7 +81,7 @@ export function TransactionTable({
   totals,
   onSplit,
   renderDetails,
-  rowTone,
+  splitTone,
   onEdit,
   onDelete,
   editingId,
@@ -160,6 +160,7 @@ export function TransactionTable({
                     <IconAction
                       label={t("etf.split")}
                       icon={<ChartPie className="size-4" />}
+                      className={splitTone?.(row.original)}
                       onPress={() => onSplit(row.original)}
                     />
                   )}
@@ -236,7 +237,7 @@ export function TransactionTable({
       data={transactions}
       columns={columns}
       getRowId={tx => tx.id}
-      rowClassName={tx => editingRow(tx.id === editingId) ?? rowTone?.(tx)}
+      rowClassName={tx => editingRow(tx.id === editingId)}
       renderDetails={renderDetails}
       footer={
         totals && (

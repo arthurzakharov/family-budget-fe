@@ -9,8 +9,8 @@ import type { SavingsTransaction } from "@arthurzakharov/family-budget-be-client
 
 // Adding, editing and deleting money put into and taken out of ETFs: transfers to and from
 // accounts' ETF purpose, so they show on the Transfers tab too. Each can be split among the
-// funds the admin lists; rows show whether they are (green) or still need it (orange). Only for
-// admins and contributors.
+// funds the admin lists; the split button shows whether they are (green) or still need it
+// (orange). Only for admins and contributors.
 export function EtfManage() {
   const { t } = useI18n();
   const { transactions, formatEtf } = useEtf();
@@ -27,7 +27,7 @@ export function EtfManage() {
         emptyText="etf.empty"
         onSplit={setSplitting}
         renderDetails={details}
-        rowTone={tone}
+        splitTone={tone}
       />
       <FormModal
         isOpen={splitting !== null}
