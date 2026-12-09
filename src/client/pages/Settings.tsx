@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Accordion, Button, Chip, Tabs, Skeleton, ToggleButton, ToggleButtonGroup } from "@heroui/react";
 import {
@@ -89,11 +89,17 @@ export function Settings() {
     <>
       <PageHeader title={t("nav.settings")} />
 
+      <div onClick={onTabClick}>
       <Accordion
         className="flex flex-col gap-2"
         hideSeparator
         expandedKeys={expanded}
-        onExpandedChange={keys => setExpanded(new Set(keys))}
+        onExpandedChange={keys => {
+          const opened = [...keys].find(k => !expanded.has(k));
+          setExpanded(new Set(keys));
+          // Once the sections around it have folded, the opened one moves up under the header.
+          if (opened !== undefined) setTimeout(() => scrollToSection(document.querySelector(`.settings-section-${opened}`)), 250);
+        }}
       >
         <SettingsSection id="account" title={t("settings.account")}>
           <PanelActions>
@@ -273,6 +279,7 @@ export function Settings() {
           </>
         )}
       </Accordion>
+      </div>
 
       <FormModal
         isOpen={editing === "password"}
@@ -356,12 +363,27 @@ function MoneyFlowSetup() {
   );
 }
 
+// Scrolls a section's title up to just under the page's sticky header.
+function scrollToSection(trigger: Element | null) {
+  if (!trigger) return;
+  const header = document.querySelector("header")?.getBoundingClientRect().height ?? 0;
+  const top = trigger.getBoundingClientRect().top + window.scrollY - header - 8;
+  window.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+}
+
+// A tab picked inside an open section can change how tall the page is: its section's title goes back under the header.
+function onTabClick(event: MouseEvent) {
+  const tab = (event.target as Element).closest('[role="tab"]');
+  const item = tab?.closest(".settings-item");
+  if (item) requestAnimationFrame(() => scrollToSection(item.querySelector(".settings-trigger")));
+}
+
 // One collapsible section of the page, titled like the lists elsewhere.
 function SettingsSection({ id, title, children }: { id: SettingsSectionId; title: string; children: ReactNode }) {
   return (
-    <Accordion.Item id={id}>
+    <Accordion.Item id={id} className="settings-item">
       <Accordion.Heading>
-        <Accordion.Trigger className="text-xl font-semibold tracking-tight">
+        <Accordion.Trigger className={`settings-trigger settings-section-${id} text-xl font-semibold tracking-tight`}>
           {title}
           <Accordion.Indicator />
         </Accordion.Trigger>

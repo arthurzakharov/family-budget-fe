@@ -224,9 +224,16 @@ export function Planned() {
               return (
                 <Tabs.Tab key={k} id={k} className="h-auto flex-col gap-0 py-1.5 whitespace-nowrap">
                   <span>{t(`planned.kind.${k}`)}</span>
-                  <span className="text-xs font-normal tabular-nums opacity-80">
-                    {active.length}
-                    {active.length > 0 && ` · ${totals(active, today)}`}
+                  <span className="text-xs font-normal tabular-nums">
+                    <span className="opacity-80">{active.length}</span>
+                    {active.length > 0 && (
+                      <>
+                        <span className="opacity-80"> · </span>
+                        <span className={k === "income" ? "text-success" : k === "expense" ? "text-danger" : undefined}>
+                          {totals(active, today)}
+                        </span>
+                      </>
+                    )}
                   </span>
                   <Tabs.Indicator />
                 </Tabs.Tab>
