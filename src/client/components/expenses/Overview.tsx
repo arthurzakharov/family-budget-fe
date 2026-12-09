@@ -9,6 +9,8 @@ import { GroupTotalsTable } from "@client/components/expenses/GroupTotalsTable";
 import { EntryRecords, FilterTitle, useEntryFilter } from "@client/components/expenses/EntryRecords";
 import {CurrencyNote, Stat, StatGrid } from "@client/components/ui";
 import { summarizeEntries } from "@shared/expenses";
+import { convertCents } from "@shared/currencies";
+import { ALL } from "@client/components/PeriodFilter";
 import { formatCents } from "@client/utils/format";
 import { useMoney } from "@client/context/currency";
 
@@ -35,6 +37,14 @@ export function Overview({ groupIds }: { groupIds: string[] }) {
   // the two would look like they should match, but the net leaves out both. A shorter period would
   // suggest a balance of that period, so then it is not shown.
   const account = filter.period.isAllTime ? accounts.find(a => a.id === filter.account) : undefined;
+  // With all time shown and every account, what all of them hold today as everyday money (cash,
+  // banks…) together, in the default currency; null while a currency has no exchange rate.
+  const everyday = accounts.filter(a => a.purposes.includes("current"));
+  const converted = everyday.map(a => convertCents(convert, a.balanceCents, a.currency));
+  const allBalances =
+    filter.period.isAllTime && filter.account === ALL && !converted.includes(null)
+      ? converted.reduce<number>((sum, c) => sum + (c ?? 0), 0)
+      : null;
   const perGroup = groupIds.length > 1 && (
     <TitledSection title={t("perGroup.title")}>
       <GroupTotalsTable summary={summary} groupIds={groupIds} groups={groups} />
@@ -48,7 +58,13 @@ export function Overview({ groupIds }: { groupIds: string[] }) {
       <StatGrid>
         <Stat label={t("expenses.income")} value={formatBaseCents(summary.income)} tone="success" />
         <Stat label={t("expenses.expenses")} value={formatBaseCents(summary.expenses)} tone="danger" />
-        {account ? (
+        {allBalances !== null ? (
+          <Stat
+            label={t("overview.accountsBalance")}
+            value={formatBaseCents(allBalances)}
+            tone={allBalances < 0 ? "danger" : undefined}
+          />
+        ) : account ? (
           <Stat
             label={t("overview.accountBalance")}
             value={formatCents(account.balanceCents, account.currency)}
