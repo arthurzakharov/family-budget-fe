@@ -8,8 +8,7 @@ import { notify } from "@client/utils/notify";
 import { Button, Spinner } from "@heroui/react";
 import { FolderPlus, PersonPlus, PersonXmark } from "@gravity-ui/icons";
 import { FormModal, submitWith, useAppForm } from "@client/components/form";
-import { IconAction, Message, PageHeader, Section } from "@client/components/ui";
-import { ListTitle } from "@client/components/PeriodFilter";
+import { IconAction, Message, PanelActions, Section } from "@client/components/ui";
 import { RecordTable, recordColumns, TablesLoading } from "@client/components/RecordTable";
 import type { Group, PublicUser } from "@arthurzakharov/family-budget-be-client";
 
@@ -101,16 +100,12 @@ export function Groups() {
 
   return (
     <>
-      <PageHeader title={t("nav.groups")} />
-      <ListTitle
-        title={t("nav.groups")}
-        actions={
-          <Button onPress={() => setCreating(true)}>
-            <FolderPlus className="size-4" />
-            {t("common.create")}
-          </Button>
-        }
-      />
+      <PanelActions>
+        <Button onPress={() => setCreating(true)}>
+          <FolderPlus className="size-4" />
+          {t("common.create")}
+        </Button>
+      </PanelActions>
 
       <CreateGroupModal
         isOpen={creating}

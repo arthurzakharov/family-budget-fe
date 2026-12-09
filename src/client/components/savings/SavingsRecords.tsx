@@ -117,7 +117,6 @@ export function SavingsRecords({ purpose, transactions, format, emptyText }: Pro
           transactions={transactions}
           format={format}
           emptyText={emptyText}
-          groups={groups}
           members={members}
           onEdit={onEdit}
           onDelete={onDelete}

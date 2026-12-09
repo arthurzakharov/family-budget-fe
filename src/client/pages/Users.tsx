@@ -10,9 +10,9 @@ import { FormModal, submitWith, useAppForm } from "@client/components/form";
 import { GroupCheckboxes, RoleSelect, type AssignableRole } from "@client/components/users/RoleAndGroupFields";
 import { MIN_PASSWORD_LENGTH } from "@shared/validation";
 import { Button, Chip, Input } from "@heroui/react";
-import { Key, PersonGear, PersonPlus, TrashBin } from "@gravity-ui/icons";
-import { editingRow, IconAction, IconActionGap, Message, PageHeader, Section } from "@client/components/ui";
-import { ListTitle } from "@client/components/PeriodFilter";
+import { Key, PersonGear, PersonPlus, Picture, TrashBin } from "@gravity-ui/icons";
+import { editingRow, IconAction, IconActionGap, Message, PanelActions, Section } from "@client/components/ui";
+import { UserAvatar, useAvatarPicker } from "@client/components/UserAvatar";
 import { RecordTable, recordColumns, TablesLoading } from "@client/components/RecordTable";
 import type { Group, PublicUser } from "@arthurzakharov/family-budget-be-client";
 
@@ -96,10 +96,11 @@ export function Users() {
       sortFn: "text",
       meta: { isRowHeader: true },
       cell: ({ row, getValue }) => (
-        <>
+        <span className="inline-flex items-center gap-2">
+          <UserAvatar user={row.original} size="sm" />
           <span className="font-medium">{getValue()}</span>
           {row.original.id === me.id && <span className="text-muted"> ({t("users.you")})</span>}
-        </>
+        </span>
       ),
     }),
     column.accessor(u => t(`role.${u.role}`), {
@@ -132,6 +133,7 @@ export function Users() {
           // The admin's role and groups are fixed, and the admin cannot be deleted; their slots
           // stay empty so the icons line up with the other rows.
           <div className="flex justify-end gap-1">
+            <AvatarAction user={u} />
             <IconAction
               label={t("users.changePassword")}
               icon={<Key className="size-4" />}
@@ -167,16 +169,12 @@ export function Users() {
 
   return (
     <>
-      <PageHeader title={t("nav.users")} />
-      <ListTitle
-        title={t("nav.users")}
-        actions={
-          <Button onPress={() => setCreating(true)} isDisabled={!groups?.length}>
-            <PersonPlus className="size-4" />
-            {t("common.create")}
-          </Button>
-        }
-      />
+      <PanelActions>
+        <Button onPress={() => setCreating(true)} isDisabled={!groups?.length}>
+          <PersonPlus className="size-4" />
+          {t("common.create")}
+        </Button>
+      </PanelActions>
       {/* A user must belong to a group, so users can only be created once a group exists. */}
       {groups?.length === 0 && <p className="mb-4 text-sm text-muted">{t("users.noGroupsHint")}</p>}
 
@@ -358,5 +356,22 @@ function RoleAndGroupsForm({
         </form>
       </form.BusyArea>
     </form.AppForm>
+  );
+}
+
+// Lets the admin pick a new avatar for a user.
+function AvatarAction({ user }: { user: PublicUser }) {
+  const { t } = useI18n();
+  const avatar = useAvatarPicker(user.id);
+  return (
+    <>
+      <IconAction
+        label={t("users.changeAvatar")}
+        icon={<Picture className="size-4" />}
+        onPress={avatar.pick}
+        isPending={avatar.isPending}
+      />
+      {avatar.input}
+    </>
   );
 }

@@ -36,7 +36,6 @@ function Tabs() {
         { to: "/money-flow/categories", label: "expenses.categories" },
         { to: "/money-flow/places", label: "places.tab" },
         { to: "/money-flow/accounts", label: "accounts.tab" },
-        { to: "/money-flow/currencies", label: "currency.tab" },
       ]}
     />
   );

@@ -1,10 +1,4 @@
-import {
-  createRootRouteWithContext,
-  createRoute,
-  createRouter,
-  Outlet,
-  redirect,
-} from "@tanstack/react-router";
+import { createRootRouteWithContext, createRoute, createRouter, Outlet, redirect } from "@tanstack/react-router";
 import { Layout } from "@client/components/Layout";
 import { Home } from "@client/pages/Home";
 import { Crypto } from "@client/pages/crypto/Crypto";
@@ -21,7 +15,6 @@ import { Places } from "@client/pages/money-flow/Places";
 import { Planned } from "@client/pages/money-flow/Planned";
 import { Transfers } from "@client/pages/money-flow/Transfers";
 import { Accounts } from "@client/pages/money-flow/Accounts";
-import { Currencies } from "@client/pages/money-flow/Currencies";
 import { Budget } from "@client/pages/budget/Budget";
 import { Deposit } from "@client/pages/deposit/Deposit";
 import { Etf } from "@client/pages/etf/Etf";
@@ -34,9 +27,7 @@ import { Manage } from "@client/pages/deposit/Manage";
 import { canOpenGroupTab } from "@client/utils/access";
 import { queries, queryClient } from "@client/queries";
 import { canEdit } from "@shared/roles";
-import { Settings } from "@client/pages/Settings";
-import { Users } from "@client/pages/Users";
-import { Groups } from "@client/pages/Groups";
+import { Settings, SETTINGS_SECTIONS, type SettingsSectionId } from "@client/pages/Settings";
 import { Login } from "@client/pages/login/Login";
 import { ChooseUser } from "@client/pages/login/ChooseUser";
 import type { AuthStatus } from "@arthurzakharov/family-budget-be-client";
@@ -79,15 +70,6 @@ const protectedRoute = createRoute({
     if (context.auth.stage === "workspace") throw redirect({ to: "/choose-user" });
   },
   component: Layout,
-});
-
-// Admin-only pages; other users are sent home.
-const adminRoute = createRoute({
-  getParentRoute: () => protectedRoute,
-  id: "admin",
-  beforeLoad: ({ context }) => {
-    if (context.auth.stage !== "user" || context.auth.user.role !== "admin") throw redirect({ to: "/" });
-  },
 });
 
 const homeRoute = createRoute({ getParentRoute: () => protectedRoute, path: "/", component: Home });
@@ -171,7 +153,11 @@ const cryptoCoinsRoute = createRoute({
 });
 
 // Expenses tabs: the same as the deposit's, plus the admin's category lists.
-const moneyFlowGeneralRoute = createRoute({ getParentRoute: () => moneyFlowRoute, path: "/", component: MoneyFlowGeneral });
+const moneyFlowGeneralRoute = createRoute({
+  getParentRoute: () => moneyFlowRoute,
+  path: "/",
+  component: MoneyFlowGeneral,
+});
 const moneyFlowGroupRoute = createRoute({
   getParentRoute: () => moneyFlowRoute,
   path: "/groups/$groupId",
@@ -202,12 +188,6 @@ const moneyFlowAccountsRoute = createRoute({
   beforeLoad: adminGuard,
   component: Accounts,
 });
-const moneyFlowCurrenciesRoute = createRoute({
-  getParentRoute: () => moneyFlowRoute,
-  path: "/currencies",
-  beforeLoad: adminGuard,
-  component: Currencies,
-});
 const moneyFlowCategoriesRoute = createRoute({
   getParentRoute: () => moneyFlowRoute,
   path: "/categories",
@@ -221,9 +201,15 @@ const moneyFlowPlacesRoute = createRoute({
   component: Places,
 });
 
-const settingsRoute = createRoute({ getParentRoute: () => protectedRoute, path: "/settings", component: Settings });
-const usersRoute = createRoute({ getParentRoute: () => adminRoute, path: "/users", component: Users });
-const groupsRoute = createRoute({ getParentRoute: () => adminRoute, path: "/groups", component: Groups });
+const settingsRoute = createRoute({
+  getParentRoute: () => protectedRoute,
+  path: "/settings",
+  validateSearch: (search: Record<string, unknown>): { section?: SettingsSectionId } => {
+    const section = SETTINGS_SECTIONS.find(s => s === search.section);
+    return section ? { section } : {};
+  },
+  component: Settings,
+});
 
 // Unknown paths go home, which in turn sends logged-out visitors to the login screen.
 const notFoundRoute = createRoute({
@@ -249,13 +235,11 @@ const routeTree = rootRoute.addChildren([
       moneyFlowCategoriesRoute,
       moneyFlowPlacesRoute,
       moneyFlowAccountsRoute,
-      moneyFlowCurrenciesRoute,
     ]),
     budgetRoute,
     depositRoute.addChildren([depositGeneralRoute, depositGroupRoute, depositManageRoute]),
     etfRoute.addChildren([etfGeneralRoute, etfGroupRoute, etfManageRoute]),
     settingsRoute,
-    adminRoute.addChildren([usersRoute, groupsRoute]),
   ]),
   notFoundRoute,
 ]);

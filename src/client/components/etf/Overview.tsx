@@ -64,7 +64,6 @@ export function Overview({ groupIds }: { groupIds: string[] }) {
           format={formatEtf}
           label="transactions.title"
           emptyText="etf.empty"
-          groups={groups}
           members={members}
         />
       </TitledSection>

@@ -404,3 +404,8 @@ export function SetupNeeded({
     </Alert>
   );
 }
+
+// Buttons for a whole section, above its content on the right.
+export function PanelActions({ children }: { children: ReactNode }) {
+  return <div className="mb-4 flex flex-wrap justify-end gap-2">{children}</div>;
+}

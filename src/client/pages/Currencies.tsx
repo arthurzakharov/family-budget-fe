@@ -6,7 +6,6 @@ import { useI18n } from "@client/context/i18n";
 import { usePendingIds } from "@client/utils/pending";
 import { notify } from "@client/utils/notify";
 import { Message, Section } from "@client/components/ui";
-import { ListTitle } from "@client/components/PeriodFilter";
 import { RecordTable, recordColumns } from "@client/components/RecordTable";
 import { CURRENCIES } from "@shared/currencies";
 import type { CurrencyCode } from "@arthurzakharov/family-budget-be-client";
@@ -122,7 +121,6 @@ export function Currencies() {
 
   return (
     <>
-      <ListTitle title={t("currency.title")} />
       <Section>
       {current && on.length === 0 && (
         <Alert status="warning" className="mb-4">

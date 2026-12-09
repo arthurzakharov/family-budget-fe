@@ -4,14 +4,12 @@ import { ChevronDown } from "@gravity-ui/icons";
 import { useI18n, type TranslationKey } from "@client/context/i18n";
 import { useSideName } from "@client/context/expenses";
 import { SideName } from "@client/components/AccountIcon";
-import { useCurrentUser } from "@client/context/auth";
-import { hasSeveralGroups } from "@client/utils/access";
-import { addedBy, formatMoney, nameOf } from "@client/utils/format";
+import { addedBy, formatMoney } from "@client/utils/format";
 import { editingRow, Money, RowActions } from "@client/components/ui";
 import { RecordTable, recordColumns } from "@client/components/RecordTable";
 import { signedAmount } from "@shared/transactions";
 import { CAPITAL_GAINS_TAX, SOLIDARITY_SURCHARGE } from "@shared/interest";
-import type { Group, Member, SavingsTransaction } from "@arthurzakharov/family-budget-be-client";
+import type { Member, SavingsTransaction } from "@arthurzakharov/family-budget-be-client";
 
 // Interest figures for the footer, in cents: the whole deposit's or one group's.
 export type Totals = { gross: number; tax: number; net: number; balance: number; pending: number };
@@ -23,7 +21,6 @@ type Props = {
   // The table's name and what it says without rows; the deposit's by default
   label?: TranslationKey;
   emptyText?: TranslationKey;
-  groups: Group[];
   members: Member[];
   // Shows the totals underneath when given
   totals?: Totals;
@@ -74,7 +71,6 @@ export function TransactionTable({
   format: formatDeposit,
   label = "transactions.title",
   emptyText = "transactions.empty",
-  groups,
   members,
   totals,
   onEdit,
@@ -84,8 +80,6 @@ export function TransactionTable({
 }: Props) {
   const { t } = useI18n();
   const sideName = useSideName();
-  // A user in one group always sees that group, so the column would say nothing.
-  const showGroup = hasSeveralGroups(useCurrentUser());
   const editable = onEdit !== undefined && onDelete !== undefined;
   // Whether the totals under the list are open; closed, only the balance shows.
   // Remembered in this browser for the next visit.
@@ -98,9 +92,6 @@ export function TransactionTable({
 
   const columns = useMemo(
     () => [
-      ...(showGroup
-        ? [column.accessor(tx => nameOf(groups, tx.groupId), { id: "group", header: t("transactions.group"), enableSorting: true, sortFn: "text" })]
-        : []),
       column.display({ id: "addedBy", header: t("common.addedBy"), cell: ({ row }) => addedBy(members, row.original.userId, t) }),
       column.display({
         id: "type",
@@ -158,7 +149,7 @@ export function TransactionTable({
           ]
         : []),
     ],
-    [t, groups, members, showGroup, editable, onEdit, onDelete, isDeleting, formatDeposit, sideName],
+    [t, members, editable, onEdit, onDelete, isDeleting, formatDeposit, sideName],
   );
 
   // The totals cover every transaction shown, not only the open page.
@@ -189,7 +180,7 @@ export function TransactionTable({
       );
     return (
       <Table.Row key={id} id={id} className={isDetail ? `${detailRow} ${folded ? foldedRow : ""}` : balanceRow(showTotals)}>
-        <Table.Cell colSpan={showGroup ? 6 : 5}>{fold(content)}</Table.Cell>
+        <Table.Cell colSpan={5}>{fold(content)}</Table.Cell>
         <Table.Cell colSpan={editable ? 2 : 1} className="tabular-nums">
           {fold(value)}
         </Table.Cell>

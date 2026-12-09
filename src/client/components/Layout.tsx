@@ -1,10 +1,10 @@
 import type { ComponentType, SVGProps } from "react";
 import { Link, Outlet, type LinkProps } from "@tanstack/react-router";
-import { Avatar } from "@heroui/react";
-import { ChartAreaStacked, ChartLine, Folder, Persons, Receipt, Vault, Wallet } from "@gravity-ui/icons";
+import { ChartAreaStacked, ChartLine, Receipt, Vault, Wallet } from "@gravity-ui/icons";
 import { useI18n, type TranslationKey } from "@client/context/i18n";
 import { useCurrentUser } from "@client/context/auth";
 import { useTheme } from "@client/context/theme";
+import { UserAvatar } from "@client/components/UserAvatar";
 import { Notifications } from "@client/components/Notifications";
 import { RatesUpdater } from "@client/context/currency";
 import logoLight from "@client/assets/logos/familienbudget-light.svg";
@@ -23,8 +23,6 @@ const navItems: NavItem[] = [
   { to: "/etf", label: "nav.etf", icon: ChartAreaStacked },
   { to: "/money-flow", label: "nav.moneyFlow", icon: Receipt },
   { to: "/budget", label: "nav.budget", icon: Wallet },
-  { to: "/users", label: "nav.users", icon: Persons, adminOnly: true },
-  { to: "/groups", label: "nav.groups", icon: Folder, adminOnly: true },
 ];
 
 const linkClass =
@@ -66,12 +64,9 @@ export function Layout() {
             <Link
               to="/settings"
               className="flex items-center gap-2 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-focus [&[data-status=active]_.avatar]:ring-2 [&[data-status=active]_.avatar]:ring-accent"
-              aria-label={t("nav.settings")}
+              aria-label={`${t("nav.settings")}: ${user.name}`}
             >
-              <Avatar className="avatar">
-                <Avatar.Fallback>{user.name.slice(0, 2).toUpperCase()}</Avatar.Fallback>
-              </Avatar>
-              <span className="hidden text-sm font-medium lg:inline">{user.name}</span>
+              <UserAvatar user={user} className="avatar" />
             </Link>
           </div>
         </div>
