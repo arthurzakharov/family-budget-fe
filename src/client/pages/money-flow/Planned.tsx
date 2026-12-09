@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { Accordion, Chip, Tabs } from "@heroui/react";
 import { Pencil } from "@gravity-ui/icons";
 import { api, errorCode, request } from "@client/api";
 import { none, queries, useDeleteMutation } from "@client/queries";
@@ -15,10 +16,20 @@ import { editingRow, Message, Money, RowActions, Section } from "@client/compone
 import { useConfirmDelete } from "@client/components/ConfirmDelete";
 import { formatCents, nameOf } from "@client/utils/format";
 import { addMonths, lastDay, monthOf } from "@shared/budget";
-import { amountOn } from "@shared/planned";
-import type { PlannedPayment } from "@arthurzakharov/family-budget-be-client";
+import { amountOn, covers, periodOf } from "@shared/planned";
+import type { PlannedPayment, TransactionKind } from "@arthurzakharov/family-budget-be-client";
 
-type Row = PlannedPayment & { next: string | null };
+type Row = PlannedPayment & { next: string | null; active: boolean };
+
+// Income and spending; transfers get a tab only when there are planned ones.
+const KINDS: TransactionKind[] = ["income", "expense", "transfer"];
+
+// The sum of amounts by currency, e.g. "1 200,00 € · 50,00 $".
+const totals = (rows: Row[], today: string) => {
+  const sums = new Map<Row["currency"], number>();
+  for (const p of rows) sums.set(p.currency, (sums.get(p.currency) ?? 0) + amountOn(p, today));
+  return [...sums].map(([currency, cents]) => formatCents(cents, currency)).join(" · ");
+};
 
 const column = recordColumns<Row>();
 
@@ -64,11 +75,14 @@ export function Planned() {
     notify.deleted(t("planned.deleted"), describe(p));
   };
 
+  const [kind, setKind] = useState<TransactionKind>("income");
   const rows = useMemo(() => {
     const next = new Map<string, string>();
     for (const u of upcoming.data ?? none) if (!next.has(u.plannedPaymentId)) next.set(u.plannedPaymentId, u.date);
-    return (payments.data ?? none).map((p): Row => ({ ...p, next: next.get(p.id) ?? null }));
-  }, [payments.data, upcoming.data]);
+    return (payments.data ?? none).map((p): Row => ({ ...p, next: next.get(p.id) ?? null, active: covers(p, today) }));
+  }, [payments.data, upcoming.data, today]);
+
+  const kinds = KINDS.filter(k => k !== "transfer" || rows.some(p => p.kind === k));
 
   const columns = useMemo(
     () => [
@@ -82,15 +96,17 @@ export function Planned() {
         sortFn: "text",
         meta: { isRowHeader: true },
         cell: ({ row }) => {
-          const kind = row.original.kind;
+          const p = row.original;
           return (
-            <div className="flex flex-col gap-0.5">
-              <PlannedTitle record={row.original} />
-              <span
-                className={`text-xs ${kind === "income" ? "text-success" : kind === "expense" ? "text-danger" : "text-muted"}`}
-              >
-                {t(`type.${kind}`)}
-              </span>
+            <div className="flex flex-col items-start gap-0.5">
+              <PlannedTitle record={p} />
+              {!p.active && (
+                <Chip size="sm" variant="soft">
+                  {p.endDate !== null && periodOf(p, p.endDate) < periodOf(p, today)
+                    ? t("planned.ended")
+                    : t("planned.notStarted")}
+                </Chip>
+              )}
             </div>
           );
         },
@@ -179,23 +195,78 @@ export function Planned() {
     ],
     // title and describe are rebuilt on every render, so `categories`, `places` and `accounts` stand in for them.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [t, groups, categories, places, accounts, deleting.isPending],
+    [t, today, groups, categories, places, accounts, deleting.isPending],
   );
 
   return (
     <>
       <p className="mb-4 text-sm text-muted">{t("planned.hint")}</p>
       <Message error={errorCode(remove.error ?? payments.error)} />
-      <Section>
-        <RecordTable
-          label={t("planned.title")}
-          emptyText={t("planned.empty")}
-          data={rows}
-          columns={columns}
-          getRowId={p => p.id}
-          rowClassName={p => editingRow(dialog.open && p.id === dialog.record?.id)}
-        />
-      </Section>
+      <Tabs selectedKey={kind} onSelectionChange={key => setKind(key as TransactionKind)}>
+        <Tabs.ListContainer className="mb-4">
+          <Tabs.List aria-label={t("planned.title")}>
+            {kinds.map(k => {
+              const active = rows.filter(p => p.kind === k && p.active);
+              return (
+                <Tabs.Tab key={k} id={k} className="h-auto flex-col gap-0 py-1.5 whitespace-nowrap">
+                  <span>{t(`planned.kind.${k}`)}</span>
+                  <span className="text-xs font-normal tabular-nums opacity-80">
+                    {active.length}
+                    {active.length > 0 && ` · ${totals(active, today)}`}
+                  </span>
+                  <Tabs.Indicator />
+                </Tabs.Tab>
+              );
+            })}
+          </Tabs.List>
+        </Tabs.ListContainer>
+        {kinds.map(k => {
+          const ofKind = rows.filter(p => p.kind === k);
+          const inactive = ofKind.filter(p => !p.active);
+          return (
+            <Tabs.Panel key={k} id={k} className="flex flex-col gap-4">
+              <Section>
+                <RecordTable
+                  label={t(`planned.kind.${k}`)}
+                  emptyText={t("planned.empty")}
+                  data={ofKind.filter(p => p.active)}
+                  columns={columns}
+                  getRowId={p => p.id}
+                  rowClassName={p => editingRow(dialog.open && p.id === dialog.record?.id)}
+                />
+              </Section>
+              {inactive.length > 0 && (
+                <Accordion hideSeparator>
+                  <Accordion.Item id="inactive">
+                    <Accordion.Heading>
+                      <Accordion.Trigger className="text-base font-semibold text-muted">
+                        {t("planned.inactive", { count: inactive.length })}
+                        <Accordion.Indicator />
+                      </Accordion.Trigger>
+                    </Accordion.Heading>
+                    <Accordion.Panel>
+                      <Accordion.Body>
+                        <Section>
+                          <RecordTable
+                            label={t("planned.inactive", { count: inactive.length })}
+                            emptyText={t("planned.empty")}
+                            data={inactive}
+                            columns={columns}
+                            getRowId={p => p.id}
+                            rowClassName={p =>
+                              `opacity-60 ${editingRow(dialog.open && p.id === dialog.record?.id) ?? ""}`
+                            }
+                          />
+                        </Section>
+                      </Accordion.Body>
+                    </Accordion.Panel>
+                  </Accordion.Item>
+                </Accordion>
+              )}
+            </Tabs.Panel>
+          );
+        })}
+      </Tabs>
 
       <FormModal
         isOpen={dialog.open}
