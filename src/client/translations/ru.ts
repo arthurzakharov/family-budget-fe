@@ -306,7 +306,6 @@ export const ru: Record<TranslationKey, string> = {
   "notifications.closeAll": "Закрыть все подтверждённые",
   "notifications.checkAmount": "Проверьте сумму",
   "notifications.confirmed": "Сумма подтверждена",
-  "budget.description": "Как идёт месяц: что пришло и ушло, что ещё принесут плановые платежи и сколько можно тратить, чтобы накопить запланированное.",
   "budget.previousMonth": "Предыдущий месяц",
   "budget.nextMonth": "Следующий месяц",
   "budget.income": "Получено",

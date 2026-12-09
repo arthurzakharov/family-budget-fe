@@ -112,6 +112,8 @@ export type Option = { id: string; label: ReactNode; text?: string };
 
 type SelectFieldProps = {
   label: ReactNode;
+  // Keeps the label for screen readers only, e.g. where the options speak for themselves
+  hideLabel?: boolean;
   // Sent with the form under this name; leave out for selects that only drive the UI.
   name?: string;
   options: Option[];
@@ -127,6 +129,7 @@ type SelectFieldProps = {
 // A labelled HeroUI select. An empty string means nothing is picked yet.
 export function SelectField({
   label,
+  hideLabel = false,
   name,
   options,
   placeholder,
@@ -150,7 +153,7 @@ export function SelectField({
       {...controlled}
       onChange={(key: Key | Key[] | null) => onChange?.(key == null ? "" : String(key))}
     >
-      <Label>{label}</Label>
+      <Label className={hideLabel ? "sr-only" : undefined}>{label}</Label>
       <Select.Trigger>
         <Select.Value />
         <Select.Indicator />

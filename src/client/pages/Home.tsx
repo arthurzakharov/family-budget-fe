@@ -1,7 +1,7 @@
 import type { ComponentType, SVGProps } from "react";
 import { Link, type LinkProps } from "@tanstack/react-router";
 import { Card } from "@heroui/react";
-import { ChartAreaStacked, ChartLine, Folder, Gear, Persons, Receipt, Vault } from "@gravity-ui/icons";
+import { ChartAreaStacked, ChartLine, Folder, Gear, Persons, Receipt, Vault, Wallet } from "@gravity-ui/icons";
 import { useI18n, type TranslationKey } from "@client/context/i18n";
 import { useCurrentUser } from "@client/context/auth";
 import { PageHeader } from "@client/components/ui";
@@ -18,6 +18,7 @@ const shortcuts: Shortcut[] = [
   { to: "/deposit", label: "nav.deposit", icon: Vault },
   { to: "/etf", label: "nav.etf", icon: ChartAreaStacked },
   { to: "/money-flow", label: "nav.moneyFlow", icon: Receipt },
+  { to: "/budget", label: "nav.budget", icon: Wallet },
   { to: "/users", label: "nav.users", icon: Persons, adminOnly: true },
   { to: "/groups", label: "nav.groups", icon: Folder, adminOnly: true },
   { to: "/settings", label: "nav.settings", icon: Gear },

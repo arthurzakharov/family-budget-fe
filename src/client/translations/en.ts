@@ -303,7 +303,6 @@ export const en = {
   "notifications.closeAll": "Close all confirmed",
   "notifications.checkAmount": "Check the amount",
   "notifications.confirmed": "Amount confirmed",
-  "budget.description": "How the month goes: what came in and went out, what planned payments still bring, and how much you can spend to reach your savings goal.",
   "budget.previousMonth": "Previous month",
   "budget.nextMonth": "Next month",
   "budget.income": "Received",

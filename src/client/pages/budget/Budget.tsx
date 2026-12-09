@@ -35,7 +35,7 @@ export function Budget() {
   const [month, setMonth] = useState(monthOf(today));
   const upcoming = useQuery(queries.upcomingPayments(firstDay(month), lastDay(month)));
   const goals = useQuery(queries.savingsGoals);
-  const { base, convert, formatBaseCents } = useMoney();
+  const { convert, formatBaseCents } = useMoney();
 
   const budget = monthBudget({
     month,
@@ -54,32 +54,41 @@ export function Budget() {
 
   return (
     <>
-      <PageHeader
-        title={t("nav.budget")}
-        description={base ? `${t("budget.description")} ${t("currency.totalsIn", { currency: base })}` : t("budget.description")}
-        actions={
-          <div className="flex flex-wrap items-end gap-3">
-            {shownGroups.length > 1 && (
-              <SelectField
-                label={t("transactions.group")}
-                className="w-48"
-                value={groupId}
-                onChange={setGroup}
-                options={shownGroups.map(g => ({ id: g.id, label: g.name }))}
-              />
-            )}
-            <div className="flex items-center gap-1">
-              <Button isIconOnly variant="ghost" aria-label={t("budget.previousMonth")} onPress={() => setMonth(addMonths(month, -1))}>
-                <ChevronLeft className="size-5" />
-              </Button>
-              <span className="min-w-36 text-center font-medium capitalize">{monthName}</span>
-              <Button isIconOnly variant="ghost" aria-label={t("budget.nextMonth")} onPress={() => setMonth(addMonths(month, 1))}>
-                <ChevronRight className="size-5" />
-              </Button>
-            </div>
-          </div>
-        }
-      />
+      <PageHeader title={t("nav.budget")} />
+      {/* The group on the left, the month on the right, on one row. */}
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          {shownGroups.length > 1 && (
+            <SelectField
+              label={t("transactions.group")}
+              hideLabel
+              className="w-48"
+              value={groupId}
+              onChange={setGroup}
+              options={shownGroups.map(g => ({ id: g.id, label: g.name }))}
+            />
+          )}
+        </div>
+        <div className="flex items-center gap-1">
+          <Button
+            isIconOnly
+            variant="ghost"
+            aria-label={t("budget.previousMonth")}
+            onPress={() => setMonth(addMonths(month, -1))}
+          >
+            <ChevronLeft className="size-5" />
+          </Button>
+          <span className="min-w-36 text-center font-medium capitalize">{monthName}</span>
+          <Button
+            isIconOnly
+            variant="ghost"
+            aria-label={t("budget.nextMonth")}
+            onPress={() => setMonth(addMonths(month, 1))}
+          >
+            <ChevronRight className="size-5" />
+          </Button>
+        </div>
+      </div>
 
       {isLoading || upcoming.isPending || goals.isPending ? (
         <div className="flex justify-center py-12">
@@ -108,8 +117,16 @@ export function Budget() {
             {budget.free < 0 && <Message error="budget.overGoal" />}
             {budget.perDay !== null && (
               <StatGrid>
-                <Stat label={t("budget.perDay")} value={formatBaseCents(budget.perDay)} tone={budget.perDay < 0 ? "danger" : "accent"} />
-                <Stat label={t("budget.perWeek")} value={formatBaseCents(budget.perWeek!)} tone={budget.perWeek! < 0 ? "danger" : "accent"} />
+                <Stat
+                  label={t("budget.perDay")}
+                  value={formatBaseCents(budget.perDay)}
+                  tone={budget.perDay < 0 ? "danger" : "accent"}
+                />
+                <Stat
+                  label={t("budget.perWeek")}
+                  value={formatBaseCents(budget.perWeek!)}
+                  tone={budget.perWeek! < 0 ? "danger" : "accent"}
+                />
               </StatGrid>
             )}
             {canEdit(me) && groupId && (
@@ -195,15 +212,23 @@ function UpcomingList({ month, groupId }: { month: string; groupId: string }) {
           {list.map(u => {
             const income = kindOf(categories, u.categoryId) === "income";
             return (
-              <li key={`${u.plannedPaymentId}-${u.date}`} className="flex flex-wrap items-center justify-between gap-2 py-2">
+              <li
+                key={`${u.plannedPaymentId}-${u.date}`}
+                className="flex flex-wrap items-center justify-between gap-2 py-2"
+              >
                 <div>
                   <span className="font-medium">{categoryName(t, u.categoryId)}</span>
                   {u.note && <span className="text-muted"> · {u.note}</span>}
                   <div className="text-sm text-muted">
-                    {u.date} · <AccountName accountId={u.accountId} /> · {t(u.fixedAmount ? "planned.fixed" : "planned.estimate")}
+                    {u.date} · <AccountName accountId={u.accountId} /> ·{" "}
+                    {t(u.fixedAmount ? "planned.fixed" : "planned.estimate")}
                   </div>
                 </div>
-                <Money cents={income ? u.amountCents : -u.amountCents} format={c => formatCents(c, u.currency)} signed />
+                <Money
+                  cents={income ? u.amountCents : -u.amountCents}
+                  format={c => formatCents(c, u.currency)}
+                  signed
+                />
               </li>
             );
           })}
