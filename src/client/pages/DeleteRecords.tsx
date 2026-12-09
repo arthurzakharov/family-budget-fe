@@ -50,8 +50,7 @@ export function DeleteRecords() {
     notify.deleted(
       t("deleteRecords.done"),
       t("deleteRecords.counts", {
-        entries: deleted.entries,
-        transfers: deleted.transfers,
+        transactions: deleted.transactions,
         trades: deleted.cryptoTransactions,
       }),
     );

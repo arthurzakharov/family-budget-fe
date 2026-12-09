@@ -1,12 +1,17 @@
 import type { ClientResponse } from "hono/client";
-import { createFamilyBudgetClient, type ErrorResponse } from "@arthurzakharov/family-budget-be-client";
+import {
+  createFamilyBudgetClient,
+  type ErrorResponse,
+  type ValidationIssue,
+} from "@arthurzakharov/family-budget-be-client";
 
 // The typed family-budget-be client. Requests go to this site's /api, which the Bun server
 // forwards to the backend, so the session cookie is first-party and sent automatically.
 export const api = createFamilyBudgetClient(`${location.origin}/api`);
 
-// A finished request: the response body, or an error code (a translation key).
-export type Result<T> = { ok: true; data: T } | { ok: false; error: string };
+// A finished request: the response body, or an error code (a translation key) with the
+// validation issues behind it, when there are any.
+export type Result<T> = { ok: true; data: T } | { ok: false; error: string; issues?: ValidationIssue[] };
 
 // Any response of `api`.
 type AnyResponse = { ok: boolean; status: number; json(): Promise<unknown> };
@@ -32,20 +37,24 @@ export async function call<R extends AnyResponse>(request: Promise<R>): Promise<
     return { ok: true, data: data as Data<R> };
   }
   const body = (await res.json().catch(() => null)) as Partial<ErrorResponse> | null;
-  return { ok: false, error: body?.code ?? "errors.unknown" };
+  return { ok: false, error: body?.code ?? "errors.unknown", issues: body?.issues };
 }
 
 // Like `call`, but throws an ApiError instead of returning a failure. TanStack Query and
 // TanStack Form expect failures to be thrown.
 export async function request<R extends AnyResponse>(req: Promise<R>): Promise<Data<R>> {
   const result = await call(req);
-  if (!result.ok) throw new ApiError(result.error);
+  if (!result.ok) throw new ApiError(result.error, result.issues);
   return result.data;
 }
 
-// A failed request; `code` is the translation key of the reason.
+// A failed request; `code` is the translation key of the reason, `issues` what was wrong with
+// which field (e.g. "form.rows.<key>.groupId": "errors.group").
 export class ApiError extends Error {
-  constructor(readonly code: string) {
+  constructor(
+    readonly code: string,
+    readonly issues: ValidationIssue[] = [],
+  ) {
     super(code);
   }
 }

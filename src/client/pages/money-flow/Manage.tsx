@@ -2,20 +2,21 @@ import { useState } from "react";
 import { Button } from "@heroui/react";
 import { FileArrowUp, Pencil, Plus } from "@gravity-ui/icons";
 import { api, errorCode, request } from "@client/api";
-import { queries, useDeleteMutation } from "@client/queries";
+import { queries, TRANSACTION_DEPENDENTS, useDeleteMutation } from "@client/queries";
 import { useI18n } from "@client/context/i18n";
 import { usePendingIds } from "@client/utils/pending";
 import { notify } from "@client/utils/notify";
 import { useCategoryName, useExpenses } from "@client/context/expenses";
 import { closedDialog, FormModal, type RecordDialog } from "@client/components/form";
-import { EntryForm } from "@client/components/expenses/EntryForm";
+import { TransactionForm } from "@client/components/expenses/TransactionForm";
 import { ImportForm } from "@client/components/expenses/ImportForm";
 import { EntryRecords, FilterTitle, useEntryFilter } from "@client/components/expenses/EntryRecords";
 import { formatCents } from "@client/utils/format";
 import { Message } from "@client/components/ui";
 import { useAccountsNeeded } from "@client/components/expenses/AccountsNeeded";
 import { useConfirmDelete } from "@client/components/ConfirmDelete";
-import type { ExpenseEntry } from "@arthurzakharov/family-budget-be-client";
+import type { Entry } from "@shared/expenses";
+import type { Transaction } from "@arthurzakharov/family-budget-be-client";
 
 // Adding, editing and deleting income and expenses. Only for admins and contributors, and only
 // within the groups they may see. Adding and editing happen in a dialog; the tab shows the list.
@@ -25,33 +26,33 @@ export function Manage() {
   const { entries } = useExpenses();
   const filter = useEntryFilter(entries);
   const categoryName = useCategoryName();
-  const [dialog, setDialog] = useState<RecordDialog<ExpenseEntry>>(closedDialog);
+  const [dialog, setDialog] = useState<RecordDialog<Entry>>(closedDialog);
   // Whether the "Import statement" dialog is open
   const [importing, setImporting] = useState(false);
   const remove = useDeleteMutation(
-    queries.expenseEntries,
-    id => request(api.expenses.entries[":id"].$delete({ param: { id } })),
-    // A deleted entry's notification goes with it.
-    { invalidates: [queries.notifications.queryKey] },
+    queries.transactions,
+    id => request(api.transactions[":id"].$delete({ param: { id } })),
+    { invalidates: TRANSACTION_DEPENDENTS },
   );
   // Rows whose delete request is running; their buttons show a spinner meanwhile.
   const deleting = usePendingIds();
   const { confirmDelete, dialog: confirmDialog } = useConfirmDelete();
 
-  const open = (record: ExpenseEntry | null) => setDialog({ open: true, record });
+  const open = (record: Entry | null) => setDialog({ open: true, record });
 
   // A record's category, amount and date, naming it in toasts
-  const describe = (entry: ExpenseEntry) =>
+  const describe = (entry: Transaction) =>
     `${categoryName(t, entry.categoryId)} · ${formatCents(entry.amountCents, entry.currency)} · ${entry.date}`;
 
-  // The form has already put the saved record in the list.
-  const onSaved = (entry: ExpenseEntry) => {
-    if (dialog.record) notify.updated(t("expenses.updated"), describe(entry));
-    else notify.created(t("expenses.added"), describe(entry));
+  // The form has already put the saved record in the list (a transfer shows on the Transfers tab).
+  const onSaved = (saved: Transaction) => {
+    const text = saved.kind === "transfer" ? `${formatCents(saved.amountCents, saved.currency)} · ${saved.date}` : describe(saved);
+    if (dialog.record) notify.updated(t(saved.kind === "transfer" ? "transfers.updated" : "expenses.updated"), text);
+    else notify.created(t(saved.kind === "transfer" ? "transfers.added" : "expenses.added"), text);
     setDialog(d => ({ ...d, open: false }));
   };
 
-  const onDelete = async (entry: ExpenseEntry) => {
+  const onDelete = async (entry: Entry) => {
     const params = { category: categoryName(t, entry.categoryId), amount: formatCents(entry.amountCents, entry.currency), date: entry.date };
     if (!(await confirmDelete(t("expenses.confirmDelete", params)))) return;
     try {
@@ -97,7 +98,7 @@ export function Manage() {
         title={dialog.record ? t("common.edit") : t("expenses.add")}
         icon={dialog.record ? <Pencil className="size-5" /> : <Plus className="size-5" />}
       >
-        <EntryForm editing={dialog.record} onSaved={onSaved} />
+        <TransactionForm editing={dialog.record} onSaved={onSaved} />
       </FormModal>
 
       <FormModal
@@ -105,6 +106,7 @@ export function Manage() {
         onOpenChange={setImporting}
         title={t("import.title")}
         description={t("import.description")}
+        size="xl"
         icon={<FileArrowUp className="size-5" />}
       >
         <ImportForm

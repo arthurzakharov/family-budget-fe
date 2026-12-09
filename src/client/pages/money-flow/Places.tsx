@@ -21,7 +21,7 @@ const column = recordColumns<Place>();
 const NO_CATEGORY = "none";
 
 // Renaming or deleting a place changes records' places, so the record list is fetched again.
-const changesEntries = { invalidates: [queries.expenseEntries.queryKey] };
+const changesEntries = { invalidates: [queries.transactions.queryKey] };
 
 // Admin only: the places records name (where money is spent or comes from) and the category each
 // suggests for its expenses and for its income. Records add places themselves; here the admin

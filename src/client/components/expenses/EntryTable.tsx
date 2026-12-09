@@ -1,29 +1,28 @@
 import { Fragment, useMemo, type ReactNode } from "react";
 import { Chip } from "@heroui/react";
 import { useI18n } from "@client/context/i18n";
-import { useCategoryName, useExpenses, usePlaceName, useSourceName } from "@client/context/expenses";
+import { useCategoryName, useExpenses, usePlaceName, useSideName } from "@client/context/expenses";
 import { useCurrentUser } from "@client/context/auth";
 import { hasSeveralGroups } from "@client/utils/access";
 import { addedBy, formatCents, nameOf } from "@client/utils/format";
 import { editingRow, Money, PendingChip, RowActions } from "@client/components/ui";
 import { RecordTable, recordColumns } from "@client/components/RecordTable";
-import { AccountName } from "@client/components/AccountIcon";
-import { signedEntry } from "@shared/expenses";
-import type { ExpenseEntry } from "@arthurzakharov/family-budget-be-client";
+import { SideName } from "@client/components/AccountIcon";
+import { entryAccount, signedEntry, type Entry } from "@shared/expenses";
 
 type Props = {
-  entries: ExpenseEntry[];
+  entries: Entry[];
   // Shown when there are no records
   emptyText?: string;
   // Show Edit and Delete buttons on each row when given
-  onEdit?: (entry: ExpenseEntry) => void;
-  onDelete?: (entry: ExpenseEntry) => void;
+  onEdit?: (entry: Entry) => void;
+  onDelete?: (entry: Entry) => void;
   editingId?: string | null;
   // Whether a record's delete request is running
   isDeleting?: (id: string) => boolean;
 };
 
-const column = recordColumns<ExpenseEntry>();
+const column = recordColumns<Entry>();
 
 // Sortable, paged list of income and expense records, in the order given until a header is
 // clicked. Expenses show as negative amounts. Each row opens to show the rest: the bank's times,
@@ -34,7 +33,7 @@ export function EntryTable({ entries, emptyText, onEdit, onDelete, editingId, is
   const showGroup = hasSeveralGroups(useCurrentUser());
   const { groups, members, categories } = useExpenses();
   const categoryName = useCategoryName();
-  const sourceName = useSourceName();
+  const sideName = useSideName();
   const placeName = usePlaceName();
   const { accounts, places } = useExpenses();
   const editable = onEdit !== undefined && onDelete !== undefined;
@@ -94,12 +93,13 @@ export function EntryTable({ entries, emptyText, onEdit, onDelete, editingId, is
           <Money cents={getValue()} format={c => formatCents(c, row.original.currency)} signed />
         ),
       }),
-      column.accessor(e => sourceName(e), {
+      // The household's side: the account (and its purpose, when it says something) the money reached or left.
+      column.accessor(e => sideName(t, entryAccount(e).accountId, entryAccount(e).purpose), {
         id: "source",
         header: t("source.label"),
         enableSorting: true,
         sortFn: "text",
-        cell: ({ row }) => <AccountName accountId={row.original.accountId} />,
+        cell: ({ row }) => <SideName {...entryAccount(row.original)} />,
       }),
       ...(editable
         ? [
@@ -118,7 +118,7 @@ export function EntryTable({ entries, emptyText, onEdit, onDelete, editingId, is
           ]
         : []),
     ],
-    // categoryName, sourceName and placeName are rebuilt on every render, so `categories`, `accounts` and
+    // categoryName, sideName and placeName are rebuilt on every render, so `categories`, `accounts` and
     // `places` stand in for them.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [t, categories, accounts, places, editable, onEdit, onDelete, isDeleting],
@@ -127,7 +127,7 @@ export function EntryTable({ entries, emptyText, onEdit, onDelete, editingId, is
   // The rest of a record, under its row. Only what it has: one moment when the payment started
   // and was completed at once (or both, when the bank took the money later), no note when there
   // is none.
-  const details = (e: ExpenseEntry) => {
+  const details = (e: Entry) => {
     const income = e.kind === "income";
     const started = formatMoment(e.startedAt, e.hasTime, language);
     const completed = formatMoment(e.completedAt, e.hasTime, language);

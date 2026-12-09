@@ -134,12 +134,12 @@ export function TransactionTable({
         sortFn: "text",
         cell: ({ row }) => <SideName accountId={row.original.accountId} purpose={null} />,
       }),
-      column.accessor(tx => sideName(t, tx.otherAccountId, tx.otherPurpose), {
+      column.accessor(tx => sideName(t, tx.otherAccountId, tx.otherPurpose, tx.placeId), {
         id: "other",
         header: t("savings.other"),
         enableSorting: true,
         sortFn: "text",
-        cell: ({ row }) => <SideName accountId={row.original.otherAccountId} purpose={row.original.otherPurpose} />,
+        cell: ({ row }) => <SideName accountId={row.original.otherAccountId} purpose={row.original.otherPurpose} placeId={row.original.placeId} />,
       }),
       column.accessor(tx => signedAmount(tx), {
         id: "amount",

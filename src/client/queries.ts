@@ -39,7 +39,9 @@ export const queries = {
     queryKey: ["expenses", "categories"],
     queryFn: () => request(api.expenses.categories.$get()),
   }),
-  expenseEntries: queryOptions({ queryKey: ["expenses", "entries"], queryFn: () => request(api.expenses.entries.$get()) }),
+  // Every transaction: income and expenses (an account and the world outside) and transfers
+  // between the household's accounts and their purposes.
+  transactions: queryOptions({ queryKey: ["transactions"], queryFn: () => request(api.transactions.$get()) }),
   // Where money is spent or comes from, with the categories they suggest. Saving a record can add
   // a place or teach it a category, so the list is fetched again after records change.
   places: queryOptions({ queryKey: ["expenses", "places"], queryFn: () => request(api.expenses.places.$get()) }),
@@ -59,12 +61,8 @@ export const queries = {
   // The workspace's bank and cash accounts, each saying whether a record uses it (then it cannot
   // be deleted).
   accounts: queryOptions({ queryKey: ["expenses", "accounts"], queryFn: () => request(api.expenses.accounts.$get()) }),
-  transfers: queryOptions({
-    queryKey: ["expenses", "transfers"],
-    queryFn: () => request(api.expenses.transfers.$get()),
-  }),
-  // Entries planned payments made that this user has not closed yet. Fetching them also makes
-  // the entries of payments that came due, so the entry list is fetched again after them.
+  // Transactions planned payments made that this user has not closed yet. Fetching them also makes
+  // the transactions of payments that came due, so the list is fetched again after them.
   notifications: queryOptions({ queryKey: ["notifications"], queryFn: () => request(api.notifications.$get()) }),
   savingsGoals: queryOptions({ queryKey: ["budget", "goals"], queryFn: () => request(api.budget.goals.$get()) }),
 
@@ -97,11 +95,14 @@ type Options = {
   invalidates?: QueryKey[];
 };
 
-// Adds or changes one record of a cached list; the saved record replaces the cached one.
-// What changes with a transfer besides the list: balances, the deposit and ETF savings made of
-// transfers, crypto's money, its matches, and trades' links (a deleted transfer unlinks them).
-export const TRANSFER_DEPENDENTS: QueryKey[] = [
+// What changes with a transaction besides the list: balances, the deposit and ETF savings made of
+// transactions, crypto's money, its matches, trades' links (a deleted transfer unlinks them), the
+// places (saving one may add a place or teach it a category) and the notifications (saving confirms
+// an estimated amount, deleting closes its notification).
+export const TRANSACTION_DEPENDENTS: QueryKey[] = [
   ["expenses", "accounts"],
+  ["expenses", "places"],
+  ["notifications"],
   ["deposit"],
   ["etf"],
   ["crypto", "transfers"],
@@ -112,6 +113,7 @@ export const TRANSFER_DEPENDENTS: QueryKey[] = [
 // What changes with a crypto trade besides the list: the matches offered for linking.
 export const TRADE_DEPENDENTS: QueryKey[] = [["crypto", "matches"]];
 
+// Adds or changes one record of a cached list; the saved record replaces the cached one.
 export function useSaveMutation<T extends Record, V>(
   list: { queryKey: QueryKey },
   mutationFn: (vars: V) => Promise<T>,

@@ -1,5 +1,23 @@
 import { convertCents, type Convert } from "@shared/currencies";
-import type { Category, CategoryKind, ExpenseEntry, IntervalMonths, MoneySource } from "@arthurzakharov/family-budget-be-client";
+import type {
+  AccountPurpose,
+  Category,
+  CategoryKind,
+  IntervalMonths,
+  MoneySource,
+  Transaction,
+} from "@arthurzakharov/family-budget-be-client";
+
+// Income or an expense: a transaction between one of the household's accounts and the world
+// outside (a place). Transfers between the household's accounts are neither.
+export type Entry = Transaction & { kind: CategoryKind };
+export const isEntry = (t: Transaction): t is Entry => t.kind !== "transfer";
+
+// The household's side of income or an expense: the account the money reached or left, and its purpose.
+export const entryAccount = (e: Entry): { accountId: string; purpose: AccountPurpose } =>
+  e.kind === "income"
+    ? { accountId: e.toAccountId ?? "", purpose: e.toPurpose ?? "current" }
+    : { accountId: e.fromAccountId ?? "", purpose: e.fromPurpose ?? "current" };
 
 // How often a planned payment can repeat, in months.
 export const intervals: IntervalMonths[] = [1, 3, 4, 6, 12];
@@ -21,7 +39,7 @@ export function kindOf(categories: Category[], categoryId: string): CategoryKind
 }
 
 // Income adds, expenses take away. In cents.
-export const signedEntry = (e: ExpenseEntry) => (e.kind === "income" ? e.amountCents : -e.amountCents);
+export const signedEntry = (e: Entry) => (e.kind === "income" ? e.amountCents : -e.amountCents);
 
 // The byCategory key of records without a category (imported ones whose place has none yet).
 export const UNCATEGORIZED = "";
@@ -41,7 +59,7 @@ export type EntrySummary = Totals & {
 // in total, per category and per group. Amounts are whole cents, so the sums are exact.
 // `groupIds` lists groups to report even when they have no records yet.
 export function summarizeEntries(
-  entries: ExpenseEntry[],
+  entries: Entry[],
   convert: Convert,
   groupIds: string[] = [],
 ): EntrySummary {
@@ -86,8 +104,8 @@ export const parseDayRange = (period: string): { from: string; to: string } | nu
 // The records of one month ("YYYY-MM"), one day ("YYYY-MM-DD"), a range of days (see dayRange) or
 // of all time (ALL_TIME), newest first: by day, then by when they were completed, then the last
 // added first.
-export function periodRecords(entries: ExpenseEntry[], period: string): ExpenseEntry[] {
-  const moment = (e: ExpenseEntry) => e.completedAt;
+export function periodRecords(entries: Entry[], period: string): Entry[] {
+  const moment = (e: Entry) => e.completedAt;
   const range = parseDayRange(period);
   const inPeriod = (date: string) =>
     period === ALL_TIME ||

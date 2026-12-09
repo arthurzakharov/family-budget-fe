@@ -439,7 +439,7 @@ export const closedDialog = { open: false, record: null };
 // A dialog over a blurred page, for adding or editing something. Its contents are only mounted
 // while it is open, so a form inside starts afresh every time it opens.
 // Widths on larger screens; on phones every dialog is nearly full width.
-const modalWidths = { sm: "sm:max-w-sm", md: "sm:max-w-md", lg: "sm:max-w-lg" };
+const modalWidths = { sm: "sm:max-w-sm", md: "sm:max-w-md", lg: "sm:max-w-lg", xl: "sm:max-w-4xl" };
 
 export function FormModal({
   isOpen,
@@ -456,7 +456,7 @@ export function FormModal({
   // A line under the title
   description?: ReactNode;
   icon: ReactNode;
-  // "sm" for a field or two, "lg" for record forms
+  // "sm" for a field or two, "lg" for record forms, "xl" for lists to decide on (statement rows)
   size?: keyof typeof modalWidths;
   // Usually a form with <form.ModalForm> inside
   children: ReactNode;

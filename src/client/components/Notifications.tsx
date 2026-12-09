@@ -1,4 +1,3 @@
-import { AccountName } from "@client/components/AccountIcon";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button, Chip } from "@heroui/react";
@@ -13,7 +12,8 @@ import { formatCents, nameOf } from "@client/utils/format";
 import { notify } from "@client/utils/notify";
 import { Field, Message, Money, Section } from "@client/components/ui";
 import { canEdit } from "@shared/roles";
-import type { ExpenseEntry } from "@arthurzakharov/family-budget-be-client";
+import { SideName } from "@client/components/AccountIcon";
+import type { Transaction } from "@arthurzakharov/family-budget-be-client";
 
 // Planned payments that came due since this user last closed them, oldest first, above every
 // page. Each stays until the user closes it; one whose amount was only an estimate asks to
@@ -24,18 +24,19 @@ export function Notifications() {
   const notifications = useQuery(queries.notifications);
   const list = notifications.data ?? none;
 
-  // Fetching notifications makes the entries of payments that came due, so the cached entry
+  // Fetching notifications makes the transactions of payments that came due, so the cached
   // list may be missing them.
   const count = list.length;
   useEffect(() => {
-    if (count > 0) void qc.invalidateQueries({ queryKey: queries.expenseEntries.queryKey });
+    if (count > 0) void qc.invalidateQueries({ queryKey: queries.transactions.queryKey });
   }, [count, qc]);
 
   const dismiss = useMutation({
-    mutationFn: (entryIds: string[]) => request(api.notifications.dismiss.$post({ json: { entryIds } })),
-    onSuccess: (_, entryIds) =>
-      qc.setQueryData<ExpenseEntry[]>(queries.notifications.queryKey, cached =>
-        cached?.filter(n => !entryIds.includes(n.id)),
+    mutationFn: (transactionIds: string[]) =>
+      request(api.notifications.dismiss.$post({ json: { transactionIds } })),
+    onSuccess: (_, transactionIds) =>
+      qc.setQueryData<Transaction[]>(queries.notifications.queryKey, cached =>
+        cached?.filter(n => !transactionIds.includes(n.id)),
       ),
   });
 
@@ -72,14 +73,17 @@ export function Notifications() {
   );
 }
 
-function NotificationRow({ entry, onClose, isClosing }: { entry: ExpenseEntry; onClose: () => void; isClosing: boolean }) {
+function NotificationRow({ entry, onClose, isClosing }: { entry: Transaction; onClose: () => void; isClosing: boolean }) {
   const { t } = useI18n();
   const me = useCurrentUser();
   const { groups, categories } = useExpenses();
   const categoryName = useCategoryName();
   const [amount, setAmount] = useState(String(entry.amountCents / 100));
-  const confirm = useSaveMutation(queries.expenseEntries, (amountCents: number) =>
-    request(api.expenses.entries[":id"].confirm.$put({ param: { id: entry.id }, json: { amountCents } })),
+  const confirm = useSaveMutation(
+    queries.transactions,
+    (amountCents: number) =>
+      request(api.transactions[":id"].confirm.$put({ param: { id: entry.id }, json: { amountCents } })),
+    { invalidates: [["expenses", "accounts"]] },
   );
   const income = entry.kind === "income";
   const asksAmount = entry.needsConfirmation && canEdit(me);
@@ -107,7 +111,11 @@ function NotificationRow({ entry, onClose, isClosing }: { entry: ExpenseEntry; o
           )}
         </div>
         <div className="text-sm text-muted">
-          {entry.date} · {t(income ? "type.income" : "type.expense")} · <AccountName accountId={entry.accountId} />
+          {entry.date} · {t(income ? "type.income" : "type.expense")} · {income ? (
+            <SideName accountId={entry.toAccountId} purpose={entry.toPurpose} />
+          ) : (
+            <SideName accountId={entry.fromAccountId} purpose={entry.fromPurpose} />
+          )}
           {hasSeveralGroups(me) && ` · ${nameOf(groups, entry.groupId)}`}
         </div>
         <Message error={errorCode(confirm.error)} />

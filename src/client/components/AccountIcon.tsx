@@ -53,13 +53,22 @@ export function AccountName({ accountId }: { accountId: string }) {
   return account ? <AccountWithIcon account={account} /> : <>?</>;
 }
 
-// One side of a transfer: its account (icon, then name and purpose), or "Outside the books".
-export function SideName({ accountId, purpose }: { accountId: string | null; purpose: AccountPurpose | null }) {
+// One side of a transaction: its account (icon, then name and purpose), or the world outside
+// (its place, when given).
+export function SideName({
+  accountId,
+  purpose,
+  placeId = null,
+}: {
+  accountId: string | null;
+  purpose: AccountPurpose | null;
+  placeId?: string | null;
+}) {
   const { t } = useI18n();
   const { accounts } = useExpenses();
   const sideName = useSideName();
   const account = accounts.find(a => a.id === accountId);
-  const name = sideName(t, accountId, purpose);
+  const name = sideName(t, accountId, purpose, placeId);
   return account ? <AccountWithIcon account={account} label={name} /> : <>{name}</>;
 }
 

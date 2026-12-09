@@ -5,8 +5,7 @@ import { Section } from "@client/components/ui";
 import { ALL, FilterBar, ListTitle, SearchPicker, usePeriodFilter, usePeriodText } from "@client/components/PeriodFilter";
 import { EntryTable } from "@client/components/expenses/EntryTable";
 import { AccountIcon } from "@client/components/AccountIcon";
-import { dayRange, periodRecords } from "@shared/expenses";
-import type { ExpenseEntry } from "@arthurzakharov/family-budget-be-client";
+import { dayRange, entryAccount, periodRecords, type Entry } from "@shared/expenses";
 
 // The category and place filters' value for records without one.
 const NONE = "none";
@@ -16,14 +15,14 @@ const NONE = "none";
 // newest first. Kept by the page when more of it (e.g. the totals above the card) follows the same
 // filters.
 export type EntryFilter = ReturnType<typeof useEntryFilter>;
-export function useEntryFilter(entries: ExpenseEntry[]) {
+export function useEntryFilter(entries: Entry[]) {
   const period = usePeriodFilter(entries.map(e => e.date));
   const [account, setAccount] = useState(ALL);
   const [category, setCategory] = useState(ALL);
   const [place, setPlace] = useState(ALL);
   const matching = entries.filter(
     e =>
-      (account === ALL || e.accountId === account) &&
+      (account === ALL || entryAccount(e).accountId === account) &&
       (category === ALL || (e.categoryId ?? NONE) === category) &&
       (place === ALL || (e.placeId ?? NONE) === place),
   );
@@ -84,7 +83,7 @@ export function FilterTitle({ filter, actions }: { filter: EntryFilter; actions?
 }
 
 type Props = Omit<Parameters<typeof EntryTable>[0], "entries"> & {
-  entries: ExpenseEntry[];
+  entries: Entry[];
   // The filters, when the page keeps them; otherwise the card keeps its own.
   filter?: EntryFilter;
   // Shown above the table, e.g. an error
@@ -142,7 +141,7 @@ function CategoryFilter({
   onChange,
 }: {
   value: string;
-  entries: ExpenseEntry[];
+  entries: Entry[];
   onChange: (category: string) => void;
 }) {
   const { t } = useI18n();
@@ -183,7 +182,7 @@ function PlaceFilter({
   onChange,
 }: {
   value: string;
-  entries: ExpenseEntry[];
+  entries: Entry[];
   onChange: (place: string) => void;
 }) {
   const { t } = useI18n();

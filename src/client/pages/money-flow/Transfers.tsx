@@ -1,9 +1,9 @@
 import { Fragment, useMemo, useState, type ReactNode } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { Button, Chip } from "@heroui/react";
 import { ArrowRight, Pencil, Plus } from "@gravity-ui/icons";
 import { api, errorCode, request } from "@client/api";
-import { none, queries, TRANSFER_DEPENDENTS, useDeleteMutation } from "@client/queries";
+import { none, queries, TRANSACTION_DEPENDENTS, useDeleteMutation } from "@client/queries";
+import { useQuery } from "@tanstack/react-query";
 import { useI18n } from "@client/context/i18n";
 import { useCurrentUser } from "@client/context/auth";
 import { useExpenses, useSideName } from "@client/context/expenses";
@@ -13,7 +13,7 @@ import { hasSeveralGroups } from "@client/utils/access";
 import { addedBy, formatAmount, formatCents, formatCoins, nameOf } from "@client/utils/format";
 import { tradeMoney } from "@client/components/crypto/TradeLinks";
 import { closedDialog, FormModal, type RecordDialog } from "@client/components/form";
-import { TransferForm } from "@client/components/expenses/TransferForm";
+import { TransactionForm } from "@client/components/expenses/TransactionForm";
 import { RecordTable, recordColumns } from "@client/components/RecordTable";
 import { editingRow, Message, Money, PendingChip, RowActions, Section } from "@client/components/ui";
 import {
@@ -29,16 +29,15 @@ import {
 import { useAccountsNeeded } from "@client/components/expenses/AccountsNeeded";
 import { AccountIcon, SideName } from "@client/components/AccountIcon";
 import { useConfirmDelete } from "@client/components/ConfirmDelete";
-import type { AccountPurpose, Transfer } from "@arthurzakharov/family-budget-be-client";
-import { OUTSIDE } from "@client/components/expenses/TransferForm";
+import type { Account, AccountPurpose, Transaction } from "@arthurzakharov/family-budget-be-client";
+
+type Transfer = Transaction;
 
 const column = recordColumns<Transfer>();
 
-// A side as one filter value: an account's id and purpose, e.g. "<id>|etf", or OUTSIDE.
-const sideKey = (accountId: string | null, purpose: AccountPurpose | null) =>
-  accountId === null ? OUTSIDE : `${accountId}|${purpose}`;
+// A side as one filter value: an account's id and purpose, e.g. "<id>|etf".
+const sideKey = (accountId: string | null, purpose: AccountPurpose | null) => `${accountId}|${purpose}`;
 const parseKey = (key: string) => {
-  if (key === OUTSIDE) return { accountId: null, purpose: null };
   const [accountId = "", purpose] = key.split("|");
   return { accountId, purpose: (purpose ?? "current") as AccountPurpose };
 };
@@ -99,25 +98,23 @@ function useSideKeyName() {
   };
 }
 
-// Money moved between the family's accounts and their purposes (everyday money, the deposit, ETFs), or into or out of the books. It is neither income nor expense, so the cash
-// flow totals leave it out. Only for admins and contributors, within the groups they may see.
+// Money moved between the family's accounts and their purposes (everyday money, the deposit, ETFs).
+// It is neither income nor expense, so the cash flow totals leave it out. Only for admins and contributors, within the groups they may see.
 export function Transfers() {
   const { t, language } = useI18n();
   const { missing, notice } = useAccountsNeeded();
   const me = useCurrentUser();
   const showGroup = hasSeveralGroups(me);
-  const { groups, members, accounts } = useExpenses();
-  const transfers = useQuery(queries.transfers);
-  const all = transfers.data ?? none;
+  const { groups, members, accounts, transfers: all, transactionsError } = useExpenses();
   // Trades linked to transfers into or out of crypto, shown under them
   const trades = useQuery(queries.cryptoTransactions).data ?? none;
   const filter = useTransferFilter(all);
   const title = useTransferTitle(filter);
   const [dialog, setDialog] = useState<RecordDialog<Transfer>>(closedDialog);
   const remove = useDeleteMutation(
-    queries.transfers,
-    id => request(api.expenses.transfers[":id"].$delete({ param: { id } })),
-    { invalidates: TRANSFER_DEPENDENTS },
+    queries.transactions,
+    id => request(api.transactions[":id"].$delete({ param: { id } })),
+    { invalidates: TRANSACTION_DEPENDENTS },
   );
   const deleting = usePendingIds();
   const { confirmDelete, dialog: confirmDialog } = useConfirmDelete();
@@ -130,6 +127,7 @@ export function Transfers() {
     `${fromName(tr)} → ${toName(tr)} · ${formatCents(tr.amountCents, tr.currency)} · ${tr.date}`;
 
   const onSaved = (tr: Transfer) => {
+    // Turned into income or an expense: it shows on the Manage tab now.
     if (dialog.record) notify.updated(t("transfers.updated"), describe(tr));
     else notify.created(t("transfers.added"), describe(tr));
     setDialog(d => ({ ...d, open: false }));
@@ -264,7 +262,7 @@ export function Transfers() {
           <SideFilter label={t("transfers.from")} allLabel={t("transfers.allFrom")} value={filter.from} onChange={filter.setFrom} />
           <SideFilter label={t("transfers.to")} allLabel={t("transfers.allTo")} value={filter.to} onChange={filter.setTo} />
         </FilterBar>
-        <Message error={errorCode(remove.error ?? transfers.error)} />
+        <Message error={errorCode(remove.error ?? transactionsError)} />
         {/* Other filters start on the first page with every row closed. */}
         <RecordTable
           key={`${range.from}:${range.to}:${filter.from}:${filter.to}`}
@@ -284,7 +282,11 @@ export function Transfers() {
         title={dialog.record ? t("common.edit") : t("transfers.add")}
         icon={dialog.record ? <Pencil className="size-5" /> : <Plus className="size-5" />}
       >
-        <TransferForm editing={dialog.record} onSaved={onSaved} />
+        <TransactionForm
+          editing={dialog.record}
+          initial={{ from: firstSide(accounts), to: secondSide(accounts) }}
+          onSaved={onSaved}
+        />
       </FormModal>
 
       {confirmDialog}
@@ -292,7 +294,14 @@ export function Transfers() {
   );
 }
 
-// Every side, or one of them: an account's purpose, or outside the books.
+// Where a new transfer starts: from the first account's first purpose to the next side there is.
+const firstSide = (accounts: Account[]) => ({ accountId: accounts[0]?.id ?? null, purpose: accounts[0]?.purposes[0] ?? null });
+function secondSide(accounts: Account[]) {
+  const sides = accounts.flatMap(a => a.purposes.map(purpose => ({ accountId: a.id, purpose })));
+  return sides[1] ?? { accountId: null, purpose: null };
+}
+
+// Every side, or one of them: an account's purpose.
 function SideFilter({
   label,
   allLabel,
@@ -314,7 +323,6 @@ function SideFilter({
       .flatMap(a =>
         a.purposes.map(p => ({ id: sideKey(a.id, p), label: sideName(t, a.id, p), icon: <AccountIcon account={a} /> })),
       ),
-    { id: OUTSIDE, label: t("transfers.outside") },
   ];
   // An account that has since been deleted shows every side again.
   const selected = options.some(o => o.id === value) ? value : ALL;

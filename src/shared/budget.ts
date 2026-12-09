@@ -1,4 +1,5 @@
-import type { Category, ExpenseEntry, SavingsGoal, UpcomingPayment } from "@arthurzakharov/family-budget-be-client";
+import type { Category, SavingsGoal, UpcomingPayment } from "@arthurzakharov/family-budget-be-client";
+import type { Entry } from "@shared/expenses";
 import { convertCents, type Convert } from "@shared/currencies";
 import { kindOf } from "@shared/expenses";
 
@@ -56,7 +57,7 @@ type MonthBudgetParams = {
   today: string;
   groupId: string;
   categories: Category[];
-  entries: ExpenseEntry[];
+  entries: Entry[];
   // Planned payments still to come (any group, any time); only the group's in the month count
   upcoming: UpcomingPayment[];
   goals: SavingsGoal[];

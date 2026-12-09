@@ -7,7 +7,7 @@ import { useCategoryName, useExpenses } from "@client/context/expenses";
 import { todayText, useAppForm } from "@client/components/form";
 import { UserSelect } from "@client/components/UserSelect";
 import { defaultGroup, GroupSelect } from "@client/components/GroupSelect";
-import { AccountField, firstAccount, SourceToggle } from "@client/components/expenses/EntryForm";
+import { AccountField, firstAccount, SourceToggle } from "@client/components/expenses/fields";
 import { intervals, kindOf, MAX_NOTE_LENGTH } from "@shared/expenses";
 import type { CategoryKind, IntervalMonths, MoneySource, PlannedPayment } from "@arthurzakharov/family-budget-be-client";
 
@@ -34,8 +34,8 @@ export function PlannedPaymentForm({ editing, onSaved }: Props) {
           ? api.expenses.planned[":id"].$put({ param: { id: editing.id }, json })
           : api.expenses.planned.$post({ json }),
       ),
-    // A payment that has come due makes entries; the upcoming ones change with it.
-    { invalidates: [queries.expenseEntries.queryKey, queries.notifications.queryKey, ["expenses", "upcoming"]] },
+    // A payment that has come due makes transactions; the upcoming ones change with it.
+    { invalidates: [queries.transactions.queryKey, queries.notifications.queryKey, ["expenses", "upcoming"]] },
   );
 
   const form = useAppForm({

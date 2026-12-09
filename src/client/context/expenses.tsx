@@ -1,6 +1,18 @@
 import { useQuery } from "@tanstack/react-query";
 import { none, queries } from "@client/queries";
-import type { Account, AccountPurpose, Category, CategoryKind, Place } from "@arthurzakharov/family-budget-be-client";
+import { isEntry } from "@shared/expenses";
+import type {
+  Account,
+  AccountPurpose,
+  Category,
+  CategoryKind,
+  Place,
+  Transaction,
+} from "@arthurzakharov/family-budget-be-client";
+
+// Kept outside the hook, so the query keeps each picked list until the transactions change.
+const pickEntries = (list: Transaction[]) => list.filter(isEntry);
+const pickTransfers = (list: Transaction[]) => list.filter(t => t.kind === "transfer");
 
 // The expenses page's data, shared by all of its tabs. Each list comes from the query cache, so
 // switching tabs (or coming back to the page) needs no new requests.
@@ -8,7 +20,9 @@ export function useExpenses() {
   const groups = useQuery(queries.groups);
   const members = useQuery(queries.members);
   const expenseCategories = useQuery(queries.expenseCategories);
-  const expenseEntries = useQuery(queries.expenseEntries);
+  const transactions = useQuery(queries.transactions);
+  const entries = useQuery({ ...queries.transactions, select: pickEntries });
+  const transfers = useQuery({ ...queries.transactions, select: pickTransfers });
   const accounts = useQuery(queries.accounts);
   const currencies = useQuery(queries.currencies);
   const places = useQuery(queries.places);
@@ -18,7 +32,7 @@ export function useExpenses() {
       groups.isPending ||
       members.isPending ||
       expenseCategories.isPending ||
-      expenseEntries.isPending ||
+      transactions.isPending ||
       accounts.isPending ||
       currencies.isPending ||
       places.isPending,
@@ -27,7 +41,12 @@ export function useExpenses() {
     // All categories, hidden ones too, so old records still show their category's name
     categories: expenseCategories.data ?? none,
     // Only the records of groups this user may see; the server leaves out the rest.
-    entries: expenseEntries.data ?? none,
+    transactions: transactions.data ?? none,
+    // Of them, income and expenses (each between an account and a place)…
+    entries: entries.data ?? none,
+    // …and transfers between the household's accounts and their purposes.
+    transfers: transfers.data ?? none,
+    transactionsError: transactions.error,
     // Bank and cash accounts
     accounts: accounts.data ?? none,
     // Where money is spent or comes from, by name
@@ -51,13 +70,19 @@ export function useCategoryName() {
   };
 }
 
-// A transfer side's name: "Outside the books", or its account's name, with the purpose when it
+// A side's name: the place (or "Outside" without one) for the world outside, or its account's name, with the purpose when it
 // says something (anything but everyday money, or an account with several purposes), e.g.
 // "Trade Republic · ETF".
 export function useSideName() {
-  const { accounts } = useExpenses();
-  return (t: (key: string) => string, accountId: string | null, purpose: AccountPurpose | null) => {
-    if (accountId === null) return t("transfers.outside");
+  const { accounts, places } = useExpenses();
+  return (
+    t: (key: string) => string,
+    accountId: string | null,
+    purpose: AccountPurpose | null,
+    // The world outside's side: its place, when it names one
+    placeId: string | null = null,
+  ) => {
+    if (accountId === null) return places.find(p => p.id === placeId)?.name ?? t("transfers.outside");
     const account = accounts.find(a => a.id === accountId);
     if (!account) return "?";
     return purpose && (purpose !== "current" || account.purposes.length > 1)
@@ -80,12 +105,6 @@ export function useAccountLabel() {
   return (account: Account) => (several ? `${account.name} · ${account.currency}` : account.name);
 }
 
-// Where a record's money came from or went to: its bank or cash account's name.
-export function useSourceName() {
-  const accountName = useAccountName();
-  return (record: { accountId: string }) => accountName(record.accountId);
-}
-
 // The name of a record's place; "" for none.
 export function usePlaceName() {
   const { places } = useExpenses();
@@ -102,4 +121,10 @@ export const findPlace = (places: Place[], name: string) => {
 export function suggestedCategory(place: Place | undefined, kind: CategoryKind, categories: Category[]) {
   const id = kind === "expense" ? place?.expenseCategoryId : place?.incomeCategoryId;
   return categories.find(c => c.id === id && c.kind === kind && !c.hidden)?.id;
+}
+
+// Where a planned payment's money comes from or goes to: its bank or cash account's name.
+export function useSourceName() {
+  const accountName = useAccountName();
+  return (record: { accountId: string }) => accountName(record.accountId);
 }

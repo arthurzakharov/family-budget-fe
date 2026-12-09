@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
-import type { Category, ExpenseEntry, UpcomingPayment } from "@arthurzakharov/family-budget-be-client";
+import type { Category, UpcomingPayment } from "@arthurzakharov/family-budget-be-client";
+import type { Entry } from "@shared/expenses";
 import { addMonths, goalFor, lastDay, monthBudget } from "@shared/budget";
 import { converter } from "@shared/currencies";
 
@@ -9,7 +10,7 @@ const categories: Category[] = [
   { id: "salary", kind: "income", name: null, hidden: false },
 ];
 
-const entry = (over: Partial<ExpenseEntry>): ExpenseEntry => ({
+const entry = (over: Partial<Entry>): Entry => ({
   id: crypto.randomUUID(),
   userId: "u",
   groupId: "g1",
@@ -18,8 +19,10 @@ const entry = (over: Partial<ExpenseEntry>): ExpenseEntry => ({
   date: "2026-03-05",
   amountCents: 1000,
   currency: "EUR",
-  source: "bank",
-  accountId: "b1",
+  fromAccountId: "b1",
+  fromPurpose: "current",
+  toAccountId: null,
+  toPurpose: null,
   note: "",
   placeId: null,
   plannedPaymentId: null,
