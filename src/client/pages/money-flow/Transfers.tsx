@@ -1,6 +1,6 @@
 import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Button } from "@heroui/react";
+import { Button, Chip } from "@heroui/react";
 import { ArrowRight, Pencil, Plus } from "@gravity-ui/icons";
 import { api, errorCode, request } from "@client/api";
 import { none, queries, TRANSFER_DEPENDENTS, useDeleteMutation } from "@client/queries";
@@ -10,11 +10,12 @@ import { useExpenses, useSideName } from "@client/context/expenses";
 import { usePendingIds } from "@client/utils/pending";
 import { notify } from "@client/utils/notify";
 import { hasSeveralGroups } from "@client/utils/access";
-import { addedBy, formatCents, nameOf } from "@client/utils/format";
+import { addedBy, formatAmount, formatCents, formatCoins, nameOf } from "@client/utils/format";
+import { tradeMoney } from "@client/components/crypto/TradeLinks";
 import { closedDialog, FormModal, type RecordDialog } from "@client/components/form";
 import { TransferForm } from "@client/components/expenses/TransferForm";
 import { RecordTable, recordColumns } from "@client/components/RecordTable";
-import { editingRow, Message, Money, RowActions, Section } from "@client/components/ui";
+import { editingRow, Message, Money, PendingChip, RowActions, Section } from "@client/components/ui";
 import {
   ALL,
   FilterBar,
@@ -108,6 +109,8 @@ export function Transfers() {
   const { groups, members, accounts } = useExpenses();
   const transfers = useQuery(queries.transfers);
   const all = transfers.data ?? none;
+  // Trades linked to transfers into or out of crypto, shown under them
+  const trades = useQuery(queries.cryptoTransactions).data ?? none;
   const filter = useTransferFilter(all);
   const title = useTransferTitle(filter);
   const [dialog, setDialog] = useState<RecordDialog<Transfer>>(closedDialog);
@@ -144,7 +147,19 @@ export function Transfers() {
 
   const columns = useMemo(
     () => [
-      column.accessor("date", { header: t("common.date"), enableSorting: true, sortFn: "basic", meta: { className: "whitespace-nowrap" } }),
+      // Imported before the bank completed it: a later statement fills it in.
+      column.accessor("date", {
+        header: t("common.date"),
+        enableSorting: true,
+        sortFn: "basic",
+        meta: { className: "whitespace-nowrap" },
+        cell: ({ row, getValue }) => (
+          <span className="inline-flex items-center gap-2">
+            {getValue()}
+            {row.original.pending && <PendingChip />}
+          </span>
+        ),
+      }),
       column.accessor(tr => `${fromName(tr)} → ${toName(tr)}`, {
         id: "accounts",
         header: `${t("transfers.from")} → ${t("transfers.to")}`,
@@ -184,7 +199,28 @@ export function Transfers() {
   );
 
   // The rest of a transfer, under its row: when it was made, where the money left from and where
-  // it arrived, who added it, its group, and its note when it has one.
+  // it arrived, who added it, its group, its note when it has one, and the crypto trades it paid
+  // for (or took the money of).
+  const linkedTrades = (tr: Transfer): [string, ReactNode][] => {
+    const paid = trades.filter(tx => tx.transferId === tr.id);
+    if (paid.length === 0) return [];
+    return [
+      [
+        t("crypto.trades"),
+        <ul className="flex flex-col gap-0.5">
+          {paid.map(tx => (
+            <li key={tx.id} className="inline-flex items-center gap-2">
+              <Chip size="sm" color={tx.type === "buy" ? "success" : "danger"} variant="soft">
+                {t(`type.${tx.type}`)}
+              </Chip>
+              {formatCoins(tx.amount)} {tx.coin} · {formatAmount(tradeMoney(tx), tx.currency)}
+            </li>
+          ))}
+        </ul>,
+      ],
+    ];
+  };
+
   const details = (tr: Transfer) => {
     const day = new Intl.DateTimeFormat(language, { day: "numeric", month: "long", year: "numeric" }).format(
       toDate(tr.date),
@@ -196,6 +232,7 @@ export function Transfers() {
       [t("common.addedBy"), addedBy(members, tr.userId, t)],
       ...(showGroup ? [[t("transactions.group"), nameOf(groups, tr.groupId)] as [string, ReactNode]] : []),
       ...(tr.note ? [[t("expenses.note"), tr.note] as [string, ReactNode]] : []),
+      ...linkedTrades(tr),
     ];
     return (
       <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-1 py-1 text-sm whitespace-normal">

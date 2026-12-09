@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useStore } from "@tanstack/react-form";
 import { useNavigate } from "@tanstack/react-router";
@@ -77,39 +77,18 @@ export function Accounts() {
       ),
     }),
     column.accessor("currency", { header: t("currency.label"), enableSorting: true, sortFn: "text" }),
-    // What it holds today, and what that counts from.
+    // What it holds today
     column.accessor("balanceCents", {
       id: "balance",
       header: t("accounts.balance"),
       enableSorting: true,
       sortFn: "basic",
       // Only everyday money has a balance; savings show on their own pages.
-      cell: ({ row, getValue }) =>
-        row.original.purposes.includes("current") ? (
-          <Money cents={getValue()} format={c => formatCents(c, row.original.currency)} signed />
-        ) : (
-          "—"
-        ),
-    }),
-    column.display({
-      id: "opening",
-      header: t("accounts.opening"),
-      meta: { className: "text-muted whitespace-nowrap" },
-      cell: ({ row: { original: a } }) =>
-        a.openingDate === null && a.openingBalanceCents === 0
-          ? "—"
-          : t(a.openingDate === null ? "accounts.openingAlways" : "accounts.openingOn", {
-              amount: formatCents(a.openingBalanceCents, a.currency),
-              date: a.openingDate === null ? "" : formatDay(a.openingDate, language),
-            }),
+      cell: ({ row }) => balance(row.original),
     }),
     column.accessor(a => a.purposes.map(p => t(`purpose.${p}`)).join(", "), {
       id: "purposes",
       header: t("accounts.purposes"),
-    }),
-    column.accessor("iban", {
-      header: t("accounts.iban"),
-      cell: ({ getValue }) => formatIban(getValue()) || "—",
     }),
     column.display({
       id: "actions",
@@ -118,13 +97,52 @@ export function Accounts() {
       cell: ({ row: { original: account } }) => (
         <RowActions
           onEdit={() => open(account.kind, account)}
+          onDelete={() => onDelete(account)}
           // An account with records stays; the server would refuse anyway.
-          {...(!account.inUse && { onDelete: () => onDelete(account) })}
+          {...(account.inUse && { deleteBlocked: t("errors.accountInUse") })}
           isDeleting={deleting.isPending(account.id)}
         />
       ),
     }),
   ];
+
+  // Only everyday money has a balance; savings show on their own pages.
+  const balance = (a: Account) =>
+    a.purposes.includes("current") ? (
+      <Money cents={a.balanceCents} format={c => formatCents(c, a.currency)} signed />
+    ) : (
+      "—"
+    );
+
+  // What opens under an account's row: its IBAN, what it is used for, balance, currency, and the
+  // opening balance the balance counts from.
+  const details = (a: Account) => {
+    const items: [string, ReactNode][] = [
+      ...(a.kind === "bank" ? [[t("accounts.iban"), formatIban(a.iban) || "—"] as [string, ReactNode]] : []),
+      [t("accounts.purposes"), a.purposes.map(p => t(`purpose.${p}`)).join(", ")],
+      [t("accounts.balance"), balance(a)],
+      [t("currency.label"), a.currency],
+      [
+        t("accounts.opening"),
+        a.openingDate === null && a.openingBalanceCents === 0
+          ? "—"
+          : t(a.openingDate === null ? "accounts.openingAlways" : "accounts.openingOn", {
+              amount: formatCents(a.openingBalanceCents, a.currency),
+              date: a.openingDate === null ? "" : formatDay(a.openingDate, language),
+            }),
+      ],
+    ];
+    return (
+      <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-1 py-1 text-sm whitespace-normal">
+        {items.map(([label, value]) => (
+          <Fragment key={label}>
+            <dt className="text-muted">{label}</dt>
+            <dd>{value}</dd>
+          </Fragment>
+        ))}
+      </dl>
+    );
+  };
 
   const all = accounts.data ?? none;
 
@@ -158,6 +176,7 @@ export function Accounts() {
             getRowId={a => a.id}
             paged={false}
             rowClassName={a => editingRow(dialog.open && a.id === dialog.record?.id)}
+            renderDetails={details}
           />
           </Section>
         </Fragment>
@@ -220,7 +239,7 @@ const shared = (json: AccountJson) => ({
   openingDate: json.openingDate || null,
 });
 
-const PURPOSES: AccountPurpose[] = ["current", "deposit", "etf"];
+const PURPOSES: AccountPurpose[] = ["current", "deposit", "etf", "crypto"];
 
 // What a bank account is used for, at least one: everyday money (its balance and records), the
 // deposit, ETFs. Transfers then go to one of them. Use inside <form.AppField name="purposes">.

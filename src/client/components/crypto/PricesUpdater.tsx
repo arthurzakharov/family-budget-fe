@@ -2,22 +2,24 @@ import { Button } from "@heroui/react";
 import { ArrowsRotateRight } from "@gravity-ui/icons";
 import { errorCode } from "@client/api";
 import { useI18n } from "@client/context/i18n";
-import { useCrypto, type useUpdatePrices } from "@client/context/crypto";
 import { Message } from "@client/components/ui";
 import { notify } from "@client/utils/notify";
 
 // Date and time formats per app language, as in the date pickers
 const locales = { en: "en-GB", ru: "ru-RU" } as const;
 
-// The page's "Update prices" request (see useUpdatePrices), shared by the button and its error
-type PricesUpdate = ReturnType<typeof useUpdatePrices>;
+// The page's "Update prices" request (see useUpdatePrices and useUpdateEtfPrices), shared by the button and its error
+type PricesUpdate = {
+  mutate: (vars: undefined, options?: { onSuccess?: () => void }) => void;
+  isPending: boolean;
+  error: Error | null;
+};
 
 // The "Update prices" button for the holdings' header, with the time the prices were last
 // fetched underneath, both aligned to the right. Prices are never fetched on their own, so the
-// price API's limits are not used up.
-export function PricesUpdater({ update }: { update: PricesUpdate }) {
+// price API's limits are not used up. Used for coins and for ETF funds.
+export function PricesUpdater({ update, pricesFetchedAt }: { update: PricesUpdate; pricesFetchedAt: string | null }) {
   const { t, language } = useI18n();
-  const { pricesFetchedAt } = useCrypto();
 
   const onPress = () =>
     update.mutate(undefined, {

@@ -1,11 +1,11 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { Chip, Table } from "@heroui/react";
-import { ChevronDown } from "@gravity-ui/icons";
+import { ChartPie, ChevronDown } from "@gravity-ui/icons";
 import { useI18n, type TranslationKey } from "@client/context/i18n";
 import { useSideName } from "@client/context/expenses";
 import { SideName } from "@client/components/AccountIcon";
 import { addedBy, formatMoney } from "@client/utils/format";
-import { editingRow, Money, RowActions } from "@client/components/ui";
+import { editingRow, IconAction, Money, PendingChip, RowActions } from "@client/components/ui";
 import { RecordTable, recordColumns } from "@client/components/RecordTable";
 import { signedAmount } from "@shared/transactions";
 import { CAPITAL_GAINS_TAX, SOLIDARITY_SURCHARGE } from "@shared/interest";
@@ -24,6 +24,10 @@ type Props = {
   members: Member[];
   // Shows the totals underneath when given
   totals?: Totals;
+  // Show a button on each row to split it (e.g. among ETFs) when given
+  onSplit?: (transaction: SavingsTransaction) => void;
+  // What opens under a row (e.g. its split among ETFs); rows do not open without it
+  renderDetails?: (transaction: SavingsTransaction) => ReactNode;
   // Show Edit and Delete buttons on each row when given
   onEdit?: (transaction: SavingsTransaction) => void;
   onDelete?: (transaction: SavingsTransaction) => void;
@@ -73,6 +77,8 @@ export function TransactionTable({
   emptyText = "transactions.empty",
   members,
   totals,
+  onSplit,
+  renderDetails,
   onEdit,
   onDelete,
   editingId,
@@ -105,11 +111,18 @@ export function TransactionTable({
           );
         },
       }),
+      // Imported before the bank completed it: a later statement fills it in.
       column.accessor("date", {
         header: t("common.date"),
         enableSorting: true,
         sortFn: "basic",
         meta: { isRowHeader: true, className: "whitespace-nowrap" },
+        cell: ({ row, getValue }) => (
+          <span className="inline-flex items-center gap-2">
+            {getValue()}
+            {row.original.pending && <PendingChip />}
+          </span>
+        ),
       }),
       column.accessor(tx => sideName(t, tx.accountId, null), {
         id: "account",
@@ -139,17 +152,26 @@ export function TransactionTable({
               header: " ",
               meta: { ariaLabel: t("common.edit") },
               cell: ({ row }) => (
-                <RowActions
-                  onEdit={() => onEdit(row.original)}
-                  onDelete={() => onDelete(row.original)}
-                  isDeleting={isDeleting?.(row.original.id)}
-                />
+                <div className="flex justify-end gap-1">
+                  {onSplit && (
+                    <IconAction
+                      label={t("etf.split")}
+                      icon={<ChartPie className="size-4" />}
+                      onPress={() => onSplit(row.original)}
+                    />
+                  )}
+                  <RowActions
+                    onEdit={() => onEdit(row.original)}
+                    onDelete={() => onDelete(row.original)}
+                    isDeleting={isDeleting?.(row.original.id)}
+                  />
+                </div>
               ),
             }),
           ]
         : []),
     ],
-    [t, members, editable, onEdit, onDelete, isDeleting, formatDeposit, sideName],
+    [t, members, editable, onSplit, onEdit, onDelete, isDeleting, formatDeposit, sideName],
   );
 
   // The totals cover every transaction shown, not only the open page.
@@ -180,7 +202,7 @@ export function TransactionTable({
       );
     return (
       <Table.Row key={id} id={id} className={isDetail ? `${detailRow} ${folded ? foldedRow : ""}` : balanceRow(showTotals)}>
-        <Table.Cell colSpan={5}>{fold(content)}</Table.Cell>
+        <Table.Cell colSpan={renderDetails ? 6 : 5}>{fold(content)}</Table.Cell>
         <Table.Cell colSpan={editable ? 2 : 1} className="tabular-nums">
           {fold(value)}
         </Table.Cell>
@@ -212,6 +234,7 @@ export function TransactionTable({
       columns={columns}
       getRowId={tx => tx.id}
       rowClassName={tx => editingRow(tx.id === editingId)}
+      renderDetails={renderDetails}
       footer={
         totals && (
           <>

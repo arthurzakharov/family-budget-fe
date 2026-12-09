@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@heroui/react";
@@ -18,7 +18,7 @@ import { ListTitle } from "@client/components/PeriodFilter";
 import { useConfirmDelete } from "@client/components/ConfirmDelete";
 import type { SavingsTransaction, Transfer } from "@arthurzakharov/family-budget-be-client";
 
-type SavingsPurpose = "deposit" | "etf";
+type SavingsPurpose = "deposit" | "etf" | "crypto";
 
 type Props = {
   purpose: SavingsPurpose;
@@ -26,6 +26,11 @@ type Props = {
   format: (cents: number) => string;
   // What the table says without rows
   emptyText: TranslationKey;
+  // The list's title; "Transactions" by default
+  title?: TranslationKey;
+  // A button on each row to split it (e.g. among ETFs), and what opens under a row
+  onSplit?: (transaction: SavingsTransaction) => void;
+  renderDetails?: (transaction: SavingsTransaction) => ReactNode;
 };
 
 // The dialog: whether it is open, the transfer it edits (null: adding), and where added money starts.
@@ -35,7 +40,15 @@ type Dialog = { open: boolean; record: Transfer | null; initial?: { from: SideVa
 // Each is a transfer to or from an account's purpose, so the transfer form records it: money put in
 // starts from outside the books (e.g. before the bank statements start), money taken out goes
 // out of them; either side can be changed to an account. Only for admins and contributors.
-export function SavingsRecords({ purpose, transactions, format, emptyText }: Props) {
+export function SavingsRecords({
+  purpose,
+  transactions,
+  format,
+  emptyText,
+  title = "transactions.title",
+  onSplit,
+  renderDetails,
+}: Props) {
   const { t } = useI18n();
   const navigate = useNavigate();
   const me = useCurrentUser();
@@ -90,7 +103,7 @@ export function SavingsRecords({ purpose, transactions, format, emptyText }: Pro
         />
       )}
       <ListTitle
-        title={t("transactions.title")}
+        title={t(title)}
         actions={
           <>
             <Button
@@ -116,8 +129,11 @@ export function SavingsRecords({ purpose, transactions, format, emptyText }: Pro
         <TransactionTable
           transactions={transactions}
           format={format}
+          label={title}
           emptyText={emptyText}
           members={members}
+          onSplit={onSplit}
+          renderDetails={renderDetails}
           onEdit={onEdit}
           onDelete={onDelete}
           isDeleting={deleting.isPending}

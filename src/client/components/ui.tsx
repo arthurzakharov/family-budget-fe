@@ -1,7 +1,7 @@
 // Small building blocks on top of HeroUI, so every page lays out forms, tables and
 // messages the same way.
 import { useId, type ComponentProps, type FormEvent, type ReactNode } from "react";
-import { Alert, Button, Card, Checkbox, Input, Label, ListBox, Select, Spinner, Table, Tooltip } from "@heroui/react";
+import { Alert, Button, Card, Checkbox, Chip, Input, Label, ListBox, Select, Spinner, Table, Tooltip } from "@heroui/react";
 import type { Key } from "@heroui/react";
 import { Pencil, TrashBin } from "@gravity-ui/icons";
 import { useI18n } from "@client/context/i18n";
@@ -227,10 +227,13 @@ export function RowActions({
   onEdit,
   onDelete,
   isDeleting = false,
+  deleteBlocked,
 }: {
   onEdit?: () => void;
   onDelete?: () => void;
   isDeleting?: boolean;
+  // Why the record cannot be deleted; the Delete button is then disabled and says so on hover.
+  deleteBlocked?: string;
 }) {
   const { t } = useI18n();
   return (
@@ -244,6 +247,8 @@ export function RowActions({
           icon={<TrashBin className="size-4" />}
           onPress={onDelete}
           isPending={isDeleting}
+          isDisabled={deleteBlocked !== undefined}
+          disabledReason={deleteBlocked}
           danger
         />
       )}
@@ -262,6 +267,7 @@ export function IconAction({
   danger,
   isPending = false,
   isDisabled = false,
+  disabledReason,
 }: {
   label: string;
   icon: ReactNode;
@@ -269,10 +275,11 @@ export function IconAction({
   danger?: boolean;
   isPending?: boolean;
   isDisabled?: boolean;
+  // Shown on hover instead of the label while disabled
+  disabledReason?: string;
 }) {
-  return (
-    <Tooltip delay={300}>
-      <Button
+  const button = (
+    <Button
         isIconOnly
         size="sm"
         variant={danger ? "danger-soft" : "ghost"}
@@ -283,6 +290,18 @@ export function IconAction({
       >
         {isPending ? <Spinner color="current" size="sm" /> : icon}
       </Button>
+  );
+  // A disabled button gets no hover, so a wrapper around it shows why it is disabled.
+  if (isDisabled && disabledReason)
+    return (
+      <Tooltip delay={300}>
+        <Tooltip.Trigger className="inline-flex cursor-not-allowed">{button}</Tooltip.Trigger>
+        <Tooltip.Content>{disabledReason}</Tooltip.Content>
+      </Tooltip>
+    );
+  return (
+    <Tooltip delay={300}>
+      {button}
       <Tooltip.Content>{label}</Tooltip.Content>
     </Tooltip>
   );
@@ -408,4 +427,14 @@ export function SetupNeeded({
 // Buttons for a whole section, above its content on the right.
 export function PanelActions({ children }: { children: ReactNode }) {
   return <div className="mb-4 flex flex-wrap justify-end gap-2">{children}</div>;
+}
+
+// Marks a record imported before the bank completed it; a later statement fills it in.
+export function PendingChip() {
+  const { t } = useI18n();
+  return (
+    <Chip size="sm" variant="soft" color="default">
+      {t("common.pending")}
+    </Chip>
+  );
 }

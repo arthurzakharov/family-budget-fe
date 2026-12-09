@@ -112,7 +112,12 @@ export function Manage() {
             setImporting(false);
             notify.created(
               t("import.done"),
-              t(result.transfers > 0 ? "import.resultWithTransfers" : "import.result", result),
+              [
+                t(result.transfers > 0 ? "import.resultWithTransfers" : "import.result", result),
+                result.updated > 0 ? t("import.resultUpdated", { count: result.updated }) : null,
+              ]
+                .filter(Boolean)
+                .join(". "),
             );
           }}
         />

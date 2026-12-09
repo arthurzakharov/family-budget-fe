@@ -5,7 +5,7 @@ import { useCategoryName, useExpenses, usePlaceName, useSourceName } from "@clie
 import { useCurrentUser } from "@client/context/auth";
 import { hasSeveralGroups } from "@client/utils/access";
 import { addedBy, formatCents, nameOf } from "@client/utils/format";
-import { editingRow, Money, RowActions } from "@client/components/ui";
+import { editingRow, Money, PendingChip, RowActions } from "@client/components/ui";
 import { RecordTable, recordColumns } from "@client/components/RecordTable";
 import { AccountName } from "@client/components/AccountIcon";
 import { signedEntry } from "@shared/expenses";
@@ -72,7 +72,19 @@ export function EntryTable({ entries, emptyText, onEdit, onDelete, editingId, is
         enableSorting: true,
         sortFn: "text",
       }),
-      column.accessor("date", { header: t("common.date"), enableSorting: true, sortFn: "basic", meta: { className: "whitespace-nowrap" } }),
+      // Imported before the bank completed it: a later statement fills it in.
+      column.accessor("date", {
+        header: t("common.date"),
+        enableSorting: true,
+        sortFn: "basic",
+        meta: { className: "whitespace-nowrap" },
+        cell: ({ row, getValue }) => (
+          <span className="inline-flex items-center gap-2">
+            {getValue()}
+            {row.original.pending && <PendingChip />}
+          </span>
+        ),
+      }),
       column.accessor(e => signedEntry(e), {
         id: "amount",
         header: t("transactions.amount"),

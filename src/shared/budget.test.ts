@@ -28,6 +28,7 @@ const entry = (over: Partial<ExpenseEntry>): ExpenseEntry => ({
   startedAt: `${over.date ?? "2026-03-05"} 12:00:00`,
   completedAt: `${over.date ?? "2026-03-05"} 12:00:00`,
   hasTime: false,
+  pending: false,
   ...over,
 });
 

@@ -2,14 +2,20 @@ import { useMemo } from "react";
 import { Chip } from "@heroui/react";
 import { useI18n } from "@client/context/i18n";
 import { addedBy, formatAmount, formatCoins } from "@client/utils/format";
-import { editingRow, Money, RowActions } from "@client/components/ui";
+import { Link as LinkIcon } from "@gravity-ui/icons";
+import { editingRow, IconAction, IconActionGap, Money, RowActions } from "@client/components/ui";
+import { isTrade, LinkedTransfer } from "@client/components/crypto/TradeLinks";
 import { RecordTable, recordColumns } from "@client/components/RecordTable";
 import { isIncoming, signedCoins, signedMoney } from "@shared/crypto";
-import type { CryptoTransaction, Member } from "@arthurzakharov/family-budget-be-client";
+import type { CryptoTransaction, Member, SavingsTransaction } from "@arthurzakharov/family-budget-be-client";
 
 type Props = {
   transactions: CryptoTransaction[];
   members: Member[];
+  // Crypto's transfers: the column of the one each trade is linked to
+  transfers: SavingsTransaction[];
+  // Show a button on each trade to link it to a transfer when given
+  onLink?: (transaction: CryptoTransaction) => void;
   // Show Edit and Delete buttons on each row when given
   onEdit?: (transaction: CryptoTransaction) => void;
   onDelete?: (transaction: CryptoTransaction) => void;
@@ -21,13 +27,26 @@ type Props = {
 const column = recordColumns<CryptoTransaction>();
 
 // Sortable, paged list of crypto transactions.
-export function CryptoTransactionTable({ transactions, members, onEdit, onDelete, editingId, isDeleting }: Props) {
+export function CryptoTransactionTable({
+  transactions,
+  members,
+  transfers,
+  onLink,
+  onEdit,
+  onDelete,
+  editingId,
+  isDeleting,
+}: Props) {
   const { t } = useI18n();
   const editable = onEdit !== undefined && onDelete !== undefined;
 
   const columns = useMemo(
     () => [
-      column.display({ id: "addedBy", header: t("common.addedBy"), cell: ({ row }) => addedBy(members, row.original.userId, t) }),
+      column.display({
+        id: "addedBy",
+        header: t("common.addedBy"),
+        cell: ({ row }) => addedBy(members, row.original.userId, t),
+      }),
       column.accessor("coin", {
         header: t("crypto.coin"),
         enableSorting: true,
@@ -46,7 +65,12 @@ export function CryptoTransactionTable({ transactions, members, onEdit, onDelete
           );
         },
       }),
-      column.accessor("date", { header: t("common.date"), enableSorting: true, sortFn: "basic", meta: { className: "whitespace-nowrap" } }),
+      column.accessor("date", {
+        header: t("common.date"),
+        enableSorting: true,
+        sortFn: "basic",
+        meta: { className: "whitespace-nowrap" },
+      }),
       column.accessor(tx => signedCoins(tx), {
         id: "amount",
         header: t("crypto.amount"),
@@ -69,7 +93,15 @@ export function CryptoTransactionTable({ transactions, members, onEdit, onDelete
         header: t("crypto.money"),
         enableSorting: true,
         sortFn: "basic",
-        cell: ({ getValue, row }) => <Money cents={getValue()} format={n => formatAmount(n, row.original.currency)} signed />,
+        cell: ({ getValue, row }) => (
+          <Money cents={getValue()} format={n => formatAmount(n, row.original.currency)} signed />
+        ),
+      }),
+      // The transfer that paid for a buy or took in a sell's money
+      column.display({
+        id: "paidBy",
+        header: t("crypto.paidBy"),
+        cell: ({ row }) => <LinkedTransfer trade={row.original} transfers={transfers} />,
       }),
       ...(editable
         ? [
@@ -78,17 +110,29 @@ export function CryptoTransactionTable({ transactions, members, onEdit, onDelete
               header: " ",
               meta: { ariaLabel: t("common.edit") },
               cell: ({ row }) => (
-                <RowActions
-                  onEdit={() => onEdit(row.original)}
-                  onDelete={() => onDelete(row.original)}
-                  isDeleting={isDeleting?.(row.original.id)}
-                />
+                <div className="flex justify-end gap-1">
+                  {onLink &&
+                    (isTrade(row.original) ? (
+                      <IconAction
+                        label={t("crypto.link")}
+                        icon={<LinkIcon className="size-4" />}
+                        onPress={() => onLink(row.original)}
+                      />
+                    ) : (
+                      <IconActionGap />
+                    ))}
+                  <RowActions
+                    onEdit={() => onEdit(row.original)}
+                    onDelete={() => onDelete(row.original)}
+                    isDeleting={isDeleting?.(row.original.id)}
+                  />
+                </div>
               ),
             }),
           ]
         : []),
     ],
-    [t, members, editable, onEdit, onDelete, isDeleting],
+    [t, members, transfers, editable, onLink, onEdit, onDelete, isDeleting],
   );
 
   return (

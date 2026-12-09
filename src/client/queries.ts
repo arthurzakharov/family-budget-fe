@@ -77,6 +77,13 @@ export const queries = {
   depositInterest: queryOptions({ queryKey: ["deposit", "interest"], queryFn: () => request(api.deposit.interest.$get()) }),
   // Money put into and taken out of ETF savings: transfers to and from accounts' "etf" purpose.
   etfTransactions: queryOptions({ queryKey: ["etf", "transactions"], queryFn: () => request(api.etf.transactions.$get()) }),
+  // The funds the admin lists (ISIN and name), and how transfers split among them.
+  etfFunds: queryOptions({ queryKey: ["etf", "funds"], queryFn: () => request(api.etf.funds.$get()) }),
+  etfAllocations: queryOptions({ queryKey: ["etf", "allocations"], queryFn: () => request(api.etf.allocations.$get()) }),
+  // Money moved to and from accounts' "crypto" purpose (e.g. Revolut to Revolut X).
+  cryptoTransfers: queryOptions({ queryKey: ["crypto", "transfers"], queryFn: () => request(api.crypto.transfers.$get()) }),
+  // Unlinked trades and transfers of the same day and money, offered for linking.
+  cryptoMatches: queryOptions({ queryKey: ["crypto", "matches"], queryFn: () => request(api.crypto.matches.$get()) }),
 };
 
 type Record = { id: string };
@@ -91,8 +98,19 @@ type Options = {
 };
 
 // Adds or changes one record of a cached list; the saved record replaces the cached one.
-// What changes with a transfer besides the list: balances, and the deposit and ETF savings made of transfers.
-export const TRANSFER_DEPENDENTS: QueryKey[] = [["expenses", "accounts"], ["deposit"], ["etf"]];
+// What changes with a transfer besides the list: balances, the deposit and ETF savings made of
+// transfers, crypto's money, its matches, and trades' links (a deleted transfer unlinks them).
+export const TRANSFER_DEPENDENTS: QueryKey[] = [
+  ["expenses", "accounts"],
+  ["deposit"],
+  ["etf"],
+  ["crypto", "transfers"],
+  ["crypto", "matches"],
+  ["crypto", "transactions"],
+];
+
+// What changes with a crypto trade besides the list: the matches offered for linking.
+export const TRADE_DEPENDENTS: QueryKey[] = [["crypto", "matches"]];
 
 export function useSaveMutation<T extends Record, V>(
   list: { queryKey: QueryKey },

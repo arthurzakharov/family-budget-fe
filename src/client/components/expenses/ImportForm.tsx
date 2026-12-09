@@ -217,6 +217,7 @@ function PreviewSummary({ preview }: { preview: ImportPreview }) {
         <p className="text-warning">{t("import.suspectCount", { count: preview.suspects.length })}</p>
       )}
       {preview.transfers > 0 && <p className="text-muted">{t("import.transfers", { count: preview.transfers })}</p>}
+      {preview.pending > 0 && <p className="text-muted">{t("import.pending", { count: preview.pending })}</p>}
       {preview.duplicates > 0 && <p className="text-muted">{t("import.duplicates", { count: preview.duplicates })}</p>}
       {preview.skipped > 0 && <p className="text-muted">{t("import.skipped", { count: preview.skipped })}</p>}
     </div>
@@ -302,6 +303,7 @@ function Suspects({
               </span>
               <span>{s.transfer ? t("import.suspectTransfer") : s.place || "—"}</span>
             </div>
+            {s.matches.some(m => m.pending) && <p className="text-warning">{t("import.suspectPending")}</p>}
             <p className="text-muted">
               {t("import.suspectMatches", {
                 records: s.matches

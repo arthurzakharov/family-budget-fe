@@ -1,6 +1,6 @@
 import { useStore } from "@tanstack/react-form";
 import { api, errorCode, request } from "@client/api";
-import { queries, useSaveMutation } from "@client/queries";
+import { queries, TRADE_DEPENDENTS, useSaveMutation } from "@client/queries";
 import { useI18n } from "@client/context/i18n";
 import { useCurrentUser } from "@client/context/auth";
 import { useMoney } from "@client/context/currency";
@@ -39,6 +39,7 @@ export function CryptoTransactionForm({ editing, groups, members, coins, onSaved
         ? api.crypto.transactions[":id"].$put({ param: { id: editing.id }, json })
         : api.crypto.transactions.$post({ json }),
     ),
+    { invalidates: TRADE_DEPENDENTS },
   );
 
   const form = useAppForm({
