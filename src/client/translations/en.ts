@@ -321,6 +321,7 @@ export const en = {
   "errors.etfIsinTaken": "A fund with this ISIN is already listed",
   "errors.etfInUse": "Transfers are split into this fund, so it cannot be deleted",
   "errors.etfUnits": "Units must be a positive number",
+  "errors.etfPercent": "A share must be above 0 and at most 100 %",
   "errors.etfSymbol": "Symbol: Latin letters, digits and dots only, up to 20 characters",
   "errors.etfSplitExceeds": "The split adds up to more than the transfer",
   "etf.empty": "No ETF transfers yet",

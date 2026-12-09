@@ -56,7 +56,9 @@ export function SplitForm({ transaction, onDone }: { transaction: SavingsTransac
   // The server answers with the transfer's new parts; the other transfers' stay as cached.
   const qc = useQueryClient();
   const save = useMutation({
-    mutationFn: (json: { parts: { etfId: string; amountCents: number; units: number | null }[] }) =>
+    mutationFn: (json: {
+      parts: { etfId: string; amountCents: number; units: number | null; percent: number | null }[];
+    }) =>
       request(
         api.etf.transactions[":transferId"].allocations.$put({ param: { transferId: transaction.transferId }, json }),
       ),
@@ -71,15 +73,27 @@ export function SplitForm({ transaction, onDone }: { transaction: SavingsTransac
   });
   const form = useAppForm({
     defaultValues: {
-      // The saved parts, as amounts.
+      // The saved parts, as they were typed: a share or an amount.
       rows: partsOf(allocations, transaction.transferId).map(p =>
-        newRow({ etfId: p.etfId, value: String(p.amountCents / 100), units: p.units == null ? "" : String(p.units) }),
+        newRow({
+          etfId: p.etfId,
+          ...(p.percent == null
+            ? { mode: "amount", value: String(p.amountCents / 100) }
+            : { mode: "percent", value: String(p.percent) }),
+          units: p.units == null ? "" : String(p.units),
+        }),
       ),
     },
     onSubmit: async ({ value }) => {
       const cents = splitCents(value.rows, total);
       const parts = value.rows
-        .map((r, i) => ({ etfId: r.etfId, amountCents: cents[i]!, units: parsePositive(r.units) }))
+        .map((r, i) => ({
+          etfId: r.etfId,
+          amountCents: cents[i]!,
+          units: parsePositive(r.units),
+          // Kept so the part opens as a share again.
+          percent: r.mode === "percent" ? parsePositive(r.value) : null,
+        }))
         .filter(p => p.etfId !== "" && p.amountCents > 0);
       try {
         await save.mutateAsync({ parts });

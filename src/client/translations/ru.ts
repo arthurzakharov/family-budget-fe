@@ -323,6 +323,7 @@ export const ru: Record<TranslationKey, string> = {
   "errors.etfIsinTaken": "Фонд с таким ISIN уже есть",
   "errors.etfInUse": "На этот фонд распределены переводы, удалить его нельзя",
   "errors.etfUnits": "Паи должны быть положительным числом",
+  "errors.etfPercent": "Доля должна быть больше 0 и не больше 100 %",
   "errors.etfSymbol": "Символ: только латинские буквы, цифры и точка, до 20 знаков",
   "errors.etfSplitExceeds": "Сумма распределения больше суммы перевода",
   "etf.empty": "Пока нет переводов в ETF",
