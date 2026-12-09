@@ -1,8 +1,12 @@
+import { useState } from "react";
+import { Button } from "@heroui/react";
+import { Plus, TrashBin } from "@gravity-ui/icons";
 import { api, errorCode, request, toCents } from "@client/api";
 import { queries, useSaveMutation } from "@client/queries";
 import { useI18n } from "@client/context/i18n";
 import { useExpenses } from "@client/context/expenses";
-import { useAppForm } from "@client/components/form";
+import { todayText, useAppForm } from "@client/components/form";
+import { Field, IconAction } from "@client/components/ui";
 import { GroupSelect } from "@client/components/GroupSelect";
 import { PlannedSides, PlannedTitle } from "@client/components/expenses/Planned";
 import { intervals, MAX_NOTE_LENGTH } from "@shared/expenses";
@@ -16,12 +20,19 @@ type Props = {
   onSaved: (saved: PlannedPayment) => void;
 };
 
-// Changes a planned payment: its group, amount, schedule and note. What it is and where its money
-// goes come from the transaction marked planned, so they are only shown. Shown inside a FormModal,
-// which mounts it afresh each time it opens.
+// Changes a planned payment: its group, amount and how it changed over time, schedule and note.
+// What it is and where its money goes come from the transaction marked planned, so they are only
+// shown. Without a start it is expected since the first transaction; without an end, for ever.
+// Shown inside a FormModal, which mounts it afresh each time it opens.
 export function PlannedPaymentForm({ editing, onSaved }: Props) {
   const { t } = useI18n();
   const { groups } = useExpenses();
+  // Later amounts, each from a day on; amounts as typed.
+  const [changes, setChanges] = useState(() =>
+    editing.amountChanges.map(c => ({ fromDate: c.fromDate, amount: String(c.amountCents / 100) })),
+  );
+  const setChange = (index: number, change: Partial<(typeof changes)[number]>) =>
+    setChanges(list => list.map((c, i) => (i === index ? { ...c, ...change } : c)));
   const save = useSaveMutation(
     queries.plannedPayments,
     (json: Json) => request(api.expenses.planned[":id"].$put({ param: { id: editing.id }, json })),
@@ -34,7 +45,7 @@ export function PlannedPaymentForm({ editing, onSaved }: Props) {
       groupId: editing.groupId,
       amount: String(editing.amountCents / 100),
       note: editing.note,
-      startDate: editing.startDate,
+      startDate: editing.startDate ?? "",
       intervalMonths: String(editing.intervalMonths),
       endDate: editing.endDate ?? "",
     },
@@ -44,8 +55,11 @@ export function PlannedPaymentForm({ editing, onSaved }: Props) {
         saved = await save.mutateAsync({
           groupId: value.groupId,
           amountCents: toCents(value.amount),
+          amountChanges: changes
+            .map(c => ({ fromDate: c.fromDate, amountCents: toCents(c.amount) }))
+            .sort((a, b) => a.fromDate.localeCompare(b.fromDate)),
           note: value.note,
-          startDate: value.startDate,
+          startDate: value.startDate || null,
           // The select only offers allowed intervals.
           intervalMonths: Number(value.intervalMonths) as IntervalMonths,
           endDate: value.endDate || null,
@@ -68,8 +82,56 @@ export function PlannedPaymentForm({ editing, onSaved }: Props) {
         </div>
         <form.AppField name="groupId">{() => <GroupSelect groups={groups} userId={editing.userId ?? ""} />}</form.AppField>
         <form.AppField name="amount">
-          {field => <field.TextField label={t("transactions.amount")} type="number" required min="0.01" step="0.01" />}
+          {field => (
+            <field.TextField
+              label={changes.length > 0 ? t("planned.firstAmount") : t("transactions.amount")}
+              type="number"
+              required
+              min="0.01"
+              step="0.01"
+            />
+          )}
         </form.AppField>
+        <div className="flex flex-col gap-2 sm:col-span-2 lg:col-span-3">
+          {changes.map((change, i) => (
+            <div key={i} className="flex flex-wrap items-end gap-2">
+              <Field
+                label={t("planned.changeFrom")}
+                type="date"
+                required
+                value={change.fromDate}
+                onChange={e => setChange(i, { fromDate: e.target.value })}
+                className="w-44"
+              />
+              <Field
+                label={t("planned.newAmount")}
+                type="number"
+                required
+                min="0.01"
+                step="0.01"
+                value={change.amount}
+                onChange={e => setChange(i, { amount: e.target.value })}
+                className="w-36"
+              />
+              <IconAction
+                label={t("common.delete")}
+                icon={<TrashBin className="size-4" />}
+                danger
+                onPress={() => setChanges(list => list.filter((_, j) => j !== i))}
+              />
+            </div>
+          ))}
+          <div>
+            <Button
+              variant="secondary"
+              size="sm"
+              onPress={() => setChanges(list => [...list, { fromDate: todayText(), amount: "" }])}
+            >
+              <Plus className="size-4" />
+              {t("planned.addChange")}
+            </Button>
+          </div>
+        </div>
         <form.AppField name="intervalMonths">
           {field => (
             <field.SelectField
@@ -80,7 +142,7 @@ export function PlannedPaymentForm({ editing, onSaved }: Props) {
           )}
         </form.AppField>
         <form.AppField name="startDate">
-          {field => <field.DatePickerField label={t("planned.startDate")} isRequired />}
+          {field => <field.DatePickerField label={t("planned.startDate")} />}
         </form.AppField>
         <form.AppField name="endDate">{field => <field.DatePickerField label={t("planned.endDate")} />}</form.AppField>
         <form.AppField name="note">

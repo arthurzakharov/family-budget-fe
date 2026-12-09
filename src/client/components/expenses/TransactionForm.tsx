@@ -11,10 +11,13 @@ import { UserSelect } from "@client/components/UserSelect";
 import { defaultGroup, GroupSelect } from "@client/components/GroupSelect";
 import { everyday, useAllAccountOptions, usePurposeOptions } from "@client/components/expenses/fields";
 import { intervals, MAX_NOTE_LENGTH, MAX_PLACE_LENGTH } from "@shared/expenses";
+import { amountOn, covers, periodOf, sameSides } from "@shared/planned";
+import { formatCents } from "@client/utils/format";
 import type {
   Account,
   AccountPurpose,
   IntervalMonths,
+  PlannedPayment,
   Transaction,
   TransactionKind,
 } from "@arthurzakharov/family-budget-be-client";
@@ -26,6 +29,10 @@ export type SideValue = { accountId: string | null; purpose: AccountPurpose | nu
 
 // The purpose a side gets: the picked one when its account has it, else everyday money when it
 // has that, else its first (its only one, when the form offered no choice).
+// Whether the planned payment's last period is `date`'s.
+const endsOn = (plan: PlannedPayment | undefined, date: string) =>
+  plan?.endDate != null && periodOf(plan, plan.endDate) === periodOf(plan, date);
+
 function purposeOf(accounts: Account[], accountId: string, picked: string): AccountPurpose {
   const purposes = accounts.find(a => a.id === accountId)?.purposes ?? [];
   return purposes.find(p => p === picked) ?? (purposes.includes("current") ? "current" : purposes[0]) ?? "current";
@@ -96,6 +103,43 @@ export function TransactionForm({ editing, initial, onSaved }: Props) {
   const plans = useQuery(queries.plannedPayments);
   const plan = (plans.data ?? none).find(p => p.id === editing?.plannedPaymentId);
 
+  type Values = {
+    kind: TransactionKind;
+    account: string;
+    accountPurpose: string;
+    other: string;
+    otherPurpose: string;
+    place: string;
+    date: string;
+  };
+  // Where the money moves, as the form says.
+  const sidesOf = (value: Values) => {
+    const own = { accountId: value.account, purpose: purposeOf(accounts, value.account, value.accountPurpose) };
+    const outside = { accountId: null, purpose: null };
+    return value.kind === "income"
+      ? { from: outside, to: own }
+      : value.kind === "expense"
+        ? { from: own, to: outside }
+        : {
+            from: own,
+            to: { accountId: value.other, purpose: purposeOf(accounts, value.other, value.otherPurpose) },
+          };
+  };
+  // The planned payment marking it would concern: its own, or the one moving its money in its period.
+  const planFor = (value: Values) => {
+    if (plan) return plan;
+    if (editing?.plannedPaymentId) return undefined;
+    const sides = sidesOf(value);
+    const record = {
+      fromAccountId: sides.from.accountId,
+      fromPurpose: sides.from.purpose,
+      toAccountId: sides.to.accountId,
+      toPurpose: sides.to.purpose,
+      placeId: value.kind === "transfer" ? null : (findPlace(places, value.place)?.id ?? null),
+    };
+    return (plans.data ?? none).find(p => sameSides(p, record) && covers(p, value.date));
+  };
+
   const form = useAppForm({
     defaultValues: {
       userId: editing?.userId ?? "",
@@ -117,20 +161,18 @@ export function TransactionForm({ editing, initial, onSaved }: Props) {
       // links it to the one like it), unticking unlinks it. Sent only when it changes.
       planned: editing ? editing.plannedPaymentId !== null : false,
       plannedInterval: String(plan?.intervalMonths ?? 1),
+      // Its amount is the planned payment's from its day on (the price changed). Sent only when ticked.
+      plannedFromHere: false,
+      // Its period is the planned payment's last. Sent only when it changes.
+      plannedLast: endsOn(plan, editing?.date ?? ""),
     },
     onSubmit: async ({ value }) => {
-      const own = { accountId: value.account, purpose: purposeOf(accounts, value.account, value.accountPurpose) };
-      const outside = { accountId: null, purpose: null };
-      const sides =
-        value.kind === "income"
-          ? { from: outside, to: own }
-          : value.kind === "expense"
-            ? { from: own, to: outside }
-            : {
-                from: own,
-                to: { accountId: value.other, purpose: purposeOf(accounts, value.other, value.otherPurpose) },
-              };
+      const sides = sidesOf(value);
       const entry = value.kind !== "transfer";
+      const target = planFor(value);
+      const fromHere =
+        value.planned && value.plannedFromHere && target !== undefined && amountOn(target, value.date) !== toCents(value.amount);
+      const lastChanged = value.planned && value.plannedLast !== endsOn(target, value.date);
       const interval = Number(value.plannedInterval) as IntervalMonths;
       const linked = editing?.plannedPaymentId != null;
       const plannedInterval = value.planned
@@ -157,6 +199,8 @@ export function TransactionForm({ editing, initial, onSaved }: Props) {
           place: entry ? value.place.trim() : "",
           userId: value.userId || undefined,
           ...(plannedInterval !== undefined && { plannedInterval }),
+          ...(fromHere && { plannedFromHere: true }),
+          ...(lastChanged && { plannedLast: value.plannedLast }),
           ...(allowDuplicate.current && { allowDuplicate: true }),
         });
       } catch {
@@ -173,14 +217,19 @@ export function TransactionForm({ editing, initial, onSaved }: Props) {
   const place = useStore(form.store, state => state.values.place);
   const exactTime = useStore(form.store, state => state.values.exactTime);
   const planned = useStore(form.store, state => state.values.planned);
-  // The planned payments may arrive after the form opened: it then shows their interval.
+  // The planned payments may arrive after the form opened: it then shows their interval and end.
   const planInterval = plan?.intervalMonths;
+  const planLast = endsOn(plan, editing?.date ?? "");
   useEffect(() => {
     if (planInterval && !form.getFieldMeta("plannedInterval")?.isDirty) {
       form.setFieldValue("plannedInterval", String(planInterval));
     }
-  }, [planInterval, form]);
+    if (planInterval && !form.getFieldMeta("plannedLast")?.isDirty) form.setFieldValue("plannedLast", planLast);
+  }, [planInterval, planLast, form]);
   const values = useStore(form.store, state => state.values);
+  const target = planFor(values);
+  const amountCents = toCents(values.amount || "0");
+  const priceChanged = target !== undefined && amountCents > 0 && amountOn(target, values.date) !== amountCents;
   const { reset } = save;
   useEffect(() => {
     if (allowDuplicate.current) reset();
@@ -338,6 +387,27 @@ export function TransactionForm({ editing, initial, onSaved }: Props) {
                 />
               )}
             </form.AppField>
+          )}
+          {planned && target && (
+            <p className="text-sm text-muted">
+              {t("planned.summary", {
+                from: target.startDate ?? t("planned.fromStart"),
+                till: target.endDate ?? t("planned.noEnd"),
+                amount: formatCents(amountOn(target, values.date), target.currency),
+              })}
+            </p>
+          )}
+          {planned && priceChanged && (
+            <form.AppField name="plannedFromHere">
+              {field => (
+                <field.CheckboxField
+                  label={t("planned.fromHere", { amount: formatCents(amountOn(target, values.date), target.currency) })}
+                />
+              )}
+            </form.AppField>
+          )}
+          {planned && (
+            <form.AppField name="plannedLast">{field => <field.CheckboxField label={t("planned.lastOne")} />}</form.AppField>
           )}
         </div>
         <form.AppField name="note">

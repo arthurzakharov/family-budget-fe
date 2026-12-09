@@ -15,6 +15,7 @@ import { editingRow, Message, Money, RowActions, Section } from "@client/compone
 import { useConfirmDelete } from "@client/components/ConfirmDelete";
 import { formatCents, nameOf } from "@client/utils/format";
 import { addMonths, lastDay, monthOf } from "@shared/budget";
+import { amountOn } from "@shared/planned";
 import type { PlannedPayment } from "@arthurzakharov/family-budget-be-client";
 
 type Row = PlannedPayment & { next: string | null };
@@ -46,7 +47,7 @@ export function Planned() {
     [p.kind === "transfer" ? t("type.transfer") : categoryName(t, p.categoryId), placeName(p.placeId), p.note]
       .filter(Boolean)
       .join(" · ");
-  const describe = (p: PlannedPayment) => `${title(p)} · ${formatCents(p.amountCents, p.currency)}`;
+  const describe = (p: PlannedPayment) => `${title(p)} · ${formatCents(amountOn(p, today), p.currency)}`;
 
   const onSaved = (p: PlannedPayment) => {
     notify.updated(t("planned.updated"), describe(p));
@@ -94,18 +95,31 @@ export function Planned() {
           );
         },
       }),
-      column.accessor(p => (p.kind === "expense" ? -p.amountCents : p.amountCents), {
+      // Today's amount; earlier ones below it, newest first.
+      column.accessor(p => (p.kind === "expense" ? -1 : 1) * amountOn(p, today), {
         id: "amount",
         header: t("transactions.amount"),
         enableSorting: true,
         sortFn: "basic",
-        cell: ({ row, getValue }) => (
-          <Money
-            cents={getValue()}
-            format={c => formatCents(c, row.original.currency)}
-            signed={row.original.kind !== "transfer"}
-          />
-        ),
+        cell: ({ row, getValue }) => {
+          const p = row.original;
+          const history = [
+            { fromDate: null, amountCents: p.amountCents },
+            ...p.amountChanges.map(c => ({ fromDate: c.fromDate as string | null, amountCents: c.amountCents })),
+          ];
+          return (
+            <div className="flex flex-col gap-0.5">
+              <Money cents={getValue()} format={c => formatCents(c, p.currency)} signed={p.kind !== "transfer"} />
+              {history.length > 1 &&
+                history.toReversed().map(h => (
+                  <span key={h.fromDate ?? ""} className="text-xs whitespace-nowrap text-muted">
+                    {h.fromDate ? t("planned.since", { date: h.fromDate }) : t("planned.before")}:{" "}
+                    {formatCents(h.amountCents, p.currency)}
+                  </span>
+                ))}
+            </div>
+          );
+        },
       }),
       column.display({
         id: "sides",
@@ -113,17 +127,19 @@ export function Planned() {
         cell: ({ row }) => <PlannedSides record={row.original} />,
       }),
       column.accessor(p => t(`planned.interval.${p.intervalMonths}`), { id: "repeats", header: t("planned.repeats") }),
-      column.accessor("startDate", {
+      column.accessor(p => p.startDate ?? "", {
+        id: "startDate",
         header: t("planned.startDate"),
         enableSorting: true,
         sortFn: "basic",
         meta: { className: "whitespace-nowrap" },
+        cell: ({ getValue }) => getValue() || <span className="text-muted">{t("planned.fromStart")}</span>,
       }),
       column.accessor(p => p.endDate ?? "", {
         id: "endDate",
         header: t("planned.endDate"),
         meta: { className: "whitespace-nowrap" },
-        cell: ({ getValue }) => getValue() || "–",
+        cell: ({ getValue }) => getValue() || <span className="text-muted">{t("planned.noEnd")}</span>,
       }),
       column.accessor(p => p.lastDate ?? "", {
         id: "last",
