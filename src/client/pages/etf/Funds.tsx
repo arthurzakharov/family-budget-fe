@@ -5,6 +5,8 @@ import { Pencil, Plus } from "@gravity-ui/icons";
 import { api, errorCode, request } from "@client/api";
 import { none, queries, useDeleteMutation, useSaveMutation } from "@client/queries";
 import { useI18n } from "@client/context/i18n";
+import { useUpdateEtfPrices } from "@client/context/etf";
+import { PricesError, PricesUpdater } from "@client/components/crypto/PricesUpdater";
 import { usePendingIds } from "@client/utils/pending";
 import { notify } from "@client/utils/notify";
 import { closedDialog, FormModal, useAppForm, type RecordDialog } from "@client/components/form";
@@ -16,8 +18,9 @@ import type { Etf } from "@arthurzakharov/family-budget-be-client";
 
 const column = recordColumns<Etf>();
 
-// Admin only: the funds the family saves in, by ISIN and name. Money put into ETFs is split among
-// them on the Manage records tab. A fund some split names cannot be deleted.
+// Admin only, in the settings: the funds the family saves in, by ISIN and name, with their last
+// fetched price. Money put into ETFs is split among them on the Manage records tab. A fund some
+// split names cannot be deleted.
 export function Funds() {
   const { t } = useI18n();
   // Whether a fund is in use changes with every split, so the list is fetched afresh here.
@@ -26,6 +29,12 @@ export function Funds() {
   const remove = useDeleteMutation(queries.etfFunds, id => request(api.etf.funds[":id"].$delete({ param: { id } })));
   const deleting = usePendingIds();
   const { confirmDelete, dialog: confirmDialog } = useConfirmDelete();
+  const updatePrices = useUpdateEtfPrices();
+  // The latest price any fund has; prices are fetched for all funds at once.
+  const pricesFetchedAt = (funds.data ?? none).reduce<string | null>(
+    (latest, f) => (f.priceFetchedAt && (!latest || f.priceFetchedAt > latest) ? f.priceFetchedAt : latest),
+    null,
+  );
 
   const open = (record: Etf | null) => setDialog({ open: true, record });
 
@@ -103,9 +112,11 @@ export function Funds() {
           <Plus className="size-4" />
           {t("common.add")}
         </Button>
+        <PricesUpdater update={updatePrices} pricesFetchedAt={pricesFetchedAt} />
       </PanelActions>
       <Section>
         <Message error={errorCode(remove.error ?? funds.error)} />
+        <PricesError update={updatePrices} />
         <RecordTable
           label={t("etf.funds")}
           emptyText={t("etf.noFunds")}

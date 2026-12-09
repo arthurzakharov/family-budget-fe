@@ -18,7 +18,6 @@ import { Etf } from "@client/pages/etf/Etf";
 import { EtfGeneral } from "@client/pages/etf/General";
 import { EtfGroupTab } from "@client/pages/etf/GroupTab";
 import { EtfManage } from "@client/pages/etf/Manage";
-import { Funds } from "@client/pages/etf/Funds";
 import { General } from "@client/pages/deposit/General";
 import { GroupTab } from "@client/pages/deposit/GroupTab";
 import { Manage } from "@client/pages/deposit/Manage";
@@ -120,7 +119,7 @@ const depositManageRoute = createRoute({
   component: Manage,
 });
 
-// ETF tabs: the same as the deposit's, plus the admin's fund list.
+// ETF tabs: the same as the deposit's (the admin's fund list is in the settings).
 const etfGeneralRoute = createRoute({ getParentRoute: () => etfRoute, path: "/", component: EtfGeneral });
 const etfGroupRoute = createRoute({
   getParentRoute: () => etfRoute,
@@ -133,12 +132,6 @@ const etfManageRoute = createRoute({
   path: "/manage",
   beforeLoad: editorGuard,
   component: EtfManage,
-});
-const etfFundsRoute = createRoute({
-  getParentRoute: () => etfRoute,
-  path: "/funds",
-  beforeLoad: adminGuard,
-  component: Funds,
 });
 
 // Crypto tabs: the same as the deposit's, plus the admin's coin list.
@@ -228,7 +221,7 @@ const routeTree = rootRoute.addChildren([
     ]),
     budgetRoute,
     depositRoute.addChildren([depositGeneralRoute, depositGroupRoute, depositManageRoute]),
-    etfRoute.addChildren([etfGeneralRoute, etfGroupRoute, etfManageRoute, etfFundsRoute]),
+    etfRoute.addChildren([etfGeneralRoute, etfGroupRoute, etfManageRoute]),
     settingsRoute,
   ]),
   notFoundRoute,

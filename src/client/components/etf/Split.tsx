@@ -15,10 +15,6 @@ import { signedAmount } from "@shared/transactions";
 import { parsePositive, percentOf, splitCents, type SplitMode } from "@shared/etf-split";
 import type { EtfAllocation, SavingsTransaction } from "@arthurzakharov/family-budget-be-client";
 
-// Units for display: up to six decimals, as brokers show them.
-export const formatUnits = (units: number, language: string) =>
-  units.toLocaleString(language === "ru" ? "ru-RU" : "en-GB", { maximumFractionDigits: 6 });
-
 // A share for display, e.g. "12,5 %".
 const formatPercent = (percent: number, language: string) =>
   (percent / 100).toLocaleString(language === "ru" ? "ru-RU" : "en-GB", { style: "percent", maximumFractionDigits: 2 });
@@ -32,16 +28,14 @@ const currencySymbol = (currency: string, language: string) =>
 const partsOf = (allocations: EtfAllocation[], transferId: string) =>
   allocations.filter(a => a.transferId === transferId);
 
-// One part as typed: a fund and its amount or share (see SplitMode). `units` are the ones saved
-// with it before, kept while its fund stays (they value the fund); `key` keeps React's rows apart.
-type PartRow = { key: string; etfId: string; mode: SplitMode; value: string; units: string };
+// One part as typed: a fund and its amount or share (see SplitMode); `key` keeps React's rows apart.
+type PartRow = { key: string; etfId: string; mode: SplitMode; value: string };
 
 const newRow = (over: Partial<PartRow> = {}): PartRow => ({
   key: crypto.randomUUID(),
   etfId: "",
   mode: "amount",
   value: "",
-  units: "",
   ...over,
 });
 
@@ -63,7 +57,7 @@ export function SplitForm({ transaction, onDone }: { transaction: SavingsTransac
   const qc = useQueryClient();
   const save = useMutation({
     mutationFn: (json: {
-      parts: { etfId: string; amountCents: number; units: number | null; percent: number | null }[];
+      parts: { etfId: string; amountCents: number; percent: number | null }[];
     }) =>
       request(
         api.etf.transactions[":transferId"].allocations.$put({ param: { transferId: transaction.transferId }, json }),
@@ -86,7 +80,6 @@ export function SplitForm({ transaction, onDone }: { transaction: SavingsTransac
           ...(p.percent == null
             ? { mode: "amount", value: String(p.amountCents / 100) }
             : { mode: "percent", value: String(p.percent) }),
-          units: p.units == null ? "" : String(p.units),
         }),
       ),
       draft: emptyDraft,
@@ -96,7 +89,6 @@ export function SplitForm({ transaction, onDone }: { transaction: SavingsTransac
       const parts = value.rows.map((r, i) => ({
         etfId: r.etfId,
         amountCents: cents[i]!,
-        units: parsePositive(r.units),
         // Kept so the part opens as a share again.
         percent: r.mode === "percent" ? parsePositive(r.value) : null,
       }));
@@ -129,13 +121,7 @@ export function SplitForm({ transaction, onDone }: { transaction: SavingsTransac
   const done = () => {
     if (editing === "new") form.pushFieldValue("rows", newRow(draft));
     else if (editing !== null) {
-      const row = rows[editing]!;
-      form.replaceFieldValue("rows", editing, {
-        ...row,
-        ...draft,
-        // Units belong to the fund they were saved with.
-        units: row.etfId === draft.etfId ? row.units : "",
-      });
+      form.replaceFieldValue("rows", editing, { ...rows[editing]!, ...draft });
     }
     setEditing(null);
   };
@@ -288,77 +274,35 @@ export function useSplitDetails() {
   };
 }
 
-type FundRow = {
-  id: string;
-  name: string;
-  isin: string;
-  cents: number;
-  // Units held: bought minus sold; null when some part has none entered
-  units: number | null;
-  // Units at the fund's current price, in the transfers' currency; null when not known
-  valueCents: number | null;
-};
+type FundRow = { id: string; name: string; isin: string; cents: number };
 
 const column = recordColumns<FundRow>();
 
 // How much went into each fund across the transfers shown (money taken out counts against it),
-// the units held and what they are worth at the last fetched price, and how much is not split
-// yet. The totals add up the funds whose value is known, so gain compares like with like.
-export function useFundValues(transactions: SavingsTransaction[]) {
+// and how much is not split yet.
+export function useFundTotals(transactions: SavingsTransaction[]) {
   const { t } = useI18n();
-  const { funds, allocations, toEtf } = useEtf();
+  const { funds, allocations } = useEtf();
   return useMemo(() => {
-    const byFund = new Map<string, { cents: number; units: number | null }>();
+    const byFund = new Map<string, number>();
     let left = 0;
     for (const tx of transactions) {
       const sign = signedAmount(tx) < 0 ? -1 : 1;
       const parts = partsOf(allocations, tx.transferId);
-      for (const p of parts) {
-        const held = byFund.get(p.etfId) ?? { cents: 0, units: 0 };
-        byFund.set(p.etfId, {
-          cents: held.cents + sign * p.amountCents,
-          units: held.units === null || p.units === null ? null : held.units + sign * p.units,
-        });
-      }
+      for (const p of parts) byFund.set(p.etfId, (byFund.get(p.etfId) ?? 0) + sign * p.amountCents);
       left += sign * (tx.amountCents - parts.reduce((sum, p) => sum + p.amountCents, 0));
     }
     const named: FundRow[] = funds
       .filter(f => byFund.has(f.id))
-      .map(f => {
-        const { cents, units } = byFund.get(f.id)!;
-        const value =
-          units === null || f.price === null || f.priceCurrency === null
-            ? null
-            : toEtf(units * f.price * 100, f.priceCurrency);
-        return {
-          id: f.id,
-          name: f.name,
-          isin: f.isin,
-          cents,
-          units,
-          valueCents: value === null ? null : Math.round(value),
-        };
-      });
-    const valued = named.filter(r => r.valueCents !== null);
-    const rows =
-      left !== 0
-        ? [...named, { id: "left", name: t("etf.notSplitLabel"), isin: "", cents: left, units: null, valueCents: null }]
-        : named;
-    return {
-      rows,
-      // Over the funds with a known value only
-      valued: valued.length,
-      investedValued: valued.reduce((sum, r) => sum + r.cents, 0),
-      valueCents: valued.reduce((sum, r) => sum + r.valueCents!, 0),
-    };
-  }, [transactions, allocations, funds, toEtf, t]);
+      .map(f => ({ id: f.id, name: f.name, isin: f.isin, cents: byFund.get(f.id)! }));
+    return left !== 0 ? [...named, { id: "left", name: t("etf.notSplitLabel"), isin: "", cents: left }] : named;
+  }, [transactions, allocations, funds, t]);
 }
 
 export function FundsTable({ transactions }: { transactions: SavingsTransaction[] }) {
-  const { t, language } = useI18n();
+  const { t } = useI18n();
   const { formatEtf } = useEtf();
-  const { rows } = useFundValues(transactions);
-  const dash = <span className="text-muted">—</span>;
+  const rows = useFundTotals(transactions);
 
   const columns = [
     column.accessor("name", {
@@ -376,27 +320,6 @@ export function FundsTable({ transactions }: { transactions: SavingsTransaction[
       enableSorting: true,
       sortFn: "basic",
       cell: ({ getValue }) => <Money cents={getValue()} format={formatEtf} />,
-    }),
-    column.accessor("units", {
-      header: t("etf.units"),
-      meta: { className: "tabular-nums" },
-      cell: ({ getValue }) => {
-        const units = getValue();
-        return units === null ? dash : formatUnits(units, language);
-      },
-    }),
-    column.accessor("valueCents", {
-      header: t("etf.value"),
-      cell: ({ getValue }) => {
-        const value = getValue();
-        return value === null ? dash : <Money cents={value} format={formatEtf} />;
-      },
-    }),
-    column.display({
-      id: "gain",
-      header: t("etf.gain"),
-      cell: ({ row: { original: r } }) =>
-        r.valueCents === null ? dash : <Money cents={r.valueCents - r.cents} format={formatEtf} signed />,
     }),
   ];
 
