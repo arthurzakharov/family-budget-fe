@@ -1,4 +1,4 @@
-import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Accordion, Button, Chip, Tabs, Skeleton, ToggleButton, ToggleButtonGroup } from "@heroui/react";
 import {
@@ -84,21 +84,38 @@ export function Settings() {
   // A link to another section (e.g. from a setup hint) opens it.
   useEffect(() => setExpanded(new Set([section])), [section]);
   const close = () => setEditing(null);
+  // Opening a section: the open one folds, the page scrolls the new one's title under the header,
+  // and only then it opens. A later click cancels what is left of an earlier one.
+  const opening = useRef(0);
+  const openSection = async (key: string | number) => {
+    const run = ++opening.current;
+    const trigger = () => document.querySelector(`.settings-section-${key}`);
+    if (expanded.size > 0) {
+      setExpanded(new Set());
+      await wait(FOLD_MS);
+    }
+    if (run !== opening.current) return;
+    await scrollToSection(trigger());
+    if (run !== opening.current) return;
+    setExpanded(new Set([key]));
+    // A page too short to bring the title up before has room once the section is open.
+    await wait(FOLD_MS);
+    if (run === opening.current) await scrollToSection(trigger());
+  };
 
   return (
     <>
       <PageHeader title={t("nav.settings")} />
 
-      <div onClick={onTabClick}>
+      <div onClickCapture={onTabClick}>
       <Accordion
         className="flex flex-col gap-2"
         hideSeparator
         expandedKeys={expanded}
         onExpandedChange={keys => {
           const opened = [...keys].find(k => !expanded.has(k));
-          setExpanded(new Set(keys));
-          // Once the sections around it have folded, the opened one moves up under the header.
-          if (opened !== undefined) setTimeout(() => scrollToSection(document.querySelector(`.settings-section-${opened}`)), 250);
+          if (opened === undefined) setExpanded(new Set(keys));
+          else void openSection(opened);
         }}
       >
         <SettingsSection id="account" title={t("settings.account")}>
@@ -363,19 +380,37 @@ function MoneyFlowSetup() {
   );
 }
 
-// Scrolls a section's title up to just under the page's sticky header.
-function scrollToSection(trigger: Element | null) {
-  if (!trigger) return;
+// How long a section takes to fold or unfold (HeroUI's accordion animates for 200ms).
+const FOLD_MS = 220;
+const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+
+// Scrolls a section's title up to just under the page's sticky header; done when the scrolling ends.
+function scrollToSection(trigger: Element | null): Promise<void> {
+  if (!trigger) return Promise.resolve();
   const header = document.querySelector("header")?.getBoundingClientRect().height ?? 0;
-  const top = trigger.getBoundingClientRect().top + window.scrollY - header - 8;
-  window.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+  const max = document.documentElement.scrollHeight - window.innerHeight;
+  const top = Math.max(0, Math.min(max, trigger.getBoundingClientRect().top + window.scrollY - header - 8));
+  if (Math.abs(top - window.scrollY) < 2) return Promise.resolve();
+  return new Promise(resolve => {
+    const done = () => {
+      clearTimeout(timer);
+      window.removeEventListener("scrollend", done);
+      resolve();
+    };
+    // Browsers without "scrollend" end it by time.
+    const timer = setTimeout(done, 800);
+    window.addEventListener("scrollend", done);
+    window.scrollTo({ top, behavior: "smooth" });
+  });
 }
 
-// A tab picked inside an open section can change how tall the page is: its section's title goes back under the header.
+// A tab picked inside an open section can change how tall the page is: its section's title goes back under the
+// header. Tabs stop their clicks from bubbling, so this listens while the click goes down.
 function onTabClick(event: MouseEvent) {
   const tab = (event.target as Element).closest('[role="tab"]');
   const item = tab?.closest(".settings-item");
-  if (item) requestAnimationFrame(() => scrollToSection(item.querySelector(".settings-trigger")));
+  // After the new tab's content is drawn.
+  if (item) setTimeout(() => void scrollToSection(item.querySelector(".settings-trigger")), 50);
 }
 
 // One collapsible section of the page, titled like the lists elsewhere.
