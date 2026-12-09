@@ -114,11 +114,12 @@ export function Accounts() {
       "—"
     );
 
-  // What opens under an account's row: its IBAN, what it is used for, balance, currency, and the
+  // What opens under an account's row: its IBANs, what it is used for, balance, currency, and the
   // opening balance the balance counts from.
   const details = (a: Account) => {
     const items: [string, ReactNode][] = [
       ...(a.kind === "bank" ? [[t("accounts.iban"), formatIban(a.iban) || "—"] as [string, ReactNode]] : []),
+      ...(a.debitIban ? [[t("accounts.debitIban"), formatIban(a.debitIban)] as [string, ReactNode]] : []),
       [t("accounts.purposes"), a.purposes.map(p => t(`purpose.${p}`)).join(", ")],
       [t("accounts.balance"), balance(a)],
       [t("currency.label"), a.currency],
@@ -201,6 +202,7 @@ type AccountJson = {
   name: string;
   currency?: CurrencyCode;
   iban: string;
+  debitIban: string;
   purposes: AccountPurpose[];
   // In euros (or the account's currency) as typed; "" for 0.
   openingBalance: string;
@@ -234,6 +236,7 @@ function useFileUrl(file: File | null) {
 // What adding and editing both send besides the name.
 const shared = (json: AccountJson) => ({
   iban: json.iban,
+  debitIban: json.debitIban,
   purposes: json.purposes,
   openingBalanceCents: json.openingBalance === "" ? 0 : toCents(json.openingBalance),
   openingDate: json.openingDate || null,
@@ -268,7 +271,8 @@ function PurposeCheckboxes() {
 
 // Adds an account of `kind`, or edits `editing` when given.
 // Its currency is picked once, when it is added; editing keeps it. A bank account may keep its
-// IBAN, so statement rows to or from it are imported as transfers with it. Every account may start
+// IBAN, so statement rows to or from it are imported as transfers with it, and a second IBAN the
+// money also arrives through (e.g. a broker's savings-plan direct debits). Every account may start
 // from an opening balance on a day, e.g. read from the banking app: its balance is that plus the
 // records after that day.
 function AccountForm({
@@ -301,6 +305,7 @@ function AccountForm({
       name: editing?.name ?? "",
       currency: editing?.currency ?? settings.default ?? currencies[0],
       iban: formatIban(editing?.iban ?? null),
+      debitIban: formatIban(editing?.debitIban ?? null),
       purposes: editing?.purposes ?? (["current"] as AccountPurpose[]),
       openingBalance: editing && editing.openingBalanceCents !== 0 ? String(editing.openingBalanceCents / 100) : "",
       openingDate: editing?.openingDate ?? "",
@@ -389,6 +394,17 @@ function AccountForm({
               {field => (
                 <field.TextField
                   label={t("accounts.iban")}
+                  type="text"
+                  maxLength={42}
+                  autoComplete="off"
+                  placeholder="DE00 0000 0000 0000 0000 00"
+                />
+              )}
+            </form.AppField>
+            <form.AppField name="debitIban">
+              {field => (
+                <field.TextField
+                  label={t("accounts.debitIban")}
                   type="text"
                   maxLength={42}
                   autoComplete="off"

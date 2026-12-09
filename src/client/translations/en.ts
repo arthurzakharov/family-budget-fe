@@ -208,6 +208,7 @@ export const en = {
   "accounts.noneYet.cash": "No cash accounts yet: the admin adds them on the Accounts tab",
   "accounts.name": "Name",
   "accounts.iban": "IBAN",
+  "accounts.debitIban": "Direct-debit IBAN (e.g. savings plan)",
   "accounts.icon": "Icon",
   "accounts.iconHint": "PNG, JPEG, WebP, GIF, AVIF or SVG · up to 256 KB",
   "accounts.removeIcon": "Remove",

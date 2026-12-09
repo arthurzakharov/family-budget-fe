@@ -211,6 +211,7 @@ export const ru: Record<TranslationKey, string> = {
   "accounts.noneYet.cash": "Счетов с наличными пока нет: их добавляет администратор на вкладке «Счета»",
   "accounts.name": "Название",
   "accounts.iban": "IBAN",
+  "accounts.debitIban": "IBAN прямого дебета (напр. накопительный план)",
   "accounts.icon": "Иконка",
   "accounts.iconHint": "PNG, JPEG, WebP, GIF, AVIF или SVG · до 256 КБ",
   "accounts.removeIcon": "Убрать",
