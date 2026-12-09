@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Accordion, Button, Chip, Skeleton, ToggleButton, ToggleButtonGroup } from "@heroui/react";
+import { Accordion, Button, Chip, Tabs, Skeleton, ToggleButton, ToggleButtonGroup } from "@heroui/react";
 import {
   ArrowRightArrowLeft,
   ArrowRightFromSquare,
@@ -12,7 +12,7 @@ import {
   Sun,
   TrashBin,
 } from "@gravity-ui/icons";
-import { languages, useI18n, type Language } from "@client/context/i18n";
+import { languages, useI18n, type Language, type TranslationKey } from "@client/context/i18n";
 import { useAuthMutation, useCurrentUser } from "@client/context/auth";
 import { MIN_PASSWORD_LENGTH } from "@shared/validation";
 import { notify } from "@client/utils/notify";
@@ -24,6 +24,9 @@ import { getRouteApi } from "@tanstack/react-router";
 import { Users } from "@client/pages/Users";
 import { Groups } from "@client/pages/Groups";
 import { Currencies } from "@client/pages/Currencies";
+import { Accounts } from "@client/pages/money-flow/Accounts";
+import { Categories } from "@client/pages/money-flow/Categories";
+import { Places } from "@client/pages/money-flow/Places";
 import { useTheme, type Theme } from "@client/context/theme";
 import { UserAvatar, useAvatarPicker } from "@client/components/UserAvatar";
 
@@ -37,8 +40,19 @@ const languageNames: Record<Language, string> = {
 const HIDDEN_PASSWORD = "••••••••";
 
 // The sections of the page, one open at a time. `/settings?section=users` opens a given one.
-export const SETTINGS_SECTIONS = ["account", "workspace", "preferences", "users", "groups", "currencies"] as const;
+export const SETTINGS_SECTIONS = [
+  "account",
+  "workspace",
+  "preferences",
+  "users",
+  "groups",
+  "moneyFlow",
+] as const;
 export type SettingsSectionId = (typeof SETTINGS_SECTIONS)[number];
+
+// The money flow lists the admin keeps (accounts, categories, places, currencies), as tabs of one section; `&tab=places` picks one.
+export const MONEY_FLOW_SETUP_TABS = ["accounts", "categories", "places", "currencies"] as const;
+export type MoneyFlowSetupTab = (typeof MONEY_FLOW_SETUP_TABS)[number];
 
 const route = getRouteApi("/protected/settings");
 
@@ -232,8 +246,8 @@ export function Settings() {
             <SettingsSection id="groups" title={t("nav.groups")}>
               <Groups />
             </SettingsSection>
-            <SettingsSection id="currencies" title={t("currency.title")}>
-              <Currencies />
+            <SettingsSection id="moneyFlow" title={t("settings.moneyFlowSetup")}>
+              <MoneyFlowSetup />
             </SettingsSection>
           </>
         )}
@@ -277,6 +291,45 @@ export function Settings() {
         />
       </FormModal>
     </>
+  );
+}
+
+// Accounts, categories, places and currencies, one tab each. A link can pick the tab.
+function MoneyFlowSetup() {
+  const { t } = useI18n();
+  const { tab = "accounts" } = route.useSearch();
+  const [selected, setSelected] = useState<MoneyFlowSetupTab>(tab);
+  useEffect(() => setSelected(tab), [tab]);
+  const labels: Record<MoneyFlowSetupTab, TranslationKey> = {
+    accounts: "accounts.tab",
+    categories: "expenses.categories",
+    places: "places.tab",
+    currencies: "currency.tab",
+  };
+  const panels: Record<MoneyFlowSetupTab, ReactNode> = {
+    accounts: <Accounts />,
+    categories: <Categories />,
+    places: <Places />,
+    currencies: <Currencies />,
+  };
+  return (
+    <Tabs selectedKey={selected} onSelectionChange={key => setSelected(key as MoneyFlowSetupTab)}>
+      <Tabs.ListContainer className="mb-6">
+        <Tabs.List aria-label={t("settings.moneyFlowSetup")}>
+          {MONEY_FLOW_SETUP_TABS.map(id => (
+            <Tabs.Tab key={id} id={id} className="whitespace-nowrap">
+              {t(labels[id])}
+              <Tabs.Indicator />
+            </Tabs.Tab>
+          ))}
+        </Tabs.List>
+      </Tabs.ListContainer>
+      {MONEY_FLOW_SETUP_TABS.map(id => (
+        <Tabs.Panel key={id} id={id}>
+          {panels[id]}
+        </Tabs.Panel>
+      ))}
+    </Tabs>
   );
 }
 

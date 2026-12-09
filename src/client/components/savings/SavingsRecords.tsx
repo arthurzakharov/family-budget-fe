@@ -86,7 +86,7 @@ export function SavingsRecords({ purpose, transactions, format, emptyText }: Pro
         <SetupNeeded
           isAdmin={me.role === "admin"}
           text={t(`savings.needAccount.${purpose}`)}
-          action={{ label: t("setup.toAccounts"), onPress: () => navigate({ to: "/money-flow/accounts" }) }}
+          action={{ label: t("setup.toAccounts"), onPress: () => navigate({ to: "/settings", search: { section: "moneyFlow", tab: "accounts" } }) }}
         />
       )}
       <ListTitle

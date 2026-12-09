@@ -12,6 +12,7 @@ export const ru: Record<TranslationKey, string> = {
   "settings.theme": "Тема",
   "settings.language": "Язык",
   "settings.account": "Аккаунт",
+  "settings.moneyFlowSetup": "Справочники денежного потока",
   "settings.preferences": "Настройки интерфейса",
   "settings.workspace": "Рабочее пространство",
   "settings.changeEmail": "Изменить email",

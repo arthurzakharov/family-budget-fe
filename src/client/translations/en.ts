@@ -9,6 +9,7 @@ export const en = {
   "settings.theme": "Theme",
   "settings.language": "Language",
   "settings.account": "Account",
+  "settings.moneyFlowSetup": "Money flow lists",
   "settings.preferences": "Preferences",
   "settings.workspace": "Workspace",
   "settings.changeEmail": "Change email",

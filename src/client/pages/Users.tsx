@@ -10,7 +10,7 @@ import { FormModal, submitWith, useAppForm } from "@client/components/form";
 import { GroupCheckboxes, RoleSelect, type AssignableRole } from "@client/components/users/RoleAndGroupFields";
 import { MIN_PASSWORD_LENGTH } from "@shared/validation";
 import { Button, Chip, Input } from "@heroui/react";
-import { Key, PersonGear, PersonPlus, Picture, TrashBin } from "@gravity-ui/icons";
+import { Key, PersonGear, PersonPlus, Picture, Plus, TrashBin } from "@gravity-ui/icons";
 import { editingRow, IconAction, IconActionGap, Message, PanelActions, Section } from "@client/components/ui";
 import { UserAvatar, useAvatarPicker } from "@client/components/UserAvatar";
 import { RecordTable, recordColumns, TablesLoading } from "@client/components/RecordTable";
@@ -171,8 +171,8 @@ export function Users() {
     <>
       <PanelActions>
         <Button onPress={() => setCreating(true)} isDisabled={!groups?.length}>
-          <PersonPlus className="size-4" />
-          {t("common.create")}
+          <Plus className="size-4" />
+          {t("common.add")}
         </Button>
       </PanelActions>
       {/* A user must belong to a group, so users can only be created once a group exists. */}

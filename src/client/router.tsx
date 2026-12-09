@@ -10,11 +10,8 @@ import { MoneyFlow } from "@client/pages/money-flow/MoneyFlow";
 import { General as MoneyFlowGeneral } from "@client/pages/money-flow/General";
 import { GroupTab as MoneyFlowGroupTab } from "@client/pages/money-flow/GroupTab";
 import { Manage as MoneyFlowManage } from "@client/pages/money-flow/Manage";
-import { Categories } from "@client/pages/money-flow/Categories";
-import { Places } from "@client/pages/money-flow/Places";
 import { Planned } from "@client/pages/money-flow/Planned";
 import { Transfers } from "@client/pages/money-flow/Transfers";
-import { Accounts } from "@client/pages/money-flow/Accounts";
 import { Budget } from "@client/pages/budget/Budget";
 import { Deposit } from "@client/pages/deposit/Deposit";
 import { Etf } from "@client/pages/etf/Etf";
@@ -27,7 +24,13 @@ import { Manage } from "@client/pages/deposit/Manage";
 import { canOpenGroupTab } from "@client/utils/access";
 import { queries, queryClient } from "@client/queries";
 import { canEdit } from "@shared/roles";
-import { Settings, SETTINGS_SECTIONS, type SettingsSectionId } from "@client/pages/Settings";
+import {
+  MONEY_FLOW_SETUP_TABS,
+  Settings,
+  SETTINGS_SECTIONS,
+  type MoneyFlowSetupTab,
+  type SettingsSectionId,
+} from "@client/pages/Settings";
 import { Login } from "@client/pages/login/Login";
 import { ChooseUser } from "@client/pages/login/ChooseUser";
 import type { AuthStatus } from "@arthurzakharov/family-budget-be-client";
@@ -152,7 +155,7 @@ const cryptoCoinsRoute = createRoute({
   component: Coins,
 });
 
-// Expenses tabs: the same as the deposit's, plus the admin's category lists.
+// Expenses tabs: the same as the deposit's, plus planned payments and transfers.
 const moneyFlowGeneralRoute = createRoute({
   getParentRoute: () => moneyFlowRoute,
   path: "/",
@@ -182,31 +185,14 @@ const moneyFlowTransfersRoute = createRoute({
   beforeLoad: editorGuard,
   component: Transfers,
 });
-const moneyFlowAccountsRoute = createRoute({
-  getParentRoute: () => moneyFlowRoute,
-  path: "/accounts",
-  beforeLoad: adminGuard,
-  component: Accounts,
-});
-const moneyFlowCategoriesRoute = createRoute({
-  getParentRoute: () => moneyFlowRoute,
-  path: "/categories",
-  beforeLoad: adminGuard,
-  component: Categories,
-});
-const moneyFlowPlacesRoute = createRoute({
-  getParentRoute: () => moneyFlowRoute,
-  path: "/places",
-  beforeLoad: adminGuard,
-  component: Places,
-});
 
 const settingsRoute = createRoute({
   getParentRoute: () => protectedRoute,
   path: "/settings",
-  validateSearch: (search: Record<string, unknown>): { section?: SettingsSectionId } => {
+  validateSearch: (search: Record<string, unknown>): { section?: SettingsSectionId; tab?: MoneyFlowSetupTab } => {
     const section = SETTINGS_SECTIONS.find(s => s === search.section);
-    return section ? { section } : {};
+    const tab = MONEY_FLOW_SETUP_TABS.find(t => t === search.tab);
+    return { ...(section && { section }), ...(tab && { tab }) };
   },
   component: Settings,
 });
@@ -232,9 +218,6 @@ const routeTree = rootRoute.addChildren([
       moneyFlowManageRoute,
       moneyFlowPlannedRoute,
       moneyFlowTransfersRoute,
-      moneyFlowCategoriesRoute,
-      moneyFlowPlacesRoute,
-      moneyFlowAccountsRoute,
     ]),
     budgetRoute,
     depositRoute.addChildren([depositGeneralRoute, depositGroupRoute, depositManageRoute]),

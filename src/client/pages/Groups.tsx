@@ -6,7 +6,7 @@ import { useI18n } from "@client/context/i18n";
 import { usePendingIds } from "@client/utils/pending";
 import { notify } from "@client/utils/notify";
 import { Button, Spinner } from "@heroui/react";
-import { FolderPlus, PersonPlus, PersonXmark } from "@gravity-ui/icons";
+import { FolderPlus, PersonPlus, PersonXmark, Plus } from "@gravity-ui/icons";
 import { FormModal, submitWith, useAppForm } from "@client/components/form";
 import { IconAction, Message, PanelActions, Section } from "@client/components/ui";
 import { RecordTable, recordColumns, TablesLoading } from "@client/components/RecordTable";
@@ -102,8 +102,8 @@ export function Groups() {
     <>
       <PanelActions>
         <Button onPress={() => setCreating(true)}>
-          <FolderPlus className="size-4" />
-          {t("common.create")}
+          <Plus className="size-4" />
+          {t("common.add")}
         </Button>
       </PanelActions>
 
@@ -129,7 +129,7 @@ export function Groups() {
 
       {/* Each group's member list waits for the users. */}
       <TablesLoading isLoading={usersQuery.isPending}>
-        <div className="grid items-start gap-x-6 lg:grid-cols-2 [&>*]:min-w-0">
+        <div className="flex flex-col gap-6 [&>*]:min-w-0">
           {groups.map(g => {
             const members = users.filter(u => u.groupIds.includes(g.id));
             // The admin stands apart and is never offered.

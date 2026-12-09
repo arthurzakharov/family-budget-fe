@@ -9,9 +9,8 @@ import { useCategoryName, useExpenses } from "@client/context/expenses";
 import { usePendingIds } from "@client/utils/pending";
 import { notify } from "@client/utils/notify";
 import { closedDialog, FormModal, useAppForm, type RecordDialog } from "@client/components/form";
-import { ListTitle } from "@client/components/PeriodFilter";
 import { RecordTable, recordColumns } from "@client/components/RecordTable";
-import { editingRow, Message, RowActions, Section } from "@client/components/ui";
+import { editingRow, Message, PanelActions, RowActions, Section } from "@client/components/ui";
 import { useConfirmDelete } from "@client/components/ConfirmDelete";
 import { MAX_PLACE_LENGTH } from "@shared/expenses";
 import type { CategoryKind, Place } from "@arthurzakharov/family-budget-be-client";
@@ -114,15 +113,12 @@ export function Places() {
 
   return (
     <>
-      <ListTitle
-        title={t("places.title")}
-        actions={
-          <Button onPress={() => open(null)}>
-            <Plus className="size-4" />
-            {t("common.add")}
-          </Button>
-        }
-      />
+      <PanelActions>
+        <Button onPress={() => open(null)}>
+          <Plus className="size-4" />
+          {t("common.add")}
+        </Button>
+      </PanelActions>
       <Message error={errorCode(remove.error ?? places.error)} />
       <Section>
         <RecordTable
