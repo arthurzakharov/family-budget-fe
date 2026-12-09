@@ -299,6 +299,12 @@ export const en = {
   "etf.byFund": "By fund",
   "etf.amount": "Amount",
   "etf.units": "Units",
+  "etf.fund": "Fund",
+  "etf.pickFund": "Pick a fund",
+  "etf.share": "Share, %",
+  "etf.part": "Part {n}",
+  "etf.addPart": "Add fund",
+  "etf.removePart": "Remove fund",
   "etf.unitsHint":
     "Units: how many fund units were bought or sold (from the broker statement); the current value is based on them.",
   "etf.unitsCount": "{units} units",
