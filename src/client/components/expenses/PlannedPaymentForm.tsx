@@ -8,7 +8,6 @@ import { useI18n } from "@client/context/i18n";
 import { useExpenses } from "@client/context/expenses";
 import { todayText, useAppForm } from "@client/components/form";
 import { Field, IconAction } from "@client/components/ui";
-import { GroupSelect } from "@client/components/GroupSelect";
 import { PlannedSides, PlannedTitle } from "@client/components/expenses/Planned";
 import { intervals, MAX_NOTE_LENGTH } from "@shared/expenses";
 import { canSpread } from "@shared/planned";
@@ -87,7 +86,20 @@ export function PlannedPaymentForm({ editing, onSaved }: Props) {
             {t(`type.${editing.kind}`)} · <PlannedSides record={editing} />
           </span>
         </div>
-        <form.AppField name="groupId">{() => <GroupSelect groups={groups} userId={editing.userId ?? ""} />}</form.AppField>
+        {/* Any of the workspace's groups: planned payments are the admin's, whoever's transaction
+            made them (and one the admin added belongs to no user's groups). */}
+        {groups.length > 1 && (
+          <form.AppField name="groupId">
+            {field => (
+              <field.SelectField
+                label={t("transactions.group")}
+                isRequired
+                placeholder={t("transactions.selectGroup")}
+                options={groups.map(g => ({ id: g.id, label: g.name }))}
+              />
+            )}
+          </form.AppField>
+        )}
         <form.AppField name="amount">
           {field => (
             <field.TextField
