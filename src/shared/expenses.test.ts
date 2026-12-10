@@ -5,9 +5,9 @@ import { converter } from "@shared/currencies";
 import { ALL_TIME, dayRange, kindOf, periodRecords, summarizeEntries } from "@shared/expenses";
 
 const categories: Category[] = [
-  { id: "groceries", kind: "expense", name: null, hidden: false },
-  { id: "salary", kind: "income", name: null, hidden: false },
-  { id: "c1", kind: "income", name: "Pocket money", hidden: true },
+  { id: "groceries", kind: "expense", names: null, hidden: false },
+  { id: "salary", kind: "income", names: null, hidden: false },
+  { id: "c1", kind: "income", names: { en: "Pocket money", ru: null }, hidden: true },
 ];
 
 const entry = (over: Partial<Entry>): Entry => ({
@@ -26,6 +26,7 @@ const entry = (over: Partial<Entry>): Entry => ({
   note: "",
   placeId: null,
   plannedPaymentId: null,
+  mandateReference: null,
   // Noon of its day, not an exact time, as for an entry added by hand.
   startedAt: `${over.date ?? "2026-01-01"} 12:00:00`,
   completedAt: `${over.date ?? "2026-01-01"} 12:00:00`,

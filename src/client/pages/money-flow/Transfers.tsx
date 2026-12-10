@@ -1,6 +1,6 @@
 import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { Button, Chip } from "@heroui/react";
-import { ArrowRight, Pencil, Plus } from "@gravity-ui/icons";
+import { ArrowRight, Plus } from "@gravity-ui/icons";
 import { api, errorCode, request } from "@client/api";
 import { none, queries, TRANSACTION_DEPENDENTS, useDeleteMutation } from "@client/queries";
 import { useQuery } from "@tanstack/react-query";
@@ -13,7 +13,7 @@ import { hasSeveralGroups } from "@client/utils/access";
 import { addedBy, formatAmount, formatCents, formatCoins, nameOf } from "@client/utils/format";
 import { tradeMoney } from "@client/components/crypto/TradeLinks";
 import { closedDialog, FormModal, type RecordDialog } from "@client/components/form";
-import { TransactionForm } from "@client/components/expenses/TransactionForm";
+import { dialogIcon, formKey, TransactionForm } from "@client/components/expenses/TransactionForm";
 import { RecordTable, recordColumns } from "@client/components/RecordTable";
 import { editingRow, Message, Money, PendingChip, RowActions, Section } from "@client/components/ui";
 import {
@@ -111,7 +111,7 @@ export function Transfers() {
   const trades = useQuery(queries.cryptoTransactions).data ?? none;
   const filter = useTransferFilter(all);
   const title = useTransferTitle(filter);
-  const [dialog, setDialog] = useState<RecordDialog<Transfer>>(closedDialog);
+  const [dialog, setDialog] = useState<RecordDialog<Transfer, Transaction>>(closedDialog);
   const remove = useDeleteMutation(
     queries.transactions,
     id => request(api.transactions[":id"].$delete({ param: { id } })),
@@ -281,11 +281,14 @@ export function Transfers() {
       <FormModal
         isOpen={dialog.open}
         onOpenChange={isOpen => setDialog(d => ({ ...d, open: isOpen }))}
-        title={dialog.record ? t("common.edit") : t("transfers.add")}
-        icon={dialog.record ? <Pencil className="size-5" /> : <Plus className="size-5" />}
+        title={t(dialog.record ? "common.edit" : dialog.repeat ? "transactions.repeatTitle" : "transfers.add")}
+        icon={dialogIcon(dialog)}
       >
         <TransactionForm
+          key={formKey(dialog)}
           editing={dialog.record}
+          repeating={dialog.repeat}
+          onRepeat={record => setDialog({ open: true, record: null, repeat: record })}
           initial={{ from: firstSide(accounts), to: secondSide(accounts) }}
           onSaved={onSaved}
         />

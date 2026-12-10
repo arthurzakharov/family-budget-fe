@@ -199,11 +199,14 @@ function DatePickerField({
   isRequired,
   isDisabled,
   quickPicks = false,
+  autoFocus,
 }: {
   label: ReactNode;
   isRequired?: boolean;
   isDisabled?: boolean;
   quickPicks?: boolean;
+  // Focuses the date (its first segment) when the form opens
+  autoFocus?: boolean;
 }) {
   const field = useFieldContext<string>();
   const { t, language } = useI18n();
@@ -229,6 +232,7 @@ function DatePickerField({
             onBlur={field.handleBlur}
             isRequired={isRequired}
             isDisabled={isDisabled}
+            autoFocus={autoFocus}
           >
             <DateField.Group fullWidth variant="secondary">
               <DateField.Input>{segment => <DateField.Segment segment={segment} />}</DateField.Input>
@@ -380,10 +384,13 @@ function ModalForm({
   submitLabel,
   requireChange,
   isDisabled,
+  extraAction,
   children,
 }: {
   error?: string | null;
   submitLabel: ReactNode;
+  // Another action for the footer, shown on its left (e.g. "Repeat" when editing a planned transaction)
+  extraAction?: ReactNode;
   // Keeps the submit button off until something is changed, e.g. for "Save changes"
   requireChange?: boolean;
   // Keeps the submit button off while this is true
@@ -410,6 +417,7 @@ function ModalForm({
         </FormStack>
       </Modal.Body>
       <Modal.Footer>
+        {extraAction && <div className="mr-auto">{extraAction}</div>}
         <Button slot="close" variant="secondary">
           {t("common.cancel")}
         </Button>
@@ -432,8 +440,9 @@ export const { useAppForm } = createFormHook({
 const ModalBusyContext = createContext<(busy: boolean) => void>(() => {});
 
 // Which record dialog is open: adding (record null) or editing a record. The record is kept
-// while the dialog closes, so its title does not change during the closing animation.
-export type RecordDialog<T> = { open: boolean; record: T | null };
+// while the dialog closes, so its title does not change during the closing animation. `repeat`:
+// adding a new record like this one (see `TransactionForm`'s `repeating`).
+export type RecordDialog<T, R = never> = { open: boolean; record: T | null; repeat?: R | null };
 export const closedDialog = { open: false, record: null };
 
 // A dialog over a blurred page, for adding or editing something. Its contents are only mounted

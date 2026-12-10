@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { Button } from "@heroui/react";
-import { ArrowDown, ArrowUp, Pencil, Plus } from "@gravity-ui/icons";
+import { ArrowDown, ArrowUp } from "@gravity-ui/icons";
 import { api, errorCode, request } from "@client/api";
 import { queries, TRANSACTION_DEPENDENTS, useDeleteMutation } from "@client/queries";
 import { useI18n, type TranslationKey } from "@client/context/i18n";
@@ -10,7 +10,7 @@ import { useExpenses } from "@client/context/expenses";
 import { usePendingIds } from "@client/utils/pending";
 import { notify } from "@client/utils/notify";
 import { FormModal } from "@client/components/form";
-import { TransactionForm, type SideValue } from "@client/components/expenses/TransactionForm";
+import { dialogIcon, formKey, TransactionForm, type SideValue } from "@client/components/expenses/TransactionForm";
 import { everyday } from "@client/components/expenses/fields";
 import { TransactionTable } from "@client/components/deposit/TransactionTable";
 import { Message, Section, SetupNeeded } from "@client/components/ui";
@@ -35,7 +35,13 @@ type Props = {
 };
 
 // The dialog: whether it is open, the transaction it edits (null: adding), and where added money starts.
-type Dialog = { open: boolean; record: Transaction | null; initial?: { from: SideValue; to: SideValue } };
+// `repeat`: adding a new transaction like this one (see `TransactionForm`'s `repeating`).
+type Dialog = {
+  open: boolean;
+  record: Transaction | null;
+  repeat?: Transaction | null;
+  initial?: { from: SideValue; to: SideValue };
+};
 
 // The list of a savings' transactions (the deposit's or ETFs') with adding, editing and deleting.
 // Each is a transaction to or from an account's purpose, so the transaction form records it: money
@@ -150,10 +156,17 @@ export function SavingsRecords({
       <FormModal
         isOpen={dialog.open}
         onOpenChange={open => setDialog(d => ({ ...d, open }))}
-        title={dialog.record ? t("common.edit") : t("transactions.add")}
-        icon={dialog.record ? <Pencil className="size-5" /> : <Plus className="size-5" />}
+        title={t(dialog.record ? "common.edit" : dialog.repeat ? "transactions.repeatTitle" : "transactions.add")}
+        icon={dialogIcon(dialog)}
       >
-        <TransactionForm editing={dialog.record} initial={dialog.initial} onSaved={onSaved} />
+        <TransactionForm
+          key={formKey(dialog)}
+          editing={dialog.record}
+          repeating={dialog.repeat}
+          onRepeat={record => setDialog({ open: true, record: null, repeat: record })}
+          initial={dialog.initial}
+          onSaved={onSaved}
+        />
       </FormModal>
 
       {confirmDialog}

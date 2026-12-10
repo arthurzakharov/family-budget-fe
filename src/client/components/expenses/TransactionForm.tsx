@@ -1,5 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useStore } from "@tanstack/react-form";
+import { Button } from "@heroui/react";
+import { ArrowRotateRight, Pencil, Plus } from "@gravity-ui/icons";
 import { useQuery } from "@tanstack/react-query";
 import { api, errorCode, request, toCents } from "@client/api";
 import { none, queries, TRANSACTION_DEPENDENTS, useSaveMutation } from "@client/queries";
@@ -53,8 +55,31 @@ function formSides(kind: TransactionKind, from: SideValue, to: SideValue) {
 const kindOfSides = (from: SideValue, to: SideValue): TransactionKind =>
   from.accountId === null ? "income" : to.accountId === null ? "expense" : "transfer";
 
+// A transaction dialog's state, as its host keeps it (see `RecordDialog`).
+type DialogState = { record: { id: string } | null; repeat?: Transaction | null };
+
+// Remounts the form when the dialog turns from editing a transaction into repeating it.
+export const formKey = (dialog: DialogState) =>
+  dialog.record ? dialog.record.id : dialog.repeat ? `repeat:${dialog.repeat.id}` : "new";
+
+// The dialog's icon: editing, repeating or adding.
+export const dialogIcon = (dialog: DialogState) =>
+  dialog.record ? (
+    <Pencil className="size-5" />
+  ) : dialog.repeat ? (
+    <ArrowRotateRight className="size-5" />
+  ) : (
+    <Plus className="size-5" />
+  );
+
 type Props = {
   editing: Transaction | null;
+  // Adds a new transaction like this one (a planned payment's earlier occurrence), dated today with
+  // the date focused; left out or null for a blank new one. Ignored when editing.
+  repeating?: Transaction | null;
+  // Offered while editing a planned payment's occurrence: the "Repeat" button calls it, and the
+  // dialog then adds a new one like it (see `repeating`).
+  onRepeat?: (record: Transaction) => void;
   // Where a new transaction starts (e.g. into the deposit, on the deposit page); left out, an
   // expense from the first everyday account.
   initial?: { from: SideValue; to: SideValue };
@@ -67,7 +92,7 @@ type Props = {
 // withdrawal, money put into the deposit or ETFs); or edits `editing`. Shown inside a FormModal,
 // which mounts it afresh each time it opens. New income or an expense like one already there
 // (same day, kind, place and amount) is refused first; pressing "Add anyway" then adds it.
-export function TransactionForm({ editing, initial, onSaved }: Props) {
+export function TransactionForm({ editing, repeating = null, onRepeat, initial, onSaved }: Props) {
   const { t } = useI18n();
   const me = useCurrentUser();
   const { groups, members, categories, accounts, places } = useExpenses();
@@ -91,17 +116,21 @@ export function TransactionForm({ editing, initial, onSaved }: Props) {
   const allowDuplicate = useRef(false);
   allowDuplicate.current = isDuplicate;
 
+  // Where the form's values come from: the edited transaction, or the one being repeated.
+  const source = editing ?? repeating;
   const firstEveryday = everyday(accounts)[0]?.id ?? accounts[0]?.id ?? null;
-  const from: SideValue = editing
-    ? { accountId: editing.fromAccountId, purpose: editing.fromPurpose }
+  const from: SideValue = source
+    ? { accountId: source.fromAccountId, purpose: source.fromPurpose }
     : (initial?.from ?? { accountId: firstEveryday, purpose: null });
-  const to: SideValue = editing
-    ? { accountId: editing.toAccountId, purpose: editing.toPurpose }
+  const to: SideValue = source
+    ? { accountId: source.toAccountId, purpose: source.toPurpose }
     : (initial?.to ?? { accountId: null, purpose: null });
-  const startKind = editing?.kind ?? kindOfSides(from, to);
-  // The planned payment the edited transaction fulfils, if any.
+  const startKind = source?.kind ?? kindOfSides(from, to);
+  // The planned payment the edited (or repeated) transaction fulfils, if any.
   const plans = useQuery(queries.plannedPayments);
-  const plan = (plans.data ?? none).find(p => p.id === editing?.plannedPaymentId);
+  const plan = (plans.data ?? none).find(p => p.id === source?.plannedPaymentId);
+  // New records, repeats too, are dated today.
+  const startDate = editing?.date ?? todayText();
 
   type Values = {
     kind: TransactionKind;
@@ -147,24 +176,24 @@ export function TransactionForm({ editing, initial, onSaved }: Props) {
       kind: startKind,
       ...formSides(startKind, from, to),
       // Where the money was spent or came from, as typed; a new name adds a new place.
-      place: editing ? placeName(editing.placeId) : "",
-      categoryId: editing?.categoryId ?? "",
-      // New records are dated today.
-      date: editing?.date ?? todayText(),
+      place: source ? placeName(source.placeId) : "",
+      categoryId: source?.categoryId ?? "",
+      date: startDate,
       // Whether the record has an exact time, and that time ("HH:MM"). An edited record shows when
       // it was completed; ticking the box for a new one starts at the time now. Not sent unless ticked.
       exactTime: editing?.hasTime ?? false,
       time: editing?.hasTime ? editing.completedAt.slice(11, 16) : nowTimeText(),
-      amount: editing ? String(editing.amountCents / 100) : "",
-      note: editing?.note ?? "",
+      amount: source ? String(source.amountCents / 100) : "",
+      note: source?.note ?? "",
       // Whether it repeats, and how often: marking it planned makes a planned payment of it (or
-      // links it to the one like it), unticking unlinks it. Sent only when it changes.
-      planned: editing ? editing.plannedPaymentId !== null : false,
+      // links it to the one like it), unticking unlinks it. Sent only when it changes. A repeat
+      // starts ticked: it is its planned payment's next occurrence.
+      planned: source ? source.plannedPaymentId !== null : false,
       plannedInterval: String(plan?.intervalMonths ?? 1),
       // Its amount is the planned payment's from its day on (the price changed). Sent only when ticked.
       plannedFromHere: false,
       // Its period is the planned payment's last. Sent only when it changes.
-      plannedLast: endsOn(plan, editing?.date ?? ""),
+      plannedLast: endsOn(plan, startDate),
     },
     onSubmit: async ({ value }) => {
       const sides = sidesOf(value);
@@ -175,8 +204,12 @@ export function TransactionForm({ editing, initial, onSaved }: Props) {
       const lastChanged = value.planned && value.plannedLast !== endsOn(target, value.date);
       const interval = Number(value.plannedInterval) as IntervalMonths;
       const linked = editing?.plannedPaymentId != null;
+      // A repeat at its planned payment's amount links to it by itself (the backend links a new
+      // transaction to the planned payment it matches); sending the interval would make a new
+      // planned payment of one at another amount, unless its amount is the new one from here.
+      const repeatsPlan = repeating !== null && plan !== undefined && !fromHere;
       const plannedInterval = value.planned
-        ? linked && (plan === undefined || plan.intervalMonths === interval)
+        ? (linked || repeatsPlan) && (plan === undefined || plan.intervalMonths === interval)
           ? undefined
           : interval
         : linked
@@ -219,7 +252,7 @@ export function TransactionForm({ editing, initial, onSaved }: Props) {
   const planned = useStore(form.store, state => state.values.planned);
   // The planned payments may arrive after the form opened: it then shows their interval and end.
   const planInterval = plan?.intervalMonths;
-  const planLast = endsOn(plan, editing?.date ?? "");
+  const planLast = endsOn(plan, startDate);
   useEffect(() => {
     if (planInterval && !form.getFieldMeta("plannedInterval")?.isDirty) {
       form.setFieldValue("plannedInterval", String(planInterval));
@@ -239,7 +272,7 @@ export function TransactionForm({ editing, initial, onSaved }: Props) {
   const suggest = (name: string, kindNow: TransactionKind) =>
     kindNow === "transfer" ? undefined : suggestedCategory(findPlace(places, name), kindNow, categories);
   // A record keeps its category even after the admin hides it.
-  const options = categories.filter(c => c.kind === kind && (!c.hidden || c.id === editing?.categoryId));
+  const options = categories.filter(c => c.kind === kind && (!c.hidden || c.id === source?.categoryId));
   const accountPurposes = purposeOptions(account);
   const otherPurposes = purposeOptions(other);
   const income = kind === "income";
@@ -297,6 +330,14 @@ export function TransactionForm({ editing, initial, onSaved }: Props) {
       <form.ModalForm
         error={errorCode(save.error)}
         submitLabel={t(editing ? "common.saveChanges" : isDuplicate ? "expenses.addAnyway" : "common.add")}
+        extraAction={
+          editing?.plannedPaymentId != null && onRepeat ? (
+            <Button variant="secondary" onPress={() => onRepeat(editing)}>
+              <ArrowRotateRight className="size-4" />
+              {t("transactions.repeat")}
+            </Button>
+          ) : undefined
+        }
       >
         {/* The category picked from the other list no longer fits: the place's suggestion for the
             new kind takes its place, or nothing. */}
@@ -363,7 +404,9 @@ export function TransactionForm({ editing, initial, onSaved }: Props) {
           </form.AppField>
         )}
         <form.AppField name="date">
-          {field => <field.DatePickerField label={t("common.date")} isRequired quickPicks />}
+          {field => (
+            <field.DatePickerField label={t("common.date")} isRequired quickPicks autoFocus={repeating !== null} />
+          )}
         </form.AppField>
         {/* One date and time, for both when the payment started and when it was completed. */}
         <div className="flex flex-col gap-2">

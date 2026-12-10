@@ -1,5 +1,7 @@
+import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { none, queries } from "@client/queries";
+import { useI18n, type Language } from "@client/context/i18n";
 import { isEntry } from "@shared/expenses";
 import type {
   Account,
@@ -10,6 +12,28 @@ import type {
   Transaction,
 } from "@arthurzakharov/family-budget-be-client";
 
+// A category's name in `language`: built-in ones are translated; a custom one shows the admin's
+// name in that language, or in another one when it has none there.
+export function categoryLabel(category: Category, t: (key: string) => string, language: Language) {
+  if (category.names === null) return t(`category.${category.id}`);
+  return category.names[language] ?? category.names.en ?? category.names.ru ?? "?";
+}
+
+// The catch-all categories stay at the end of the alphabetical lists.
+const LAST = new Set(["otherExpense", "otherIncome"]);
+
+// Categories in alphabetical order of their names in `language`, the "Other" ones last.
+function sortCategories(categories: Category[], t: (key: string) => string, language: Language) {
+  return categories
+    .map(c => ({ c, label: categoryLabel(c, t, language) }))
+    .toSorted(
+      (a, b) =>
+        Number(LAST.has(a.c.id)) - Number(LAST.has(b.c.id)) ||
+        a.label.localeCompare(b.label, language, { sensitivity: "base" }),
+    )
+    .map(({ c }) => c);
+}
+
 // Kept outside the hook, so the query keeps each picked list until the transactions change.
 const pickEntries = (list: Transaction[]) => list.filter(isEntry);
 const pickTransfers = (list: Transaction[]) => list.filter(t => t.kind === "transfer");
@@ -17,6 +41,7 @@ const pickTransfers = (list: Transaction[]) => list.filter(t => t.kind === "tran
 // The expenses page's data, shared by all of its tabs. Each list comes from the query cache, so
 // switching tabs (or coming back to the page) needs no new requests.
 export function useExpenses() {
+  const { t, language } = useI18n();
   const groups = useQuery(queries.groups);
   const members = useQuery(queries.members);
   const expenseCategories = useQuery(queries.expenseCategories);
@@ -26,6 +51,11 @@ export function useExpenses() {
   const accounts = useQuery(queries.accounts);
   const currencies = useQuery(queries.currencies);
   const places = useQuery(queries.places);
+  // `t` changes every render; the names only change with the language (or hot-reloaded texts).
+  const sortedCategories = useMemo(
+    () => sortCategories(expenseCategories.data ?? none, t, language),
+    [expenseCategories.data, language],
+  );
   return {
     // Some of the data has not arrived yet (e.g. while the backend wakes up)
     isLoading:
@@ -38,8 +68,9 @@ export function useExpenses() {
       places.isPending,
     groups: groups.data ?? none,
     members: members.data ?? none,
-    // All categories, hidden ones too, so old records still show their category's name
-    categories: expenseCategories.data ?? none,
+    // All categories, hidden ones too, so old records still show their category's name; in
+    // alphabetical order of their names in the current language ("Other" last)
+    categories: sortedCategories,
     // Only the records of groups this user may see; the server leaves out the rest.
     transactions: transactions.data ?? none,
     // Of them, income and expenses (each between an account and a place)…
@@ -58,15 +89,16 @@ export function useExpenses() {
   };
 }
 
-// A category's name: built-in ones are translated, custom ones are shown as the admin typed them.
-// A record without a category (null, or "" in summaries) shows "No category".
+// A category's name in the current language (see `categoryLabel`). A record without a category
+// (null, or "" in summaries) shows "No category".
 export function useCategoryName() {
   const { categories } = useExpenses();
+  const { language } = useI18n();
   return (t: (key: string) => string, id: string | null) => {
     if (id === null || id === "") return t("expenses.uncategorized");
     const category = categories.find(c => c.id === id);
     if (!category) return "?";
-    return category.name ?? t(`category.${category.id}`);
+    return categoryLabel(category, t, language);
   };
 }
 

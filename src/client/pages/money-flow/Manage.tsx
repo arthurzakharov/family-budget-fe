@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Button } from "@heroui/react";
-import { FileArrowUp, Pencil, Plus } from "@gravity-ui/icons";
+import { FileArrowUp, Plus } from "@gravity-ui/icons";
 import { api, errorCode, request } from "@client/api";
 import { queries, TRANSACTION_DEPENDENTS, useDeleteMutation } from "@client/queries";
 import { useI18n } from "@client/context/i18n";
@@ -8,7 +8,7 @@ import { usePendingIds } from "@client/utils/pending";
 import { notify } from "@client/utils/notify";
 import { useCategoryName, useExpenses } from "@client/context/expenses";
 import { closedDialog, FormModal, type RecordDialog } from "@client/components/form";
-import { TransactionForm } from "@client/components/expenses/TransactionForm";
+import { dialogIcon, formKey, TransactionForm } from "@client/components/expenses/TransactionForm";
 import { ImportForm } from "@client/components/expenses/ImportForm";
 import { EntryRecords, FilterTitle, useEntryFilter } from "@client/components/expenses/EntryRecords";
 import { formatCents } from "@client/utils/format";
@@ -26,7 +26,7 @@ export function Manage() {
   const { entries } = useExpenses();
   const filter = useEntryFilter(entries);
   const categoryName = useCategoryName();
-  const [dialog, setDialog] = useState<RecordDialog<Entry>>(closedDialog);
+  const [dialog, setDialog] = useState<RecordDialog<Entry, Transaction>>(closedDialog);
   // Whether the "Import statement" dialog is open
   const [importing, setImporting] = useState(false);
   const remove = useDeleteMutation(
@@ -95,10 +95,16 @@ export function Manage() {
       <FormModal
         isOpen={dialog.open}
         onOpenChange={isOpen => setDialog(d => ({ ...d, open: isOpen }))}
-        title={dialog.record ? t("common.edit") : t("expenses.add")}
-        icon={dialog.record ? <Pencil className="size-5" /> : <Plus className="size-5" />}
+        title={t(dialog.record ? "common.edit" : dialog.repeat ? "transactions.repeatTitle" : "expenses.add")}
+        icon={dialogIcon(dialog)}
       >
-        <TransactionForm editing={dialog.record} onSaved={onSaved} />
+        <TransactionForm
+          key={formKey(dialog)}
+          editing={dialog.record}
+          repeating={dialog.repeat}
+          onRepeat={record => setDialog({ open: true, record: null, repeat: record })}
+          onSaved={onSaved}
+        />
       </FormModal>
 
       <FormModal

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useStore } from "@tanstack/react-form";
 import { api, errorCode, request } from "@client/api";
 import { queries, useReplaceMutation } from "@client/queries";
 import { useI18n } from "@client/context/i18n";
@@ -7,23 +8,24 @@ import { notify } from "@client/utils/notify";
 import { useCategoryName, useExpenses } from "@client/context/expenses";
 import { categoryKinds } from "@shared/expenses";
 import { Button, Chip, Spinner, Switch } from "@heroui/react";
-import { CirclePlus, Plus } from "@gravity-ui/icons";
+import { CirclePlus, Pencil, Plus } from "@gravity-ui/icons";
 import { FormModal, useAppForm } from "@client/components/form";
-import { Message, Section } from "@client/components/ui";
+import { Message, RowActions, Section } from "@client/components/ui";
 import { RecordTable, recordColumns } from "@client/components/RecordTable";
 import { ListTitle } from "@client/components/PeriodFilter";
-import type { Category, CategoryKind } from "@arthurzakharov/family-budget-be-client";
+import type { Category, CategoryKind, CategoryNames } from "@arthurzakharov/family-budget-be-client";
 
 const column = recordColumns<Category>();
 
-// Admin only: show or hide categories, and create new ones in either list.
-// Hidden categories cannot be picked for new records; existing records keep theirs.
+// Admin only: show or hide categories, create new ones in either list and name custom ones in
+// each language. Hidden categories cannot be picked for new records; existing records keep theirs.
+// Lists are in alphabetical order of the names in the current language.
 export function Categories() {
   const { t } = useI18n();
   const { categories } = useExpenses();
   const categoryName = useCategoryName();
-  // The list the "Create category" dialog adds to; null while it is closed
-  const [creating, setCreating] = useState<CategoryKind | null>(null);
+  // The category dialog: creating one in a list, or editing a custom category's names; null while closed
+  const [dialog, setDialog] = useState<CategoryDialog | null>(null);
 
   // Showing or hiding a category; the server answers with the full, updated category list.
   const save = useReplaceMutation(queries.expenseCategories, ({ id, hidden }: { id: string; hidden: boolean }) =>
@@ -49,7 +51,7 @@ export function Categories() {
       cell: ({ row: { original: c }, getValue }) => (
         <>
           <span className={c.hidden ? "text-muted line-through" : ""}>{getValue()}</span>
-          {c.name !== null && (
+          {c.names !== null && (
             <Chip size="sm" variant="soft" className="ml-2">
               {t("expenses.custom")}
             </Chip>
@@ -82,6 +84,14 @@ export function Categories() {
         );
       },
     }),
+    column.display({
+      id: "actions",
+      header: " ",
+      meta: { ariaLabel: t("common.edit"), headerClassName: "w-12" },
+      // Built-in categories are translated already; custom ones are named in each language here.
+      cell: ({ row: { original: c } }) =>
+        c.names !== null && <RowActions onEdit={() => setDialog({ kind: c.kind, editing: c })} />,
+    }),
   ];
 
   const list = (kind: CategoryKind) => {
@@ -91,7 +101,7 @@ export function Categories() {
         <ListTitle
           title={title}
           actions={
-            <Button onPress={() => setCreating(kind)}>
+            <Button onPress={() => setDialog({ kind, editing: null })}>
               <Plus className="size-4" />
               {t("common.add")}
             </Button>
@@ -112,13 +122,14 @@ export function Categories() {
 
   return (
     <>
-      <CreateCategoryModal
-        kind={creating}
-        onClose={() => setCreating(null)}
-        onCreated={name => {
-          setCreating(null);
+      <CategoryModal
+        dialog={dialog}
+        onClose={() => setDialog(null)}
+        onSaved={(name, created) => {
+          setDialog(null);
           save.reset();
-          notify.created(t("expenses.categoryCreated"), name);
+          if (created) notify.created(t("expenses.categoryCreated"), name);
+          else notify.updated(t("expenses.categoryUpdated"), name);
         }}
       />
 
@@ -132,69 +143,98 @@ export function Categories() {
   );
 }
 
-// The "Create category" dialog: a name and the list (income or expenses) it goes in. Closes once
-// the category is created; a failure is shown inside it, so nothing typed is lost.
-function CreateCategoryModal({
-  kind,
+// What the category dialog does: create one in the `kind` list, or edit `editing`'s names.
+type CategoryDialog = { kind: CategoryKind; editing: Category | null };
+
+// The category dialog: a name in each language (at least one) and, when creating, the list
+// (income or expenses) it goes in. Closes once saved; a failure is shown inside it, so nothing
+// typed is lost.
+function CategoryModal({
+  dialog,
   onClose,
-  onCreated,
+  onSaved,
 }: {
-  // The list it starts in; null while closed
-  kind: CategoryKind | null;
+  dialog: CategoryDialog | null;
   onClose: () => void;
-  // Called with the new category's name
-  onCreated: (name: string) => void;
+  // Called with the category's name in the current language, and whether it was created
+  onSaved: (name: string, created: boolean) => void;
 }) {
   const { t } = useI18n();
   // Kept while the dialog closes, so its form does not jump to another list meanwhile.
-  const [shown, setShown] = useState<CategoryKind>("expense");
-  if (kind !== null && kind !== shown) setShown(kind);
+  const [shown, setShown] = useState<CategoryDialog>({ kind: "expense", editing: null });
+  if (dialog !== null && dialog !== shown) setShown(dialog);
   return (
     <FormModal
-      isOpen={kind !== null}
+      isOpen={dialog !== null}
       onOpenChange={open => !open && onClose()}
-      title={t("expenses.createCategory")}
-      icon={<CirclePlus className="size-5" />}
+      title={t(shown.editing ? "expenses.editCategory" : "expenses.createCategory")}
+      icon={shown.editing ? <Pencil className="size-5" /> : <CirclePlus className="size-5" />}
       size="sm"
     >
-      <CreateCategoryForm kind={shown} onCreated={onCreated} />
+      <CategoryForm key={shown.editing?.id ?? shown.kind} dialog={shown} onSaved={onSaved} />
     </FormModal>
   );
 }
 
-function CreateCategoryForm({ kind, onCreated }: { kind: CategoryKind; onCreated: (name: string) => void }) {
-  const { t } = useI18n();
+function CategoryForm({
+  dialog: { kind, editing },
+  onSaved,
+}: {
+  dialog: CategoryDialog;
+  onSaved: (name: string, created: boolean) => void;
+}) {
+  const { t, language } = useI18n();
   // The server answers with the full, updated category list.
-  const create = useReplaceMutation(queries.expenseCategories, (json: { name: string; kind: CategoryKind }) =>
-    request(api.expenses.categories.$post({ json })),
+  const save = useReplaceMutation(
+    queries.expenseCategories,
+    (json: { names: CategoryNames; kind: CategoryKind }) =>
+      request(
+        editing
+          ? api.expenses.categories[":id"].$put({ param: { id: editing.id }, json: { names: json.names } })
+          : api.expenses.categories.$post({ json }),
+      ),
   );
   const form = useAppForm({
-    defaultValues: { name: "", kind },
+    defaultValues: { en: editing?.names?.en ?? "", ru: editing?.names?.ru ?? "", kind },
     onSubmit: async ({ value }) => {
+      const names = { en: value.en.trim() || null, ru: value.ru.trim() || null };
       try {
-        await create.mutateAsync(value);
+        await save.mutateAsync({ names, kind: value.kind });
       } catch {
-        return; // shown from create.error
+        return; // shown from save.error
       }
-      onCreated(value.name);
+      onSaved(names[language] ?? names.en ?? names.ru ?? "", editing === null);
     },
   });
+  // One language's name is enough; the other one shows it until it has its own.
+  const hasName = useStore(form.store, state => state.values.en.trim() !== "" || state.values.ru.trim() !== "");
 
   return (
     <form.AppForm>
-      <form.ModalForm error={errorCode(create.error)} submitLabel={t("common.create")}>
-        <form.AppField name="name">
-          {field => <field.TextField label={t("expenses.categoryName")} type="text" required autoFocus />}
+      <form.ModalForm
+        error={errorCode(save.error)}
+        submitLabel={t(editing ? "common.saveChanges" : "common.create")}
+        requireChange={editing !== null}
+        isDisabled={!hasName}
+      >
+        <form.AppField name="en">
+          {field => <field.TextField label={t("expenses.categoryNameEn")} type="text" maxLength={100} autoFocus />}
         </form.AppField>
-        <form.AppField name="kind">
-          {field => (
-            <field.SelectField
-              label={t("expenses.list")}
-              isRequired
-              options={categoryKinds.map(k => ({ id: k, label: t(k === "income" ? "type.income" : "type.expense") }))}
-            />
-          )}
+        <form.AppField name="ru">
+          {field => <field.TextField label={t("expenses.categoryNameRu")} type="text" maxLength={100} />}
         </form.AppField>
+        <p className="text-sm text-muted">{t("expenses.categoryNamesHint")}</p>
+        {!editing && (
+          <form.AppField name="kind">
+            {field => (
+              <field.SelectField
+                label={t("expenses.list")}
+                isRequired
+                options={categoryKinds.map(k => ({ id: k, label: t(k === "income" ? "type.income" : "type.expense") }))}
+              />
+            )}
+          </form.AppField>
+        )}
       </form.ModalForm>
     </form.AppForm>
   );

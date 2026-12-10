@@ -13,6 +13,7 @@ const plan: PlannedPayment = {
   toPurpose: null,
   placeId: "phone",
   categoryId: "utilities",
+  mandateReference: null,
   amountCents: 4000,
   amountChanges: [
     { fromDate: "2026-04-10", amountCents: 5000 },
