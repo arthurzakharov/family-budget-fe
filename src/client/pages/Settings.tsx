@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Accordion, Button, Chip, Tabs, Skeleton, ToggleButton, ToggleButtonGroup } from "@heroui/react";
 import {
@@ -84,37 +84,40 @@ export function Settings() {
   // A link to another section (e.g. from a setup hint) opens it.
   useEffect(() => setExpanded(new Set([section])), [section]);
   const close = () => setEditing(null);
-  // Opening a section: the open one folds, the page scrolls the new one's title under the header,
-  // and only then it opens. A later click cancels what is left of an earlier one.
+  // Opening a section folds the open one and scrolls the new one's title under the header, all at once:
+  // the scroll aims where the title ends up once the sections above it have folded.
   const opening = useRef(0);
   const openSection = async (key: string | number) => {
     const run = ++opening.current;
-    const trigger = () => document.querySelector(`.settings-section-${key}`);
-    if (expanded.size > 0) {
-      setExpanded(new Set());
-      await wait(FOLD_MS);
-    }
-    if (run !== opening.current) return;
-    await scrollToSection(trigger());
-    if (run !== opening.current) return;
+    const trigger = document.querySelector(`.settings-section-${key}`);
+    const folding = [...expanded]
+      .map(k => document.querySelector(`.settings-section-${k}`)?.closest(".settings-item"))
+      .filter(item => item && trigger && item.compareDocumentPosition(trigger) & Node.DOCUMENT_POSITION_FOLLOWING)
+      .reduce((sum, item) => sum + (item?.querySelector<HTMLElement>('[data-slot="accordion-panel"]')?.offsetHeight ?? 0), 0);
     setExpanded(new Set([key]));
-    // A page too short to bring the title up before has room once the section is open.
+    await scrollToSection(trigger, folding);
+    // Set right once everything has settled, if the guess was off.
     await wait(FOLD_MS);
-    if (run === opening.current) await scrollToSection(trigger());
+    if (run === opening.current) await scrollToSection(trigger);
   };
 
   return (
     <>
       <PageHeader title={t("nav.settings")} />
 
-      <div onClickCapture={onTabClick}>
+      <div className="settings-sections" onPointerDownCapture={onTabPress} onKeyDownCapture={onTabKey}>
       <Accordion
         className="flex flex-col gap-2"
         hideSeparator
         expandedKeys={expanded}
         onExpandedChange={keys => {
           const opened = [...keys].find(k => !expanded.has(k));
-          if (opened === undefined) setExpanded(new Set(keys));
+          if (opened === undefined) {
+            ++opening.current;
+            setExpanded(new Set(keys));
+            // Folded, the section needs no room below it: only what keeps the view where it is.
+            setTimeout(() => makeRoom(window.scrollY), FOLD_MS);
+          }
           else void openSection(opened);
         }}
       >
@@ -385,33 +388,56 @@ const FOLD_MS = 220;
 const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
 // Scrolls a section's title up to just under the page's sticky header; done when the scrolling ends.
-function scrollToSection(trigger: Element | null): Promise<void> {
-  if (!trigger) return Promise.resolve();
+// `rising`: how far the title is about to move up as sections above it fold.
+async function scrollToSection(trigger: Element | null, rising = 0): Promise<void> {
+  if (!trigger) return;
   const header = document.querySelector("header")?.getBoundingClientRect().height ?? 0;
-  const max = document.documentElement.scrollHeight - window.innerHeight;
-  const top = Math.max(0, Math.min(max, trigger.getBoundingClientRect().top + window.scrollY - header - 8));
-  if (Math.abs(top - window.scrollY) < 2) return Promise.resolve();
-  return new Promise(resolve => {
-    const done = () => {
-      clearTimeout(timer);
-      window.removeEventListener("scrollend", done);
-      resolve();
-    };
-    // Browsers without "scrollend" end it by time.
-    const timer = setTimeout(done, 800);
-    window.addEventListener("scrollend", done);
-    window.scrollTo({ top, behavior: "smooth" });
-  });
+  const top = Math.max(0, trigger.getBoundingClientRect().top + window.scrollY - header - 8 - rising);
+  // Room for the way there, then only for where it stops.
+  makeRoom(Math.max(top, window.scrollY));
+  if (Math.abs(top - window.scrollY) >= 2) {
+    await new Promise<void>(resolve => {
+      const done = () => {
+        clearTimeout(timer);
+        window.removeEventListener("scrollend", done);
+        resolve();
+      };
+      // Browsers without "scrollend" end it by time.
+      const timer = setTimeout(done, 800);
+      window.addEventListener("scrollend", done);
+      window.scrollTo({ top, behavior: "smooth" });
+    });
+  }
+  makeRoom(top);
 }
 
-// A tab picked inside an open section can change how tall the page is: its section's title goes back under the
-// header. Tabs stop their clicks from bubbling, so this listens while the click goes down.
-function onTabClick(event: MouseEvent) {
-  const tab = (event.target as Element).closest('[role="tab"]');
-  const item = tab?.closest(".settings-item");
-  // After the new tab's content is drawn.
-  if (item) setTimeout(() => void scrollToSection(item.querySelector(".settings-trigger")), 50);
+// A short section (or tab) can leave too little page below it to bring its title up, and a page that
+// gets shorter pulls the view up with it: the sections keep the height that lets the page be scrolled
+// to `top`, with empty space below them if they need it.
+function makeRoom(top: number) {
+  const sections = document.querySelector<HTMLElement>(".settings-sections");
+  if (!sections) return;
+  const start = sections.getBoundingClientRect().top + window.scrollY;
+  sections.style.minHeight = `${Math.max(0, top + window.innerHeight - start)}px`;
 }
+
+// A tab picked inside an open section changes what is below its title: the title goes back under the header.
+// Tabs switch as the pointer goes down, so the page may have moved before a click.
+function onTabPicked(target: EventTarget) {
+  const tab = (target as Element).closest('[role="tab"]');
+  const item = tab?.closest(".settings-item");
+  if (!item) return;
+  // Until it is scrolled, the page keeps its height: the new tab's content may be shorter while it loads.
+  const sections = item.closest<HTMLElement>(".settings-sections");
+  if (sections) sections.style.minHeight = `${sections.offsetHeight}px`;
+  // After the new tab's content is drawn, and again once data it loads has filled it in.
+  for (const ms of [50, 400]) setTimeout(() => void scrollToSection(item.querySelector(".settings-trigger")), ms);
+}
+
+const onTabPress = (event: PointerEvent) => onTabPicked(event.target);
+// Tabs picked with the keyboard.
+const TAB_KEYS = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End", "Enter", " "];
+const onTabKey = (event: KeyboardEvent) => TAB_KEYS.includes(event.key) && onTabPicked(event.target);
 
 // One collapsible section of the page, titled like the lists elsewhere.
 function SettingsSection({ id, title, children }: { id: SettingsSectionId; title: string; children: ReactNode }) {
