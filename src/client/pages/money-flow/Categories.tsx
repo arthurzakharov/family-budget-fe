@@ -8,15 +8,18 @@ import { usePendingIds } from "@client/utils/pending";
 import { notify } from "@client/utils/notify";
 import { useCategoryName, useExpenses } from "@client/context/expenses";
 import { categoryKinds } from "@shared/expenses";
-import { Button, Chip, Spinner, Switch } from "@heroui/react";
+import { Button, Chip, Spinner, Switch, Tabs } from "@heroui/react";
 import { CirclePlus, Pencil, Plus } from "@gravity-ui/icons";
 import { FormModal, useAppForm } from "@client/components/form";
 import { Message, RowActions, Section } from "@client/components/ui";
-import { RecordTable, recordColumns } from "@client/components/RecordTable";
 import { ListTitle } from "@client/components/PeriodFilter";
+import { RecordTable, recordColumns } from "@client/components/RecordTable";
 import type { Category, CategoryKind, CategoryNames } from "@arthurzakharov/family-budget-be-client";
 
 const column = recordColumns<Category>();
+
+// The tabs, in order: one list of categories each.
+const TABS: CategoryKind[] = ["expense", "income"];
 
 // Admin only: show or hide categories, create new ones in either list, name custom ones in each
 // language, and delete those no record uses. Each shows whether it is a default (built-in) or a
@@ -27,6 +30,8 @@ export function Categories() {
   const { t } = useI18n();
   const { categories } = useExpenses();
   const categoryName = useCategoryName();
+  // The list shown: expenses' categories or income's
+  const [tab, setTab] = useState<CategoryKind>("expense");
   // The category dialog: creating one in a list, or editing a custom category's names; null while closed
   const [dialog, setDialog] = useState<CategoryDialog | null>(null);
 
@@ -71,36 +76,35 @@ export function Categories() {
       sortFn: "text",
       meta: { isRowHeader: true },
       cell: ({ row: { original: c }, getValue }) => (
-        <>
-          <span className={c.hidden ? "text-muted line-through" : ""}>{getValue()}</span>
-          {c.names === null ? (
-            <Chip size="sm" color="accent" variant="soft" className="ml-2">
-              {t("expenses.default")}
-            </Chip>
-          ) : (
-            <Chip size="sm" color="warning" variant="soft" className="ml-2">
-              {t("expenses.custom")}
-            </Chip>
-          )}
-        </>
+        <span className={c.hidden ? "text-muted line-through" : ""}>{getValue()}</span>
       ),
     }),
-    // How many records have it: transactions, and planned payments when there are any.
-    column.accessor(c => c.count + c.plannedCount, {
-      id: "used",
-      header: t("expenses.used"),
+    // Built-in (default) or the admin's own (custom)
+    column.accessor(c => t(c.names === null ? "expenses.default" : "expenses.custom"), {
+      id: "type",
+      header: t("expenses.categoryType"),
       enableSorting: true,
-      sortFn: "basic",
-      meta: { headerClassName: "w-28" },
-      cell: ({ row: { original: c } }) => (
-        <span className={c.count + c.plannedCount === 0 ? "text-muted" : ""}>
-          {c.count}
-          {c.plannedCount > 0 && (
-            <span className="text-muted"> · {t("expenses.usedPlanned", { count: c.plannedCount })}</span>
-          )}
-        </span>
+      sortFn: "text",
+      meta: { headerClassName: "w-32" },
+      cell: ({ row: { original: c }, getValue }) => (
+        <Chip size="sm" color={c.names === null ? "accent" : "warning"} variant="soft">
+          {getValue()}
+        </Chip>
       ),
     }),
+    // How many records have it: transactions, and planned payments. Either keeps it from being deleted.
+    ...(["count", "plannedCount"] as const).map(key =>
+      column.accessor(c => c[key], {
+        id: key,
+        header: t(key === "count" ? "expenses.usedTransactions" : "expenses.usedPlanned"),
+        enableSorting: true,
+        sortFn: "basic",
+        meta: { headerClassName: "w-32" },
+        cell: ({ getValue }) => (
+          <span className={`tabular-nums ${getValue() === 0 ? "text-muted" : ""}`}>{getValue()}</span>
+        ),
+      }),
+    ),
     column.display({
       id: "visible",
       header: t("expenses.visible"),
@@ -135,6 +139,7 @@ export function Categories() {
       cell: ({ row: { original: c } }) => (
         <RowActions
           {...(c.names !== null && { onEdit: () => setDialog({ kind: c.kind, editing: c }) })}
+          reserveEdit
           onDelete={() => onDelete(c)}
           isDeleting={deleting.isPending(c.id)}
           {...(c.count + c.plannedCount > 0 && { deleteBlocked: t("errors.categoryInUse") })}
@@ -142,32 +147,6 @@ export function Categories() {
       ),
     }),
   ];
-
-  const list = (kind: CategoryKind) => {
-    const title = t(kind === "income" ? "expenses.incomeCategories" : "expenses.expenseCategories");
-    return (
-      <div>
-        <ListTitle
-          title={title}
-          actions={
-            <Button onPress={() => setDialog({ kind, editing: null })}>
-              <Plus className="size-4" />
-              {t("common.add")}
-            </Button>
-          }
-        />
-        <Section>
-          <RecordTable
-          label={title}
-          data={categories.filter(c => c.kind === kind)}
-          columns={columns}
-          getRowId={c => c.id}
-            paged={false}
-          />
-        </Section>
-      </div>
-    );
-  };
 
   return (
     <>
@@ -184,10 +163,48 @@ export function Categories() {
 
       <Message error={errorCode(save.error ?? remove.error)} />
 
-      <div className="grid items-start gap-x-6 lg:grid-cols-2 [&>*]:min-w-0">
-        {list("expense")}
-        {list("income")}
-      </div>
+      {/* One list at a time, full width: expenses' categories or income's. */}
+      <Tabs selectedKey={tab} onSelectionChange={key => setTab(key as CategoryKind)}>
+        <Tabs.ListContainer className="mb-4">
+          <Tabs.List aria-label={t("expenses.categories")}>
+            {TABS.map(k => (
+              <Tabs.Tab key={k} id={k} className="h-auto flex-col gap-0 py-1.5 whitespace-nowrap">
+                <span>{t(k === "income" ? "expenses.tabIncome" : "expenses.tabExpenses")}</span>
+                <span className="text-xs font-normal tabular-nums opacity-80">
+                  {categories.filter(c => c.kind === k).length}
+                </span>
+                <Tabs.Indicator />
+              </Tabs.Tab>
+            ))}
+          </Tabs.List>
+        </Tabs.ListContainer>
+        {/* What the list shown is, and adding to it */}
+        <ListTitle
+          title={t(tab === "income" ? "expenses.incomeCategories" : "expenses.expenseCategories")}
+          actions={
+            <Button onPress={() => setDialog({ kind: tab, editing: null })}>
+              <Plus className="size-4" />
+              {t("common.add")}
+            </Button>
+          }
+        />
+        {TABS.map(k => {
+          const title = t(k === "income" ? "expenses.incomeCategories" : "expenses.expenseCategories");
+          return (
+            <Tabs.Panel key={k} id={k}>
+              <Section>
+                <RecordTable
+                  label={title}
+                  data={categories.filter(c => c.kind === k)}
+                  columns={columns}
+                  getRowId={c => c.id}
+                  paged={false}
+                />
+              </Section>
+            </Tabs.Panel>
+          );
+        })}
+      </Tabs>
 
       {confirmDialog}
     </>

@@ -27,3 +27,35 @@ export const sameSides = (plan: Sides, record: Sides) =>
   plan.toAccountId === record.toAccountId &&
   plan.toPurpose === record.toPurpose &&
   plan.placeId === record.placeId;
+
+// The `n`-th date of the planned payment, counting its anchor as 0 (negative before it): on the
+// anchor's day of the month, or the month's last day when that month is shorter.
+export function occurrence(plan: Pick<PlannedPayment, "anchorDate" | "intervalMonths">, n: number): string {
+  const [year, month, day] = plan.anchorDate.split("-").map(Number) as [number, number, number];
+  const months = year * 12 + (month - 1) + n * plan.intervalMonths;
+  const y = Math.floor(months / 12);
+  const m = (months % 12) + 1;
+  // Day 0 of the next month is the last day of this one.
+  const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return `${y}-${String(m).padStart(2, "0")}-${String(Math.min(day, last)).padStart(2, "0")}`;
+}
+
+// Whether the budget spreads the planned payment over the months up to each payment: one that
+// repeats less often than monthly (quarterly, half-yearly, yearly...).
+export const isSpread = (plan: Pick<PlannedPayment, "intervalMonths">) => plan.intervalMonths > 1;
+
+// A spread planned payment's part of a month (`YYYY-MM`): every payment is shared by the months
+// up to it, one `intervalMonths`-th each, e.g. a half-yearly one in February by September to
+// February. `date` and `totalCents` are of the payment the month saves for; null when that one is
+// not expected (before its start, after its end).
+export function monthlyShare(
+  plan: PlannedPayment,
+  month: string,
+): { date: string; totalCents: number; cents: number } | null {
+  // The first payment in the month or after it: no later than intervalMonths - 1 months on.
+  const n = Math.ceil((monthIndex(`${month}-01`) - monthIndex(plan.anchorDate)) / plan.intervalMonths);
+  const date = occurrence(plan, n);
+  if (!covers(plan, date)) return null;
+  const totalCents = amountOn(plan, date);
+  return { date, totalCents, cents: Math.round(totalCents / plan.intervalMonths) };
+}

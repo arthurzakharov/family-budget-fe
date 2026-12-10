@@ -1,7 +1,7 @@
 import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Accordion, Chip, Tabs } from "@heroui/react";
-import { Pencil } from "@gravity-ui/icons";
+import { Accordion, Button, Chip, Tabs } from "@heroui/react";
+import { Pencil, Plus } from "@gravity-ui/icons";
 import { api, errorCode, request } from "@client/api";
 import { none, queries, useDeleteMutation } from "@client/queries";
 import { useI18n } from "@client/context/i18n";
@@ -10,13 +10,14 @@ import { usePendingIds } from "@client/utils/pending";
 import { notify } from "@client/utils/notify";
 import { closedDialog, FormModal, todayText, type RecordDialog } from "@client/components/form";
 import { PlannedPaymentForm } from "@client/components/expenses/PlannedPaymentForm";
+import { NewPlannedForm } from "@client/components/expenses/NewPlannedForm";
 import { PlannedSidesStacked } from "@client/components/expenses/Planned";
 import { RecordTable, recordColumns } from "@client/components/RecordTable";
-import { editingRow, Message, Money, RowActions, Section } from "@client/components/ui";
+import { editingRow, Message, Money, PanelActions, RowActions, Section } from "@client/components/ui";
 import { useConfirmDelete } from "@client/components/ConfirmDelete";
 import { formatCents } from "@client/utils/format";
 import { addMonths, lastDay, monthOf } from "@shared/budget";
-import { amountOn, covers, periodOf } from "@shared/planned";
+import { amountOn, covers, isSpread, periodOf } from "@shared/planned";
 import type { PlannedPayment, TransactionKind } from "@arthurzakharov/family-budget-be-client";
 
 type Row = PlannedPayment & { next: string | null; active: boolean };
@@ -34,7 +35,8 @@ const totals = (rows: Row[], today: string) => {
 const column = recordColumns<Row>();
 
 // Payments that repeat (rent, salary, school lunches...), for the admin. A transaction marked
-// planned makes one; it never makes transactions itself, it only tells what is still to come.
+// planned makes one, or the admin adds one by hand before any transaction of it (a new contract
+// charged later); it never makes transactions itself, it only tells what is still to come.
 // Transactions like it link to it, one per period.
 export function Planned() {
   const { t } = useI18n();
@@ -63,7 +65,8 @@ export function Planned() {
   const describe = (p: PlannedPayment) => `${title(p)} · ${formatCents(amountOn(p, today), p.currency)}`;
 
   const onSaved = (p: PlannedPayment) => {
-    notify.updated(t("planned.updated"), describe(p));
+    if (dialog.record) notify.updated(t("planned.updated"), describe(p));
+    else notify.created(t("planned.added"), describe(p));
     setDialog(d => ({ ...d, open: false }));
   };
 
@@ -94,6 +97,15 @@ export function Planned() {
     const items: [string, ReactNode][] = [
       ...(p.kind === "transfer" ? [] : [[t("expenses.category"), categoryName(t, p.categoryId)] as [string, ReactNode]]),
       ...(p.note ? [[t("expenses.note"), p.note] as [string, ReactNode]] : []),
+      // A payment less often than monthly: what the budget sets aside for it each month.
+      ...(isSpread(p)
+        ? [
+            [
+              t("budget.perMonth"),
+              formatCents(Math.round(amountOn(p, p.next ?? today) / p.intervalMonths), p.currency),
+            ] as [string, ReactNode],
+          ]
+        : []),
       [t("planned.from"), p.startDate ?? <span className="text-muted">{t("planned.fromStart")}</span>],
       [t("planned.till"), p.endDate ?? <span className="text-muted">{t("planned.openEnd")}</span>],
       [
@@ -163,6 +175,13 @@ export function Planned() {
           return (
             <div className="flex flex-col gap-0.5">
               <Money cents={getValue()} format={c => formatCents(c, p.currency)} signed={p.kind !== "transfer"} />
+              {isSpread(p) && (
+                <span className="text-xs whitespace-nowrap text-muted">
+                  {t("planned.perMonth", {
+                    amount: formatCents(Math.round(amountOn(p, today) / p.intervalMonths), p.currency),
+                  })}
+                </span>
+              )}
               {history.length > 1 &&
                 history.toReversed().map(h => (
                   <span key={h.fromDate ?? ""} className="text-xs whitespace-nowrap text-muted">
@@ -201,6 +220,12 @@ export function Planned() {
   return (
     <>
       <p className="mb-4 text-sm text-muted">{t("planned.hint")}</p>
+      <PanelActions>
+        <Button onPress={() => setDialog({ open: true, record: null })}>
+          <Plus className="size-4" />
+          {t("common.add")}
+        </Button>
+      </PanelActions>
       <Message error={errorCode(remove.error ?? payments.error)} />
       {planGroups.length > 1 && (
         <Tabs selectedKey={shownGroup?.id} onSelectionChange={key => setGroupId(String(key))}>
@@ -294,10 +319,14 @@ export function Planned() {
       <FormModal
         isOpen={dialog.open}
         onOpenChange={isOpen => setDialog(d => ({ ...d, open: isOpen }))}
-        title={t("common.edit")}
-        icon={<Pencil className="size-5" />}
+        title={t(dialog.record ? "common.edit" : "planned.add")}
+        icon={dialog.record ? <Pencil className="size-5" /> : <Plus className="size-5" />}
       >
-        {dialog.record && <PlannedPaymentForm editing={dialog.record} onSaved={onSaved} />}
+        {dialog.record ? (
+          <PlannedPaymentForm editing={dialog.record} onSaved={onSaved} />
+        ) : (
+          <NewPlannedForm kind={kind} onSaved={onSaved} />
+        )}
       </FormModal>
 
       {confirmDialog}

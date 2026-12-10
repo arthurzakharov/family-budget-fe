@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
-import type { UpcomingPayment } from "@arthurzakharov/family-budget-be-client";
+import type { PlannedPayment, UpcomingPayment } from "@arthurzakharov/family-budget-be-client";
 import type { Entry } from "@shared/expenses";
-import { addMonths, goalFor, lastDay, monthBudget } from "@shared/budget";
+import { addMonths, goalFor, lastDay, monthBudget, monthShares } from "@shared/budget";
 import { converter } from "@shared/currencies";
 
 const entry = (over: Partial<Entry>): Entry => ({
@@ -85,6 +85,7 @@ test("free money is spread over the days left in the month", () => {
       upcoming({ date: "2026-04-30" }),
       upcoming({ currency: "UAH" }),
     ],
+    plans: [],
     goals: [{ groupId: "g1", month: "2026-01", amountCents: 50000 }],
     convert: converter("EUR", {}),
   });
@@ -104,7 +105,74 @@ test("free money is spread over the days left in the month", () => {
 });
 
 test("a past month has no days left; a future one has all of them", () => {
-  const base = { groupId: "g1", entries: [], upcoming: [], goals: [], convert: converter("EUR", {}) };
+  const base = { groupId: "g1", entries: [], upcoming: [], plans: [], goals: [], convert: converter("EUR", {}) };
   expect(monthBudget({ ...base, month: "2026-02", today: "2026-03-15" })).toMatchObject({ daysLeft: 0, perDay: null });
   expect(monthBudget({ ...base, month: "2026-04", today: "2026-03-15" })).toMatchObject({ daysLeft: 30, perDay: 0 });
+});
+
+// A half-yearly swimming course, first paid on 15 February 2027: 120 € every half year.
+const swimming: PlannedPayment = {
+  id: "swim",
+  userId: "u",
+  groupId: "g1",
+  kind: "expense",
+  fromAccountId: "b1",
+  fromPurpose: "current",
+  toAccountId: null,
+  toPurpose: null,
+  placeId: null,
+  categoryId: "kids",
+  mandateReference: null,
+  amountCents: 12000,
+  amountChanges: [],
+  currency: "EUR",
+  note: "Swimming",
+  anchorDate: "2027-02-15",
+  startDate: "2027-02-15",
+  intervalMonths: 6,
+  endDate: null,
+  lastDate: null,
+  count: 0,
+};
+
+test("a payment repeating less often than monthly is spread over the months up to it", () => {
+  const share = (month: string) => monthShares([swimming], "g1", month).map(s => [s.date, s.totalCents, s.cents]);
+  // September to February save for February's payment, March to August for August's.
+  expect(share("2026-08")).toEqual([]);
+  expect(share("2026-09")).toEqual([["2027-02-15", 12000, 2000]]);
+  expect(share("2027-02")).toEqual([["2027-02-15", 12000, 2000]]);
+  expect(share("2027-03")).toEqual([["2027-08-15", 12000, 2000]]);
+  // Other groups' do not count; nor does a monthly one (its payment counts in its month).
+  expect(monthShares([swimming], "g2", "2027-01")).toEqual([]);
+  expect(monthShares([{ ...swimming, intervalMonths: 1 }], "g1", "2027-01")).toEqual([]);
+});
+
+test("each month counts its part, and the payment itself not again", () => {
+  const base = {
+    today: "2026-12-10",
+    groupId: "g1",
+    plans: [swimming],
+    goals: [],
+    convert: converter("EUR", {}),
+  };
+  // Months before the payment plan their part...
+  expect(monthBudget({ ...base, month: "2026-12", entries: [], upcoming: [] })).toMatchObject({
+    plannedSpending: 2000,
+  });
+  // ...and so does the month of the payment: the payment, paid or still expected, is not counted.
+  const paid = entry({ date: "2027-02-15", amountCents: 12000, plannedPaymentId: "swim" });
+  const expected = upcoming({ plannedPaymentId: "swim", date: "2027-02-15", amountCents: 12000 });
+  expect(monthBudget({ ...base, month: "2027-02", entries: [paid], upcoming: [] })).toMatchObject({
+    spent: 0,
+    plannedSpending: 2000,
+  });
+  expect(monthBudget({ ...base, month: "2027-02", entries: [], upcoming: [expected] })).toMatchObject({
+    spent: 0,
+    plannedSpending: 2000,
+  });
+  // Spread income (a yearly bonus) is planned income, a part a month.
+  const bonus = { ...swimming, id: "bonus", kind: "income" as const, intervalMonths: 12 as const };
+  expect(monthBudget({ ...base, plans: [bonus], month: "2026-12", entries: [], upcoming: [] })).toMatchObject({
+    plannedIncome: 1000,
+  });
 });

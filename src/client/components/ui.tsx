@@ -276,18 +276,28 @@ export function RowActions({
   onDelete,
   isDeleting = false,
   deleteBlocked,
+  reserveEdit = false,
 }: {
   onEdit?: () => void;
   onDelete?: () => void;
   isDeleting?: boolean;
   // Why the record cannot be deleted; the Delete button is then disabled and says so on hover.
   deleteBlocked?: string;
+  // Without `onEdit`, keeps the Edit button's place empty, so the buttons line up with rows that have it
+  reserveEdit?: boolean;
 }) {
   const { t } = useI18n();
   return (
     <div className="flex justify-end gap-1">
-      {onEdit && (
+      {onEdit ? (
         <IconAction label={t("common.edit")} icon={<Pencil className="size-4" />} onPress={onEdit} isDisabled={isDeleting} />
+      ) : (
+        reserveEdit && (
+          // The same button, unseen and out of reach: exactly its size.
+          <span className="invisible" aria-hidden>
+            <IconAction label={t("common.edit")} icon={<Pencil className="size-4" />} onPress={() => {}} isDisabled />
+          </span>
+        )
       )}
       {onDelete && (
         <IconAction

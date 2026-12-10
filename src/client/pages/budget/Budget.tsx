@@ -15,7 +15,8 @@ import { useMoney } from "@client/context/currency";
 import { notify } from "@client/utils/notify";
 import { Field, Message, Money, PageHeader, SelectField, Stat, StatGrid } from "@client/components/ui";
 import { TitledSection } from "@client/components/PeriodFilter";
-import { addMonths, firstDay, goalFor, lastDay, monthBudget, monthOf } from "@shared/budget";
+import { addMonths, firstDay, goalFor, lastDay, monthBudget, monthOf, monthShares } from "@shared/budget";
+import { isSpread } from "@shared/planned";
 import { canEdit } from "@shared/roles";
 import type { SavingsGoal } from "@arthurzakharov/family-budget-be-client";
 
@@ -34,6 +35,7 @@ export function Budget() {
   const [month, setMonth] = useState(monthOf(today));
   const upcoming = useQuery(queries.upcomingPayments(firstDay(month), lastDay(month)));
   const goals = useQuery(queries.savingsGoals);
+  const plans = useQuery(queries.plannedPayments);
   const { convert, formatBaseCents } = useMoney();
 
   const budget = monthBudget({
@@ -42,6 +44,7 @@ export function Budget() {
     groupId,
     entries,
     upcoming: upcoming.data ?? none,
+    plans: plans.data ?? none,
     goals: goals.data ?? none,
     convert,
   });
@@ -88,13 +91,13 @@ export function Budget() {
         </div>
       </div>
 
-      {isLoading || upcoming.isPending || goals.isPending ? (
+      {isLoading || upcoming.isPending || goals.isPending || plans.isPending ? (
         <div className="flex justify-center py-12">
           <Spinner />
         </div>
       ) : (
         <>
-          <Message error={errorCode(upcoming.error ?? goals.error)} />
+          <Message error={errorCode(upcoming.error ?? goals.error ?? plans.error)} />
           <StatGrid>
             <Stat label={t("budget.income")} value={formatBaseCents(budget.income)} tone="success" />
             <Stat label={t("budget.spent")} value={formatBaseCents(budget.spent)} tone="danger" />
@@ -133,6 +136,7 @@ export function Budget() {
           </TitledSection>
 
           <UpcomingList month={month} groupId={groupId} />
+          <SetAsideList month={month} groupId={groupId} />
         </>
       )}
     </>
@@ -193,11 +197,14 @@ function GoalForm({ groupId, month, goals }: { groupId: string; month: string; g
   );
 }
 
-// The group's planned payments of the month that no transaction has fulfilled yet.
+// The group's planned payments of the month that no transaction has fulfilled yet; those spread
+// over months are in `SetAsideList` instead.
 function UpcomingList({ month, groupId }: { month: string; groupId: string }) {
   const { t } = useI18n();
   const upcoming = useQuery(queries.upcomingPayments(firstDay(month), lastDay(month)));
-  const list = (upcoming.data ?? none).filter(u => u.groupId === groupId);
+  const plans = useQuery(queries.plannedPayments);
+  const spread = new Set((plans.data ?? none).filter(isSpread).map(p => p.id));
+  const list = (upcoming.data ?? none).filter(u => u.groupId === groupId && !spread.has(u.plannedPaymentId));
 
   return (
     <TitledSection title={t("budget.upcoming")}>
@@ -222,6 +229,46 @@ function UpcomingList({ month, groupId }: { month: string; groupId: string }) {
           ))}
         </ul>
       )}
+    </TitledSection>
+  );
+}
+
+// The month's parts of the group's payments that repeat less often than monthly (see
+// `monthlyShare`): each with its whole amount, how often it comes and when the next one is due.
+function SetAsideList({ month, groupId }: { month: string; groupId: string }) {
+  const { t } = useI18n();
+  const plans = useQuery(queries.plannedPayments);
+  const shares = monthShares(plans.data ?? none, groupId, month);
+  if (shares.length === 0) return null;
+
+  return (
+    <TitledSection title={t("budget.setAside")}>
+      <p className="mb-2 text-sm text-muted">{t("budget.setAsideHint")}</p>
+      <ul className="flex flex-col divide-y divide-separator">
+        {shares.map(({ plan, date, totalCents, cents }) => (
+          <li key={plan.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+            <div>
+              <PlannedTitle record={plan} />
+              <div className="text-sm text-muted">
+                {t("budget.setAsideFor", {
+                  amount: formatCents(totalCents, plan.currency),
+                  interval: t(`planned.interval.${plan.intervalMonths}`).toLowerCase(),
+                  date,
+                })}{" "}
+                · <PlannedSides record={plan} />
+              </div>
+            </div>
+            <div className="text-right">
+              <Money
+                cents={plan.kind === "expense" ? -cents : cents}
+                format={c => formatCents(c, plan.currency)}
+                signed
+              />
+              <div className="text-xs text-muted">{t("budget.perMonth")}</div>
+            </div>
+          </li>
+        ))}
+      </ul>
     </TitledSection>
   );
 }
