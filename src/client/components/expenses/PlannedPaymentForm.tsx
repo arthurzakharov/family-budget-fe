@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useStore } from "@tanstack/react-form";
 import { Button } from "@heroui/react";
 import { Plus, TrashBin } from "@gravity-ui/icons";
 import { api, errorCode, request, toCents } from "@client/api";
@@ -10,6 +11,7 @@ import { Field, IconAction } from "@client/components/ui";
 import { GroupSelect } from "@client/components/GroupSelect";
 import { PlannedSides, PlannedTitle } from "@client/components/expenses/Planned";
 import { intervals, MAX_NOTE_LENGTH } from "@shared/expenses";
+import { canSpread } from "@shared/planned";
 import type { IntervalMonths, PlannedPayment } from "@arthurzakharov/family-budget-be-client";
 
 type Json = Parameters<(typeof api.expenses.planned)[":id"]["$put"]>[0]["json"];
@@ -47,6 +49,7 @@ export function PlannedPaymentForm({ editing, onSaved }: Props) {
       note: editing.note,
       startDate: editing.startDate ?? "",
       intervalMonths: String(editing.intervalMonths),
+      spreadMonthly: editing.spreadMonthly,
       endDate: editing.endDate ?? "",
     },
     onSubmit: async ({ value }) => {
@@ -62,6 +65,7 @@ export function PlannedPaymentForm({ editing, onSaved }: Props) {
           startDate: value.startDate || null,
           // The select only offers allowed intervals.
           intervalMonths: Number(value.intervalMonths) as IntervalMonths,
+          spreadMonthly: value.spreadMonthly,
           endDate: value.endDate || null,
         });
       } catch {
@@ -70,6 +74,9 @@ export function PlannedPaymentForm({ editing, onSaved }: Props) {
       onSaved(saved);
     },
   });
+
+  const interval = useStore(form.store, state => state.values.intervalMonths);
+  const spreadMonthly = useStore(form.store, state => state.values.spreadMonthly);
 
   return (
     <form.AppForm>
@@ -141,6 +148,18 @@ export function PlannedPaymentForm({ editing, onSaved }: Props) {
             />
           )}
         </form.AppField>
+        {canSpread({ kind: editing.kind, intervalMonths: Number(interval) as IntervalMonths }) && (
+          <form.AppField name="spreadMonthly">
+            {field => (
+              <field.SwitchField
+                label={t("planned.spreadMonthly")}
+                description={t(spreadMonthly ? "planned.spreadMonthlyOn" : "planned.spreadMonthlyOff", {
+                  months: interval,
+                })}
+              />
+            )}
+          </form.AppField>
+        )}
         <form.AppField name="startDate">
           {field => <field.DatePickerField label={t("planned.startDate")} />}
         </form.AppField>

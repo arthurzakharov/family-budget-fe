@@ -130,6 +130,7 @@ const swimming: PlannedPayment = {
   anchorDate: "2027-02-15",
   startDate: "2027-02-15",
   intervalMonths: 6,
+  spreadMonthly: true,
   endDate: null,
   lastDate: null,
   count: 0,
@@ -145,6 +146,11 @@ test("a payment repeating less often than monthly is spread over the months up t
   // Other groups' do not count; nor does a monthly one (its payment counts in its month).
   expect(monthShares([swimming], "g2", "2027-01")).toEqual([]);
   expect(monthShares([{ ...swimming, intervalMonths: 1 }], "g1", "2027-01")).toEqual([]);
+  // Nor one kept whole, nor income: those count in the payment's own month.
+  expect(monthShares([{ ...swimming, spreadMonthly: false }], "g1", "2027-01")).toEqual([]);
+  expect(monthShares([{ ...swimming, kind: "income" }], "g1", "2027-01")).toEqual([]);
+  // A transfer (to savings, say) is set aside too.
+  expect(monthShares([{ ...swimming, kind: "transfer", categoryId: null }], "g1", "2027-01")).toHaveLength(1);
 });
 
 test("each month counts its part, and the payment itself not again", () => {
@@ -170,9 +176,21 @@ test("each month counts its part, and the payment itself not again", () => {
     spent: 0,
     plannedSpending: 2000,
   });
-  // Spread income (a yearly bonus) is planned income, a part a month.
+  // Kept whole, it counts in its own month only.
+  const whole = { ...base, plans: [{ ...swimming, spreadMonthly: false }] };
+  expect(monthBudget({ ...whole, month: "2026-12", entries: [], upcoming: [] })).toMatchObject({ plannedSpending: 0 });
+  expect(monthBudget({ ...whole, month: "2027-02", entries: [], upcoming: [expected] })).toMatchObject({
+    plannedSpending: 12000,
+  });
+  expect(monthBudget({ ...whole, month: "2027-02", entries: [paid], upcoming: [] })).toMatchObject({ spent: 12000 });
+  // A spread transfer plans its part as spending, though transfers are otherwise not counted.
+  const saving = { ...swimming, id: "save", kind: "transfer" as const, categoryId: null };
+  expect(monthBudget({ ...base, plans: [saving], month: "2026-12", entries: [], upcoming: [] })).toMatchObject({
+    plannedSpending: 2000,
+  });
+  // Income is never spread: a yearly bonus is planned in its month.
   const bonus = { ...swimming, id: "bonus", kind: "income" as const, intervalMonths: 12 as const };
   expect(monthBudget({ ...base, plans: [bonus], month: "2026-12", entries: [], upcoming: [] })).toMatchObject({
-    plannedIncome: 1000,
+    plannedIncome: 0,
   });
 });

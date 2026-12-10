@@ -15,6 +15,7 @@ import {
   Label,
   ListBox,
   Modal,
+  Switch,
   TimeField,
   ToggleButton,
   ToggleButtonGroup,
@@ -118,6 +119,24 @@ function ComboField({
 function CheckboxField({ label }: { label: ReactNode }) {
   const field = useFieldContext<boolean>();
   return <UiCheckbox label={label} isSelected={field.state.value} onChange={field.handleChange} />;
+}
+
+// A switch whose field is true while on, with a line below on what it does.
+function SwitchField({ label, description }: { label: ReactNode; description?: ReactNode }) {
+  const field = useFieldContext<boolean>();
+  return (
+    <div className="flex flex-col gap-1 sm:col-span-2 lg:col-span-3">
+      <Switch isSelected={field.state.value} onChange={field.handleChange}>
+        <Switch.Content>
+          <Switch.Control>
+            <Switch.Thumb />
+          </Switch.Control>
+          <span className="text-sm">{label}</span>
+        </Switch.Content>
+      </Switch>
+      {description && <Description>{description}</Description>}
+    </div>
+  );
 }
 
 type SubmitButtonProps = {
@@ -432,7 +451,7 @@ function ModalForm({
 export const { useAppForm } = createFormHook({
   fieldContext,
   formContext,
-  fieldComponents: { TextField, SelectField, ComboField, CheckboxField, ToggleField, DatePickerField, TimeInputField },
+  fieldComponents: { TextField, SelectField, ComboField, CheckboxField, SwitchField, ToggleField, DatePickerField, TimeInputField },
   formComponents: { SubmitButton, ModalForm, BusyArea },
 });
 

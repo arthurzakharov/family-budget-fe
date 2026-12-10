@@ -6,6 +6,7 @@ import { findPlace, suggestedCategory, useCategoryName, useExpenses } from "@cli
 import { todayText, useAppForm } from "@client/components/form";
 import { everyday, useAllAccountOptions, usePurposeOptions } from "@client/components/expenses/fields";
 import { intervals, MAX_NOTE_LENGTH, MAX_PLACE_LENGTH } from "@shared/expenses";
+import { canSpread } from "@shared/planned";
 import type {
   Account,
   AccountPurpose,
@@ -61,6 +62,7 @@ export function NewPlannedForm({ kind: startKind, onSaved }: Props) {
       amount: "",
       anchorDate: todayText(),
       intervalMonths: "1",
+      spreadMonthly: true,
       endDate: "",
       note: "",
     },
@@ -89,6 +91,7 @@ export function NewPlannedForm({ kind: startKind, onSaved }: Props) {
           anchorDate: value.anchorDate,
           // The select only offers allowed intervals.
           intervalMonths: Number(value.intervalMonths) as IntervalMonths,
+          spreadMonthly: value.spreadMonthly,
           endDate: value.endDate || null,
         });
       } catch {
@@ -98,6 +101,8 @@ export function NewPlannedForm({ kind: startKind, onSaved }: Props) {
     },
   });
   const kind = useStore(form.store, state => state.values.kind);
+  const interval = useStore(form.store, state => state.values.intervalMonths);
+  const spreadMonthly = useStore(form.store, state => state.values.spreadMonthly);
   const account = useStore(form.store, state => state.values.account);
   const other = useStore(form.store, state => state.values.other);
   const place = useStore(form.store, state => state.values.place);
@@ -247,6 +252,18 @@ export function NewPlannedForm({ kind: startKind, onSaved }: Props) {
             />
           )}
         </form.AppField>
+        {canSpread({ kind: kind, intervalMonths: Number(interval) as IntervalMonths }) && (
+          <form.AppField name="spreadMonthly">
+            {field => (
+              <field.SwitchField
+                label={t("planned.spreadMonthly")}
+                description={t(spreadMonthly ? "planned.spreadMonthlyOn" : "planned.spreadMonthlyOff", {
+                  months: interval,
+                })}
+              />
+            )}
+          </form.AppField>
+        )}
         <form.AppField name="endDate">{field => <field.DatePickerField label={t("planned.endDate")} />}</form.AppField>
         <form.AppField name="note">
           {field => (

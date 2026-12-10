@@ -24,6 +24,7 @@ const plan: PlannedPayment = {
   anchorDate: "2026-02-15",
   startDate: null,
   intervalMonths: 3,
+  spreadMonthly: true,
   endDate: "2026-08-01",
   lastDate: null,
   count: 0,

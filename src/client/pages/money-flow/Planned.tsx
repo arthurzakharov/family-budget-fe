@@ -25,10 +25,14 @@ type Row = PlannedPayment & { next: string | null; active: boolean };
 // Income and spending; transfers get a tab only when there are planned ones.
 const KINDS: TransactionKind[] = ["income", "expense", "transfer"];
 
-// The sum of amounts by currency, e.g. "1 200,00 € · 50,00 $".
+// A plan's amount as the month feels it: a spread one's monthly part (see `isSpread`), else all.
+const monthlyAmount = (p: Row, date: string) =>
+  isSpread(p) ? Math.round(amountOn(p, date) / p.intervalMonths) : amountOn(p, date);
+
+// The sum of amounts a month by currency, e.g. "1 200,00 € · 50,00 $".
 const totals = (rows: Row[], today: string) => {
   const sums = new Map<Row["currency"], number>();
-  for (const p of rows) sums.set(p.currency, (sums.get(p.currency) ?? 0) + amountOn(p, today));
+  for (const p of rows) sums.set(p.currency, (sums.get(p.currency) ?? 0) + monthlyAmount(p, today));
   return [...sums].map(([currency, cents]) => formatCents(cents, currency)).join(" · ");
 };
 
@@ -102,7 +106,7 @@ export function Planned() {
         ? [
             [
               t("budget.perMonth"),
-              formatCents(Math.round(amountOn(p, p.next ?? today) / p.intervalMonths), p.currency),
+              formatCents(monthlyAmount(p, p.next ?? today), p.currency),
             ] as [string, ReactNode],
           ]
         : []),
@@ -178,7 +182,7 @@ export function Planned() {
               {isSpread(p) && (
                 <span className="text-xs whitespace-nowrap text-muted">
                   {t("planned.perMonth", {
-                    amount: formatCents(Math.round(amountOn(p, today) / p.intervalMonths), p.currency),
+                    amount: formatCents(monthlyAmount(p, today), p.currency),
                   })}
                 </span>
               )}

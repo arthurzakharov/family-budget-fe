@@ -40,9 +40,13 @@ export function occurrence(plan: Pick<PlannedPayment, "anchorDate" | "intervalMo
   return `${y}-${String(m).padStart(2, "0")}-${String(Math.min(day, last)).padStart(2, "0")}`;
 }
 
-// Whether the budget spreads the planned payment over the months up to each payment: one that
-// repeats less often than monthly (quarterly, half-yearly, yearly...).
-export const isSpread = (plan: Pick<PlannedPayment, "intervalMonths">) => plan.intervalMonths > 1;
+// Whether the budget spreads the planned payment over the months up to each payment: an expense
+// or transfer that repeats less often than monthly (quarterly, half-yearly, yearly...), unless the
+// admin chose to count it whole in its own month. Income is never spread.
+export const canSpread = (plan: Pick<PlannedPayment, "intervalMonths" | "kind">) =>
+  plan.intervalMonths > 1 && plan.kind !== "income";
+export const isSpread = (plan: Pick<PlannedPayment, "intervalMonths" | "kind" | "spreadMonthly">) =>
+  canSpread(plan) && plan.spreadMonthly;
 
 // A spread planned payment's part of a month (`YYYY-MM`): every payment is shared by the months
 // up to it, one `intervalMonths`-th each, e.g. a half-yearly one in February by September to

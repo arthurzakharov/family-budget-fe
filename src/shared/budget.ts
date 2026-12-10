@@ -61,27 +61,27 @@ type MonthBudgetParams = {
   // Planned payments not fulfilled yet (any group, any time); only the group's income and
   // expenses in the month count, not transfers between its accounts
   upcoming: UpcomingPayment[];
-  // All planned payments: those repeating less often than monthly are spread over the months up
-  // to each payment instead (see `monthlyShare`)
+  // All planned payments: expenses and transfers repeating less often than monthly are spread over
+  // the months up to each payment instead, unless kept whole (see `isSpread`, `monthlyShare`)
   plans: PlannedPayment[];
   goals: SavingsGoal[];
   // Into the default currency, which goals are in; money without an exchange rate is left out
   convert: Convert;
 };
 
-// The month's parts of the group's spread planned payments (see `monthlyShare`): income and
-// expenses only, in the plans' currencies.
+// The month's parts of the group's spread planned payments (see `monthlyShare`): expenses and
+// transfers, in the plans' currencies.
 export function monthShares(plans: PlannedPayment[], groupId: string, month: string) {
   return plans.flatMap(plan => {
-    if (plan.groupId !== groupId || plan.kind === "transfer" || !isSpread(plan)) return [];
+    if (plan.groupId !== groupId || !isSpread(plan)) return [];
     const share = monthlyShare(plan, month);
     return share ? [{ plan, ...share }] : [];
   });
 }
 
 // One group's month: what came in and went out, what planned payments will still bring and take,
-// and how much may be spent per day and per week to still save the goal. A payment repeating less
-// often than monthly is spread: each month up to it counts its part as planned, whether paid yet
+// and how much may be spent per day and per week to still save the goal. A spread payment (see
+// `isSpread`) is set aside: each month up to it counts its part as planned, whether paid yet
 // or not, and the payment itself is not counted again when it comes.
 export function monthBudget({
   month,
@@ -114,11 +114,11 @@ export function monthBudget({
     if (u.kind === "income") plannedIncome += cents;
     else if (u.kind === "expense") plannedSpending += cents;
   }
+  // Money set aside: a transfer too (to savings, a loan...), though transfers are otherwise
+  // neither spent nor planned.
   for (const share of monthShares(plans, groupId, month)) {
     const cents = convertCents(convert, share.cents, share.plan.currency);
-    if (cents === null) continue;
-    if (share.plan.kind === "income") plannedIncome += cents;
-    else plannedSpending += cents;
+    if (cents !== null) plannedSpending += cents;
   }
 
   const goal = goalFor(goals, groupId, month);
