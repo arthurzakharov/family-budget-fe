@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useStore } from "@tanstack/react-form";
 import { api, errorCode, request } from "@client/api";
 import { queries, useReplaceMutation } from "@client/queries";
+import { useConfirmDelete } from "@client/components/ConfirmDelete";
 import { useI18n } from "@client/context/i18n";
 import { usePendingIds } from "@client/utils/pending";
 import { notify } from "@client/utils/notify";
@@ -17,8 +18,10 @@ import type { Category, CategoryKind, CategoryNames } from "@arthurzakharov/fami
 
 const column = recordColumns<Category>();
 
-// Admin only: show or hide categories, create new ones in either list and name custom ones in
-// each language. Hidden categories cannot be picked for new records; existing records keep theirs.
+// Admin only: show or hide categories, create new ones in either list, name custom ones in each
+// language, and delete those no record uses. Each shows whether it is a default (built-in) or a
+// custom one, and how many records have it. Hidden categories cannot be picked for new records;
+// existing records keep theirs.
 // Lists are in alphabetical order of the names in the current language.
 export function Categories() {
   const { t } = useI18n();
@@ -34,6 +37,25 @@ export function Categories() {
   // Switches whose request is running, with the position they are moving to. Meanwhile they
   // show that position, are locked and have a spinner; if the server refuses, they flip back.
   const switching = usePendingIds<boolean>();
+
+  // Deleting a category no transaction or planned payment has; places stop suggesting it.
+  const remove = useReplaceMutation(
+    queries.expenseCategories,
+    (id: string) => request(api.expenses.categories[":id"].$delete({ param: { id } })),
+    { invalidates: [queries.places.queryKey] },
+  );
+  const deleting = usePendingIds();
+  const { confirmDelete, dialog: confirmDialog } = useConfirmDelete();
+  const onDelete = async (c: Category) => {
+    const name = categoryName(t, c.id);
+    if (!(await confirmDelete(t("expenses.confirmDeleteCategory", { name: `«${name}»` })))) return;
+    try {
+      await deleting.track(c.id, () => remove.mutateAsync(c.id));
+    } catch {
+      return; // shown from remove.error
+    }
+    notify.deleted(t("expenses.categoryDeleted"), name);
+  };
 
   const toggle = (c: Category, visible: boolean) =>
     switching.track(c.id, () => save.mutateAsync({ id: c.id, hidden: !visible }), visible).then(
@@ -51,12 +73,32 @@ export function Categories() {
       cell: ({ row: { original: c }, getValue }) => (
         <>
           <span className={c.hidden ? "text-muted line-through" : ""}>{getValue()}</span>
-          {c.names !== null && (
-            <Chip size="sm" variant="soft" className="ml-2">
+          {c.names === null ? (
+            <Chip size="sm" color="accent" variant="soft" className="ml-2">
+              {t("expenses.default")}
+            </Chip>
+          ) : (
+            <Chip size="sm" color="warning" variant="soft" className="ml-2">
               {t("expenses.custom")}
             </Chip>
           )}
         </>
+      ),
+    }),
+    // How many records have it: transactions, and planned payments when there are any.
+    column.accessor(c => c.count + c.plannedCount, {
+      id: "used",
+      header: t("expenses.used"),
+      enableSorting: true,
+      sortFn: "basic",
+      meta: { headerClassName: "w-28" },
+      cell: ({ row: { original: c } }) => (
+        <span className={c.count + c.plannedCount === 0 ? "text-muted" : ""}>
+          {c.count}
+          {c.plannedCount > 0 && (
+            <span className="text-muted"> · {t("expenses.usedPlanned", { count: c.plannedCount })}</span>
+          )}
+        </span>
       ),
     }),
     column.display({
@@ -87,10 +129,17 @@ export function Categories() {
     column.display({
       id: "actions",
       header: " ",
-      meta: { ariaLabel: t("common.edit"), headerClassName: "w-12" },
+      meta: { ariaLabel: t("common.edit"), headerClassName: "w-20" },
       // Built-in categories are translated already; custom ones are named in each language here.
-      cell: ({ row: { original: c } }) =>
-        c.names !== null && <RowActions onEdit={() => setDialog({ kind: c.kind, editing: c })} />,
+      // Either can be deleted once no record uses it.
+      cell: ({ row: { original: c } }) => (
+        <RowActions
+          {...(c.names !== null && { onEdit: () => setDialog({ kind: c.kind, editing: c }) })}
+          onDelete={() => onDelete(c)}
+          isDeleting={deleting.isPending(c.id)}
+          {...(c.count + c.plannedCount > 0 && { deleteBlocked: t("errors.categoryInUse") })}
+        />
+      ),
     }),
   ];
 
@@ -133,12 +182,14 @@ export function Categories() {
         }}
       />
 
-      <Message error={errorCode(save.error)} />
+      <Message error={errorCode(save.error ?? remove.error)} />
 
       <div className="grid items-start gap-x-6 lg:grid-cols-2 [&>*]:min-w-0">
         {list("expense")}
         {list("income")}
       </div>
+
+      {confirmDialog}
     </>
   );
 }

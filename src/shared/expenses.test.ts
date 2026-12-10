@@ -5,9 +5,9 @@ import { converter } from "@shared/currencies";
 import { ALL_TIME, dayRange, kindOf, periodRecords, summarizeEntries } from "@shared/expenses";
 
 const categories: Category[] = [
-  { id: "groceries", kind: "expense", names: null, hidden: false },
-  { id: "salary", kind: "income", names: null, hidden: false },
-  { id: "c1", kind: "income", names: { en: "Pocket money", ru: null }, hidden: true },
+  { id: "groceries", kind: "expense", names: null, hidden: false, count: 0, plannedCount: 0 },
+  { id: "salary", kind: "income", names: null, hidden: false, count: 0, plannedCount: 0 },
+  { id: "c1", kind: "income", names: { en: "Pocket money", ru: null }, hidden: true, count: 0, plannedCount: 0 },
 ];
 
 const entry = (over: Partial<Entry>): Entry => ({
