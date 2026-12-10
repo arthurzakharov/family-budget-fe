@@ -167,7 +167,11 @@ export function ImportForm({ onImported }: Props) {
       <form.ModalForm
         error={errorCode(save.error ?? preview.error)}
         submitLabel={t("import.submit")}
-        isDisabled={!info?.format || rows.length === 0 || Boolean(wrongCurrency) || open > 0 || preview.isFetching}
+        // A statement imported before can still be imported: nothing is added again, but its rows
+        // fill in what their records lack (e.g. direct debit mandates kept since then).
+        isDisabled={
+          !info?.format || (rows.length === 0 && !info.duplicates) || Boolean(wrongCurrency) || open > 0 || preview.isFetching
+        }
       >
         <SelectField
           label={t("import.account")}
