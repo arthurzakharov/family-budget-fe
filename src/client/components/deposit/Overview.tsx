@@ -70,7 +70,7 @@ export function Overview({ groupIds, showRates = false }: Props) {
         <NoRecords icon={Vault} title="empty.deposit" />
         {(editor || rates.length > 0) && (
           <div className="mt-6">
-            <OverviewSections defaultOpen={editor ? "transactions" : "rates"}>
+            <OverviewSections page="deposit">
               {ratesSection}
               {editor && transactionsSection}
             </OverviewSections>
@@ -89,7 +89,7 @@ export function Overview({ groupIds, showRates = false }: Props) {
         <Stat label={t("totals.pending")} value={formatDeposit(view.pending)} />
       </StatGrid>
 
-      <OverviewSections defaultOpen="stats">
+      <OverviewSections page="deposit">
       <OverviewSection id="stats" title={t("stats.title")} bare>
         <Statistics transactions={shown} interest={view} formatDeposit={formatDeposit} />
       </OverviewSection>

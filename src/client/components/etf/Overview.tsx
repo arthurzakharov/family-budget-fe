@@ -61,7 +61,7 @@ export function Overview({ groupIds }: { groupIds: string[] }) {
         <NoRecords icon={ChartAreaStacked} title="empty.etf" />
         {editor && (
           <div className="mt-6">
-            <OverviewSections defaultOpen="transactions">{transactionsSection}</OverviewSections>
+            <OverviewSections page="etf">{transactionsSection}</OverviewSections>
           </div>
         )}
       </>
@@ -87,7 +87,7 @@ export function Overview({ groupIds }: { groupIds: string[] }) {
         <Stat label={t("etf.transfers")} value={shown.length} />
       </StatGrid>
 
-      <OverviewSections defaultOpen="stats">
+      <OverviewSections page="etf">
         <OverviewSection id="stats" title={t("stats.title")} bare>
           <Statistics transactions={shown} />
         </OverviewSection>

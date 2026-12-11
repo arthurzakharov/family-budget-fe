@@ -81,7 +81,7 @@ export function Overview({ groupIds }: Props) {
         <NoRecords icon={ChartLine} title="empty.crypto" />
         {editor && (
           <div className="mt-6">
-            <OverviewSections defaultOpen="transactions">
+            <OverviewSections page="crypto">
               {transactionsSection}
               {exchangeSection}
             </OverviewSections>
@@ -106,7 +106,7 @@ export function Overview({ groupIds }: Props) {
         />
       </StatGrid>
 
-      <OverviewSections defaultOpen="stats">
+      <OverviewSections page="crypto">
         <OverviewSection id="stats" title={t("stats.title")} bare>
           <Statistics transactions={shown} summary={summary} />
         </OverviewSection>

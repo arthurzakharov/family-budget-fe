@@ -31,6 +31,8 @@ import { Funds } from "@client/pages/etf/Funds";
 import { Coins } from "@client/pages/crypto/Coins";
 import { DeleteRecords } from "@client/pages/DeleteRecords";
 import { WealthSettings } from "@client/pages/WealthSettings";
+import { PageSettings } from "@client/pages/PageSettings";
+import { canEdit } from "@shared/roles";
 import { useTheme, type Theme } from "@client/context/theme";
 import { UserAvatar, useAvatarPicker } from "@client/components/UserAvatar";
 import { SwitchUser } from "@client/components/SwitchUser";
@@ -270,6 +272,7 @@ export function Settings() {
                 </PreferenceRow>
               </SettingList>
             </Section>
+            {canEdit(user) && <PageSettings />}
           </>
         ),
         wealth: <WealthSettings />,

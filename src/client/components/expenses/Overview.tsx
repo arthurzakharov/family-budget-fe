@@ -60,7 +60,7 @@ export function Overview({ groupIds }: { groupIds: string[] }) {
         <NoRecords icon={Receipt} title="empty.expenses" />
         {(editor || moved.length > 0) && (
           <div className="mt-6">
-            <OverviewSections defaultOpen={editor ? "records" : "transfers"}>
+            <OverviewSections page="moneyFlow">
               {editor && recordsSection}
               {transfersSection}
             </OverviewSections>
@@ -110,7 +110,7 @@ export function Overview({ groupIds }: { groupIds: string[] }) {
         )}
       </StatGrid>
 
-      <OverviewSections defaultOpen="stats">
+      <OverviewSections page="moneyFlow">
         <OverviewSection id="stats" title={t("stats.title")} bare>
           <Statistics records={filter.records} summary={summary} />
         </OverviewSection>

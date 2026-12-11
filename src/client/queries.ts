@@ -68,6 +68,13 @@ export const queries = {
   accounts: queryOptions({ queryKey: ["expenses", "accounts"], queryFn: () => request(api.expenses.accounts.$get()) }),
   // What the home screen's total wealth adds up by default; the admin sets it.
   wealth: queryOptions({ queryKey: ["wealth"], queryFn: () => request(api.wealth.$get()) }),
+  // The user's own page layouts (see context/pageLayout); not for viewers. Only this user
+  // changes them, so they never go stale.
+  pageLayouts: queryOptions({
+    queryKey: ["pageLayouts"],
+    queryFn: () => request(api.preferences["page-layouts"].$get()),
+    staleTime: Infinity,
+  }),
   savingsGoals: queryOptions({ queryKey: ["budget", "goals"], queryFn: () => request(api.budget.goals.$get()) }),
 
   depositTransactions: queryOptions({

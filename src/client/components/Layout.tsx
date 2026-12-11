@@ -6,6 +6,9 @@ import { useCurrentUser } from "@client/context/auth";
 import { useTheme } from "@client/context/theme";
 import { UserAvatar } from "@client/components/UserAvatar";
 import { RatesUpdater } from "@client/context/currency";
+import { useQuery } from "@tanstack/react-query";
+import { queries } from "@client/queries";
+import { canEdit } from "@shared/roles";
 import logoLight from "@client/assets/logos/familienbudget-light.svg";
 import logoDark from "@client/assets/logos/familienbudget-dark.svg";
 
@@ -32,6 +35,8 @@ export function Layout() {
   const { t } = useI18n();
   const user = useCurrentUser();
   const { theme } = useTheme();
+  // Fetched on start, so the money pages open with the user's own layout.
+  useQuery({ ...queries.pageLayouts, enabled: canEdit(user) });
 
   return (
     <div className="min-h-screen">
