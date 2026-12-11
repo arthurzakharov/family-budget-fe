@@ -5,8 +5,7 @@ import { PageHeader } from "@client/components/ui";
 import { SectionTabs } from "@client/components/SectionTabs";
 import { TablesLoading } from "@client/components/RecordTable";
 
-// The money flow page (income and expenses): the same tabs as the deposit, plus transfers between
-// accounts. The admin's lists (accounts, categories, places, planned payments) are in the settings.
+// The money flow page (income and expenses): the same tabs as the deposit. The admin's lists (accounts, categories, places, planned payments) are in the settings.
 export function MoneyFlow() {
   const { t } = useI18n();
   const { isLoading } = useExpenses();
@@ -24,11 +23,5 @@ export function MoneyFlow() {
 
 function Tabs() {
   const { groups } = useExpenses();
-  return (
-    <SectionTabs
-      section="moneyFlow"
-      groups={groups}
-      editorTabs={[{ to: "/money-flow/transfers", label: "transfers.tab" }]}
-    />
-  );
+  return <SectionTabs section="moneyFlow" groups={groups} />;
 }

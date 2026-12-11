@@ -44,7 +44,7 @@ export function Overview({ groupIds, showRates = false }: Props) {
     </OverviewSection>
   );
 
-  // Transactions are transfers to and from accounts' deposit, so they show on the Transfers tab too.
+  // Transactions are transfers to and from accounts' deposit, so they show under Money flow's transfers too.
   const transactionsSection = (
     <OverviewSection id="transactions" title={t("transactions.title")}>
       {editor ? (

@@ -10,22 +10,14 @@ import { useExpenses, useSideName } from "@client/context/expenses";
 import { usePendingIds } from "@client/utils/pending";
 import { notify } from "@client/utils/notify";
 import { hasSeveralGroups } from "@client/utils/access";
+import { canEdit } from "@shared/roles";
 import { addedBy, formatAmount, formatCents, formatCoins, nameOf } from "@client/utils/format";
 import { tradeMoney } from "@client/components/crypto/TradeLinks";
 import { closedDialog, FormModal, type RecordDialog } from "@client/components/form";
 import { dialogIcon, formKey, TransactionForm } from "@client/components/expenses/TransactionForm";
 import { RecordTable, recordColumns } from "@client/components/RecordTable";
-import { editingRow, matchesName, Message, Money, NameSearch, PendingChip, RowActions, Section } from "@client/components/ui";
-import {
-  ALL,
-  FilterBar,
-  ListTitle,
-  SearchPicker,
-  toDate,
-  usePeriodFilter,
-  usePeriodText,
-  type PeriodFilter,
-} from "@client/components/PeriodFilter";
+import { editingRow, matchesName, Message, Money, NameSearch, PanelActions, PendingChip, RowActions } from "@client/components/ui";
+import { ALL, FilterBar, SearchPicker, toDate, usePeriodFilter } from "@client/components/PeriodFilter";
 import { useAccountsNeeded } from "@client/components/expenses/AccountsNeeded";
 import { AccountIcon, SideName } from "@client/components/AccountIcon";
 import { PlannedIcon } from "@client/components/expenses/Planned";
@@ -38,10 +30,6 @@ const column = recordColumns<Transfer>();
 
 // A side as one filter value: an account's id and purpose, e.g. "<id>|etf".
 const sideKey = (accountId: string | null, purpose: AccountPurpose | null) => `${accountId}|${purpose}`;
-const parseKey = (key: string) => {
-  const [accountId = "", purpose] = key.split("|");
-  return { accountId, purpose: (purpose ?? "current") as AccountPurpose };
-};
 const fromKey = (tr: Transfer) => sideKey(tr.fromAccountId, tr.fromPurpose);
 const toKey = (tr: Transfer) => sideKey(tr.toAccountId, tr.toPurpose);
 
@@ -88,42 +76,20 @@ function useTransferFilter(transfers: Transfer[]) {
   };
 }
 
-// The page's title for what the filters show, e.g. "Transfers for 1 – 8 December 2026 · From: Mono · To: Crypto".
-function useTransferTitle({ period, from, to }: { period: PeriodFilter; from: string; to: string }) {
-  const { t } = useI18n();
-  const days = usePeriodText(period);
-  const sideName = useSideKeyName();
-  return [
-    days === null ? t("transfers.titleAllTime") : t("transfers.titlePeriod", { period: days }),
-    from === ALL ? null : t("transfers.fromSide", { name: sideName(from) }),
-    to === ALL ? null : t("transfers.toSide", { name: sideName(to) }),
-  ]
-    .filter(Boolean)
-    .join(" · ");
-}
-
-// The name of a side's filter value, e.g. "Trade Republic · ETF" or "Outside the books".
-function useSideKeyName() {
-  const { t } = useI18n();
-  const sideName = useSideName();
-  return (key: string) => {
-    const { accountId, purpose } = parseKey(key);
-    return sideName(t, accountId, purpose);
-  };
-}
-
-// Money moved between the family's accounts and their purposes (everyday money, the deposit, ETFs).
-// It is neither income nor expense, so the cash flow totals leave it out. Only for admins and contributors, within the groups they may see.
-export function Transfers() {
+// Money moved between the family's accounts and their purposes (everyday money, the deposit, ETFs),
+// in the money flow overview (whose section has the title and the card). It is neither income nor
+// expense, so the cash flow totals leave it out. Admins and contributors add, edit and delete
+// transfers here; viewers only look.
+export function TransferRecords({ transfers: all }: { transfers: Transfer[] }) {
   const { t, language } = useI18n();
   const { missing, notice } = useAccountsNeeded();
   const me = useCurrentUser();
   const showGroup = hasSeveralGroups(me);
-  const { groups, members, accounts, transfers: all, transactionsError } = useExpenses();
+  const editor = canEdit(me);
+  const { groups, members, accounts, transactionsError } = useExpenses();
   // Trades linked to transfers into or out of crypto, shown under them
   const trades = useQuery(queries.cryptoTransactions).data ?? none;
   const filter = useTransferFilter(all);
-  const title = useTransferTitle(filter);
   const [dialog, setDialog] = useState<RecordDialog<Transfer, Transaction>>(closedDialog);
   const remove = useDeleteMutation(
     queries.transactions,
@@ -141,7 +107,7 @@ export function Transfers() {
     `${fromName(tr)} → ${toName(tr)} · ${formatCents(tr.amountCents, tr.currency)} · ${tr.date}`;
 
   const onSaved = (tr: Transfer) => {
-    // Turned into income or an expense: it shows on the Manage tab now.
+    // Turned into income or an expense: it shows under Transactions now.
     if (dialog.record) notify.updated(t("transfers.updated"), describe(tr));
     else notify.created(t("transfers.added"), describe(tr));
     setDialog(d => ({ ...d, open: false }));
@@ -193,22 +159,27 @@ export function Transfers() {
         sortFn: "basic",
         cell: ({ row, getValue }) => <Money cents={getValue()} format={c => formatCents(c, row.original.currency)} />,
       }),
-      column.display({
-        id: "actions",
-        header: " ",
-        meta: { ariaLabel: t("common.edit") },
-        cell: ({ row }) => (
-          <RowActions
-            onEdit={() => open(row.original)}
-            onDelete={() => onDelete(row.original)}
-            isDeleting={deleting.isPending(row.original.id)}
-          />
-        ),
-      }),
+      // Editing and deleting: not for viewers.
+      ...(editor
+        ? [
+            column.display({
+              id: "actions",
+              header: " ",
+              meta: { ariaLabel: t("common.edit") },
+              cell: ({ row }) => (
+                <RowActions
+                  onEdit={() => open(row.original)}
+                  onDelete={() => onDelete(row.original)}
+                  isDeleting={deleting.isPending(row.original.id)}
+                />
+              ),
+            }),
+          ]
+        : []),
     ],
     // fromName, toName and onDelete are rebuilt from `accounts` on every render, so `accounts` stands in for them.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [t, accounts, deleting.isPending],
+    [t, accounts, deleting.isPending, editor],
   );
 
   // The rest of a transfer, under its row: when it was made, where the money left from and where
@@ -262,41 +233,36 @@ export function Transfers() {
   const { range } = filter.period;
   return (
     <>
-      {notice}
-      <ListTitle
-        title={title}
-        actions={
-          <>
-            <NameSearch value={filter.search} onChange={filter.setSearch} />
-            <Button isDisabled={missing} onPress={() => open(null)}>
-              <Plus className="size-4" />
-              {t("common.add")}
-            </Button>
-          </>
+      {editor && notice}
+      <PanelActions>
+        <NameSearch value={filter.search} onChange={filter.setSearch} />
+        {editor && (
+          <Button isDisabled={missing} onPress={() => open(null)}>
+            <Plus className="size-4" />
+            {t("common.add")}
+          </Button>
+        )}
+      </PanelActions>
+      <FilterBar period={filter.period} isFiltered={filter.isFiltered} onReset={filter.reset}>
+        <SideFilter label={t("transfers.from")} allLabel={t("transfers.allFrom")} value={filter.from} onChange={filter.setFrom} />
+        <SideFilter label={t("transfers.to")} allLabel={t("transfers.allTo")} value={filter.to} onChange={filter.setTo} />
+      </FilterBar>
+      <Message error={errorCode(remove.error ?? transactionsError)} />
+      {/* Other filters start on the first page with every row closed. */}
+      <RecordTable
+        key={`${range.from}:${range.to}:${filter.from}:${filter.to}:${filter.search.trim()}`}
+        label={t("transfers.title")}
+        emptyText={
+          filter.search.trim()
+            ? t("common.noMatches", { query: filter.search.trim() })
+            : t(all.length > 0 ? "transfers.emptyPeriod" : "transfers.empty")
         }
+        data={filter.records}
+        columns={columns}
+        getRowId={tr => tr.id}
+        rowClassName={tr => editingRow(dialog.open && tr.id === dialog.record?.id)}
+        renderDetails={details}
       />
-      <Section>
-        <FilterBar period={filter.period} isFiltered={filter.isFiltered} onReset={filter.reset}>
-          <SideFilter label={t("transfers.from")} allLabel={t("transfers.allFrom")} value={filter.from} onChange={filter.setFrom} />
-          <SideFilter label={t("transfers.to")} allLabel={t("transfers.allTo")} value={filter.to} onChange={filter.setTo} />
-        </FilterBar>
-        <Message error={errorCode(remove.error ?? transactionsError)} />
-        {/* Other filters start on the first page with every row closed. */}
-        <RecordTable
-          key={`${range.from}:${range.to}:${filter.from}:${filter.to}:${filter.search.trim()}`}
-          label={t("transfers.title")}
-          emptyText={
-            filter.search.trim()
-              ? t("common.noMatches", { query: filter.search.trim() })
-              : t(all.length > 0 ? "transfers.emptyPeriod" : "transfers.empty")
-          }
-          data={filter.records}
-          columns={columns}
-          getRowId={tr => tr.id}
-          rowClassName={tr => editingRow(dialog.open && tr.id === dialog.record?.id)}
-          renderDetails={details}
-        />
-      </Section>
 
       <FormModal
         isOpen={dialog.open}

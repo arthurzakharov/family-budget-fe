@@ -15,12 +15,18 @@ import { convertCents } from "@shared/currencies";
 import { ALL } from "@client/components/PeriodFilter";
 import { formatCents } from "@client/utils/format";
 import { useMoney } from "@client/context/currency";
+import { useCurrentUser } from "@client/context/auth";
+import { canEdit } from "@shared/roles";
+import { EditableEntryRecords } from "@client/components/expenses/EditableEntryRecords";
+import { TransferRecords } from "@client/components/expenses/TransferRecords";
 
-// Read-only view of income and expenses, narrowed to some groups. A title says which period,
+// Income and expenses, narrowed to some groups. Admins and contributors add, import, edit and
+// delete records right in the records card, and have the transfers between accounts below it;
+// viewers only look at the records. A title says which period,
 // account, category and place the records card is filtered to, and the totals above it follow the same filters.
 export function Overview({ groupIds }: { groupIds: string[] }) {
   const { t } = useI18n();
-  const { groups, categories, entries, accounts, isLoading } = useExpenses();
+  const { groups, categories, entries, transfers, accounts, isLoading } = useExpenses();
   const { base, convert, formatBaseCents } = useMoney();
   // The pages pass a new list on every render; its content is what counts.
   const groupKey = groupIds.join(",");
@@ -29,10 +35,39 @@ export function Overview({ groupIds }: { groupIds: string[] }) {
   const filter = useEntryFilter(shown);
   // Balances change with every record, so the accounts are fetched afresh here.
   useQuery({ ...queries.accounts, refetchOnMount: "always" });
+  const editor = canEdit(useCurrentUser());
+
+  // The records card brings its own card and filters.
+  const recordsSection = (
+    <OverviewSection id="records" title={t("transactions.title")} bare>
+      {editor ? <EditableEntryRecords entries={shown} filter={filter} /> : <EntryRecords entries={shown} filter={filter} />}
+    </OverviewSection>
+  );
+  // Transfers are neither income nor expense; editors change them here, viewers only look.
+  const moved = transfers.filter(tr => groupIds.includes(tr.groupId));
+  const transfersSection = (
+    <OverviewSection id="transfers" title={t("transfers.title")}>
+      <TransferRecords transfers={moved} />
+    </OverviewSection>
+  );
+
   // Nothing recorded for these groups yet (once the data has arrived): say so instead of
-  // showing empty tables and zero totals.
+  // showing empty tables and zero totals. Editors get the tables to add the first records in;
+  // viewers still see any transfers there are.
   if (!isLoading && shown.length === 0) {
-    return <NoRecords icon={Receipt} title="empty.expenses" manage="/money-flow/manage" />;
+    return (
+      <>
+        <NoRecords icon={Receipt} title="empty.expenses" />
+        {(editor || moved.length > 0) && (
+          <div className="mt-6">
+            <OverviewSections defaultOpen={editor ? "records" : "transfers"}>
+              {editor && recordsSection}
+              {transfersSection}
+            </OverviewSections>
+          </div>
+        )}
+      </>
+    );
   }
   const summary = summarizeEntries(filter.records, convert, groupIds);
   // Totals are in the default currency; other currencies count at the current exchange rate.
@@ -86,10 +121,9 @@ export function Overview({ groupIds }: { groupIds: string[] }) {
           </OverviewSection>
         )}
 
-        {/* The records card brings its own card and filters. */}
-        <OverviewSection id="records" title={t("transactions.title")} bare>
-          <EntryRecords entries={shown} filter={filter} />
-        </OverviewSection>
+        {recordsSection}
+
+        {transfersSection}
       </OverviewSections>
     </>
   );

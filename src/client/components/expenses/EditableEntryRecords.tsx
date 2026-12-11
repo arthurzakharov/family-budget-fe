@@ -6,25 +6,30 @@ import { queries, TRANSACTION_DEPENDENTS, useDeleteMutation } from "@client/quer
 import { useI18n } from "@client/context/i18n";
 import { usePendingIds } from "@client/utils/pending";
 import { notify } from "@client/utils/notify";
-import { useCategoryName, useExpenses } from "@client/context/expenses";
+import { useCategoryName } from "@client/context/expenses";
 import { closedDialog, FormModal, type RecordDialog } from "@client/components/form";
 import { dialogIcon, formKey, TransactionForm } from "@client/components/expenses/TransactionForm";
 import { ImportForm } from "@client/components/expenses/ImportForm";
-import { EntryRecords, FilterTitle, useEntryFilter } from "@client/components/expenses/EntryRecords";
+import { EntryRecords, type EntryFilter } from "@client/components/expenses/EntryRecords";
 import { formatCents } from "@client/utils/format";
-import { Message } from "@client/components/ui";
+import { Message, PanelActions } from "@client/components/ui";
 import { useAccountsNeeded } from "@client/components/expenses/AccountsNeeded";
 import { useConfirmDelete } from "@client/components/ConfirmDelete";
 import type { Entry } from "@shared/expenses";
 import type { Transaction } from "@arthurzakharov/family-budget-be-client";
 
-// Adding, editing and deleting income and expenses. Only for admins and contributors, and only
-// within the groups they may see. Adding and editing happen in a dialog; the tab shows the list.
-export function Manage() {
+type Props = {
+  // The income and expenses shown, and the filters the overview's totals follow too
+  entries: Entry[];
+  filter: EntryFilter;
+};
+
+// Income and expenses with adding, importing, editing and deleting, in the money flow overview.
+// Only for admins and contributors, and only within the groups they may see. Adding and editing
+// happen in a dialog.
+export function EditableEntryRecords({ entries, filter }: Props) {
   const { t } = useI18n();
   const { missing, notice } = useAccountsNeeded();
-  const { entries } = useExpenses();
-  const filter = useEntryFilter(entries);
   const categoryName = useCategoryName();
   const [dialog, setDialog] = useState<RecordDialog<Entry, Transaction>>(closedDialog);
   // Whether the "Import statement" dialog is open
@@ -44,7 +49,7 @@ export function Manage() {
   const describe = (entry: Transaction) =>
     `${categoryName(t, entry.categoryId)} · ${formatCents(entry.amountCents, entry.currency)} · ${entry.date}`;
 
-  // The form has already put the saved record in the list (a transfer shows on the Transfers tab).
+  // The form has already put the saved record in the list (a transfer shows under Transfers).
   const onSaved = (saved: Transaction) => {
     const text = saved.kind === "transfer" ? `${formatCents(saved.amountCents, saved.currency)} · ${saved.date}` : describe(saved);
     if (dialog.record) notify.updated(t(saved.kind === "transfer" ? "transfers.updated" : "expenses.updated"), text);
@@ -66,21 +71,16 @@ export function Manage() {
   return (
     <>
       {notice}
-      <FilterTitle
-        filter={filter}
-        actions={
-          <>
-            <Button variant="secondary" isDisabled={missing} onPress={() => setImporting(true)}>
-              <FileArrowUp className="size-4" />
-              {t("common.import")}
-            </Button>
-            <Button isDisabled={missing} onPress={() => open(null)}>
-              <Plus className="size-4" />
-              {t("common.add")}
-            </Button>
-          </>
-        }
-      />
+      <PanelActions>
+        <Button variant="secondary" isDisabled={missing} onPress={() => setImporting(true)}>
+          <FileArrowUp className="size-4" />
+          {t("common.import")}
+        </Button>
+        <Button isDisabled={missing} onPress={() => open(null)}>
+          <Plus className="size-4" />
+          {t("common.add")}
+        </Button>
+      </PanelActions>
       <EntryRecords
         entries={entries}
         filter={filter}

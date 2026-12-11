@@ -1,7 +1,5 @@
 import type { ComponentType, SVGProps } from "react";
-import { useNavigate } from "@tanstack/react-router";
-import { Button, Card, EmptyState } from "@heroui/react";
-import { ArrowRight } from "@gravity-ui/icons";
+import { Card, EmptyState } from "@heroui/react";
 import { useI18n, type TranslationKey } from "@client/context/i18n";
 import { useCurrentUser } from "@client/context/auth";
 import { canEdit } from "@shared/roles";
@@ -11,16 +9,13 @@ type Props = {
   icon: ComponentType<SVGProps<SVGSVGElement>>;
   // e.g. "No crypto transactions yet"
   title: TranslationKey;
-  // Where records of this section are added. Without it they are added in the tables below.
-  manage?: "/money-flow/manage";
 };
 
 // Shown on a money page's overview tabs instead of empty tables and zero totals while there are
-// no records yet. People who may add records get a way to the Manage records tab, or are pointed to
-// the tables below where they add them; viewers are told that records will show up here.
-export function NoRecords({ icon: Icon, title, manage }: Props) {
+// no records yet. People who may add records are pointed to the tables below, where they add
+// them; viewers are told that records will show up here.
+export function NoRecords({ icon: Icon, title }: Props) {
   const { t } = useI18n();
-  const navigate = useNavigate();
   const editor = canEdit(useCurrentUser());
 
   return (
@@ -31,13 +26,7 @@ export function NoRecords({ icon: Icon, title, manage }: Props) {
             <Icon className="size-8" />
           </span>
           <h2 className="text-lg font-semibold text-foreground">{t(title)}</h2>
-          <p className="max-w-sm">{t(!editor ? "empty.viewerHint" : manage ? "empty.editorHint" : "empty.editorHintBelow")}</p>
-          {editor && manage && (
-            <Button className="mt-2" onPress={() => navigate({ to: manage })}>
-              {t("tabs.manage")}
-              <ArrowRight className="size-4" />
-            </Button>
-          )}
+          <p className="max-w-sm">{t(editor ? "empty.editorHint" : "empty.viewerHint")}</p>
         </EmptyState>
       </Card.Content>
     </Card>
