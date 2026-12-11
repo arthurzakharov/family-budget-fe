@@ -21,7 +21,7 @@ import { FormModal, useAppForm } from "@client/components/form";
 import { IconAction, Message, PageHeader, PanelActions, Section } from "@client/components/ui";
 import { getRouteApi } from "@tanstack/react-router";
 import { Users } from "@client/pages/Users";
-import { Groups } from "@client/pages/Groups";
+import { UsersAndGroups } from "@client/pages/Groups";
 import { Currencies } from "@client/pages/Currencies";
 import { Accounts } from "@client/pages/money-flow/Accounts";
 import { Categories } from "@client/pages/money-flow/Categories";
@@ -44,15 +44,11 @@ const languageNames: Record<Language, string> = {
 // Stands in for a password, which is never shown or even known to the app.
 const HIDDEN_PASSWORD = "••••••••";
 
-// The sections of the page, one open at a time. `/settings?section=users` opens a given one.
+// The sections of the page, one open at a time. `/settings?section=lists` opens a given one.
 export const SETTINGS_SECTIONS = [
-  "account",
-  "workspace",
-  "preferences",
-  "users",
-  "groups",
+  "general",
+  "usersAndGroups",
   "lists",
-  "wealth",
   "deleteRecords",
 ] as const;
 export type SettingsSectionId = (typeof SETTINGS_SECTIONS)[number];
@@ -60,6 +56,21 @@ export type SettingsSectionId = (typeof SETTINGS_SECTIONS)[number];
 // The lists the admin keeps (accounts, categories, places, currencies, crypto coins, ETF funds, planned payments), as tabs of one section; `&tab=places` picks one.
 export const LIST_TABS = ["accounts", "categories", "places", "currencies", "coins", "etfFunds", "planned"] as const;
 export type ListTab = (typeof LIST_TABS)[number];
+
+// The user's own account, the workspace, how the app looks, and (for the admin) the total wealth,
+// as tabs of one section; `&tab=preferences` picks one.
+export const GENERAL_TABS = ["account", "workspace", "preferences", "wealth"] as const;
+export type GeneralTab = (typeof GENERAL_TABS)[number];
+// The tabs anyone but the admin has: no section around them, and the workspace's email on the account tab.
+const USER_TABS: GeneralTab[] = ["account", "preferences"];
+
+// The users and the groups, in one section's row of tabs; `&tab=groups` opens the first group.
+export const PEOPLE_TABS = ["users", "groups"] as const;
+export type PeopleTab = (typeof PEOPLE_TABS)[number];
+
+// Any section's tab, as `&tab=` names it.
+export const SETTINGS_TABS = [...GENERAL_TABS, ...LIST_TABS, ...PEOPLE_TABS] as const;
+export type SettingsTab = (typeof SETTINGS_TABS)[number];
 
 const route = getRouteApi("/protected/settings");
 
@@ -76,7 +87,7 @@ export function Settings() {
   const { theme, setTheme } = useTheme();
   const avatar = useAvatarPicker(user.id);
   const [editing, setEditing] = useState<Editing>(null);
-  const { section = "account" } = route.useSearch();
+  const { section = "general" } = route.useSearch();
   const [expanded, setExpanded] = useState<Set<string | number>>(() => new Set([section]));
   // A link to another section (e.g. from a setup hint) opens it.
   useEffect(() => setExpanded(new Set([section])), [section]);
@@ -98,6 +109,236 @@ export function Settings() {
     if (run === opening.current) await scrollToSection(trigger);
   };
 
+  // Who they are, the workspace, how the app looks and the total wealth, as tabs.
+  const general = (
+    <SectionTabs
+      label="settings.general"
+      // The workspace and the total wealth are the admin's to set up.
+      ids={isAdmin ? GENERAL_TABS : USER_TABS}
+      labels={{
+        account: "settings.account",
+        workspace: "settings.workspace",
+        preferences: "settings.preferences",
+        wealth: "settings.wealth",
+      }}
+      panels={{
+        account: (
+          <>
+            <PanelActions>
+              <SwitchUser />
+              <Button variant="danger-soft" isDisabled={logout.isPending} onPress={() => logout.mutate()}>
+                <ArrowRightFromSquare className="size-4" />
+                {t("auth.logout")}
+              </Button>
+            </PanelActions>
+            <Section>
+              <SettingList>
+                <SettingRow label={t("auth.user")}>
+                  <span className="flex items-center gap-3">
+                    <UserAvatar user={user} size="sm" />
+                    <span className="truncate">{user.name}</span>
+                    <Chip size="sm" variant="soft" color={isAdmin ? "accent" : "default"}>
+                      {t(`role.${user.role}`)}
+                    </Chip>
+                  </span>
+                </SettingRow>
+                <SettingRow
+                  label={t("users.avatar")}
+                  action={
+                    <span className="flex gap-1">
+                      {user.avatarVersion && (
+                        <IconAction
+                          label={t("users.removeAvatar")}
+                          icon={<TrashBin className="size-4" />}
+                          onPress={() => avatar.remove(user.id)}
+                          isDisabled={avatar.isPending}
+                        />
+                      )}
+                      <IconAction
+                        label={t("users.changeAvatar")}
+                        icon={<Picture className="size-4" />}
+                        onPress={avatar.pick}
+                        isPending={avatar.isPending}
+                      />
+                    </span>
+                  }
+                >
+                  <span className="flex items-center gap-3">
+                    <UserAvatar user={user} size="md" />
+                    <span className="text-sm text-muted">{t("accounts.iconHint")}</span>
+                    {avatar.input}
+                  </span>
+                </SettingRow>
+                {/* The admin has the workspace's own tab; anyone else just sees which one this is. */}
+                {!isAdmin && (
+                  <SettingRow label={t("settings.workspace")}>
+                    {workspace.data ? workspace.data.email : <Skeleton className="h-5 w-48 rounded-md" />}
+                  </SettingRow>
+                )}
+                <SettingRow
+                  label={t("auth.password")}
+                  action={
+                    <IconAction
+                      label={t("settings.changePassword")}
+                      icon={<Pencil className="size-4" />}
+                      onPress={() => setEditing("password")}
+                    />
+                  }
+                >
+                  {HIDDEN_PASSWORD}
+                </SettingRow>
+              </SettingList>
+            </Section>
+          </>
+        ),
+        workspace: (
+          <>
+            <Section>
+              <Message error={errorCode(workspace.error)} />
+              <SettingList>
+                <SettingRow
+                  label={t("auth.email")}
+                  action={
+                    isAdmin && (
+                      <IconAction
+                        label={t("settings.changeEmail")}
+                        icon={<Pencil className="size-4" />}
+                        onPress={() => setEditing("workspaceEmail")}
+                        isDisabled={!workspace.data}
+                      />
+                    )
+                  }
+                >
+                  {workspace.data ? workspace.data.email : <Skeleton className="h-5 w-48 rounded-md" />}
+                </SettingRow>
+                <SettingRow
+                  label={t("auth.workspacePassword")}
+                  action={
+                    isAdmin && (
+                      <IconAction
+                        label={t("settings.changeWorkspacePassword")}
+                        icon={<Pencil className="size-4" />}
+                        onPress={() => setEditing("workspacePassword")}
+                      />
+                    )
+                  }
+                >
+                  {HIDDEN_PASSWORD}
+                </SettingRow>
+              </SettingList>
+            </Section>
+          </>
+        ),
+        preferences: (
+          <>
+            <Section>
+              <SettingList>
+                <SettingRow label={t("settings.language")}>
+                  <ToggleButtonGroup
+                    aria-label={t("settings.language")}
+                    selectionMode="single"
+                    disallowEmptySelection
+                    size="sm"
+                    selectedKeys={[language]}
+                    onSelectionChange={keys => {
+                      const [l] = keys;
+                      if (l !== undefined) setLanguage(String(l) as Language);
+                    }}
+                  >
+                    {(Object.keys(languages) as Language[]).map((l, i) => (
+                      <ToggleButton key={l} id={l}>
+                        {i > 0 && <ToggleButtonGroup.Separator />}
+                        {languageNames[l]}
+                      </ToggleButton>
+                    ))}
+                  </ToggleButtonGroup>
+                </SettingRow>
+                <SettingRow label={t("settings.theme")}>
+                  <ToggleButtonGroup
+                    aria-label={t("settings.theme")}
+                    selectionMode="single"
+                    disallowEmptySelection
+                    size="sm"
+                    selectedKeys={[theme]}
+                    onSelectionChange={keys => {
+                      const [picked] = keys;
+                      if (picked !== undefined) setTheme(String(picked) as Theme);
+                    }}
+                  >
+                    <ToggleButton id="light">
+                      <Sun className="size-4" />
+                      {t("theme.light")}
+                    </ToggleButton>
+                    <ToggleButton id="dark">
+                      <ToggleButtonGroup.Separator />
+                      <Moon className="size-4" />
+                      {t("theme.dark")}
+                    </ToggleButton>
+                  </ToggleButtonGroup>
+                </SettingRow>
+              </SettingList>
+            </Section>
+          </>
+        ),
+        wealth: <WealthSettings />,
+      }}
+    />
+  );
+
+  // Changing one's password, and the admin the workspace's email and password.
+  const dialogs = (
+    <>
+    <FormModal
+      isOpen={editing === "password"}
+      onOpenChange={open => !open && close()}
+      title={t("settings.changePassword")}
+      icon={<Key className="size-5" />}
+      size="sm"
+    >
+      <PasswordForm
+        currentLabel={t("settings.currentPassword")}
+        send={json => request(api.auth.password.$post({ json }))}
+        onSaved={close}
+      />
+    </FormModal>
+
+    <FormModal
+      isOpen={editing === "workspaceEmail"}
+      onOpenChange={open => !open && close()}
+      title={t("settings.changeEmail")}
+      icon={<At className="size-5" />}
+      size="sm"
+    >
+      <WorkspaceEmailForm email={workspace.data?.email ?? ""} onSaved={close} />
+    </FormModal>
+
+    <FormModal
+      isOpen={editing === "workspacePassword"}
+      onOpenChange={open => !open && close()}
+      title={t("settings.changeWorkspacePassword")}
+      icon={<Key className="size-5" />}
+      size="sm"
+    >
+      <PasswordForm
+        currentLabel={t("settings.currentWorkspacePassword")}
+        send={json => request(api.auth.workspace.password.$post({ json }))}
+        onSaved={close}
+      />
+    </FormModal>
+    </>
+  );
+
+  // Anyone but the admin has only that: its tabs, without the sections around them.
+  if (!isAdmin) {
+    return (
+      <>
+        <PageHeader title={t("nav.settings")} />
+        {general}
+        {dialogs}
+      </>
+    );
+  }
+
   return (
     <>
       <PageHeader title={t("nav.settings")} />
@@ -118,247 +359,85 @@ export function Settings() {
           else void openSection(opened);
         }}
       >
-        <SettingsSection id="account" title={t("settings.account")}>
-          <PanelActions>
-            <SwitchUser />
-            <Button variant="danger-soft" isDisabled={logout.isPending} onPress={() => logout.mutate()}>
-              <ArrowRightFromSquare className="size-4" />
-              {t("auth.logout")}
-            </Button>
-          </PanelActions>
-          <Section>
-            <SettingList>
-              <SettingRow label={t("auth.user")}>
-                <span className="flex items-center gap-3">
-                  <UserAvatar user={user} size="sm" />
-                  <span className="truncate">{user.name}</span>
-                  <Chip size="sm" variant="soft" color={isAdmin ? "accent" : "default"}>
-                    {t(`role.${user.role}`)}
-                  </Chip>
-                </span>
-              </SettingRow>
-              <SettingRow
-                label={t("users.avatar")}
-                action={
-                  <span className="flex gap-1">
-                    {user.avatarVersion && (
-                      <IconAction
-                        label={t("users.removeAvatar")}
-                        icon={<TrashBin className="size-4" />}
-                        onPress={() => avatar.remove(user.id)}
-                        isDisabled={avatar.isPending}
-                      />
-                    )}
-                    <IconAction
-                      label={t("users.changeAvatar")}
-                      icon={<Picture className="size-4" />}
-                      onPress={avatar.pick}
-                      isPending={avatar.isPending}
-                    />
-                  </span>
-                }
-              >
-                <span className="flex items-center gap-3">
-                  <UserAvatar user={user} size="md" />
-                  <span className="text-sm text-muted">{t("accounts.iconHint")}</span>
-                  {avatar.input}
-                </span>
-              </SettingRow>
-              <SettingRow
-                label={t("auth.password")}
-                action={
-                  <IconAction
-                    label={t("settings.changePassword")}
-                    icon={<Pencil className="size-4" />}
-                    onPress={() => setEditing("password")}
-                  />
-                }
-              >
-                {HIDDEN_PASSWORD}
-              </SettingRow>
-            </SettingList>
-          </Section>
+        <SettingsSection id="general" title={t("settings.general")}>
+          {general}
         </SettingsSection>
 
-        <SettingsSection id="workspace" title={t("settings.workspace")}>
-          <Section>
-            <Message error={errorCode(workspace.error)} />
-            <SettingList>
-              <SettingRow
-                label={t("auth.email")}
-                action={
-                  isAdmin && (
-                    <IconAction
-                      label={t("settings.changeEmail")}
-                      icon={<Pencil className="size-4" />}
-                      onPress={() => setEditing("workspaceEmail")}
-                      isDisabled={!workspace.data}
-                    />
-                  )
-                }
-              >
-                {workspace.data ? workspace.data.email : <Skeleton className="h-5 w-48 rounded-md" />}
-              </SettingRow>
-              <SettingRow
-                label={t("auth.workspacePassword")}
-                action={
-                  isAdmin && (
-                    <IconAction
-                      label={t("settings.changeWorkspacePassword")}
-                      icon={<Pencil className="size-4" />}
-                      onPress={() => setEditing("workspacePassword")}
-                    />
-                  )
-                }
-              >
-                {HIDDEN_PASSWORD}
-              </SettingRow>
-            </SettingList>
-          </Section>
+        <SettingsSection id="usersAndGroups" title={t("settings.usersAndGroups")}>
+          <People />
         </SettingsSection>
-
-        <SettingsSection id="preferences" title={t("settings.preferences")}>
-          <Section>
-            <SettingList>
-              <SettingRow label={t("settings.language")}>
-                <ToggleButtonGroup
-                  aria-label={t("settings.language")}
-                  selectionMode="single"
-                  disallowEmptySelection
-                  size="sm"
-                  selectedKeys={[language]}
-                  onSelectionChange={keys => {
-                    const [l] = keys;
-                    if (l !== undefined) setLanguage(String(l) as Language);
-                  }}
-                >
-                  {(Object.keys(languages) as Language[]).map((l, i) => (
-                    <ToggleButton key={l} id={l}>
-                      {i > 0 && <ToggleButtonGroup.Separator />}
-                      {languageNames[l]}
-                    </ToggleButton>
-                  ))}
-                </ToggleButtonGroup>
-              </SettingRow>
-              <SettingRow label={t("settings.theme")}>
-                <ToggleButtonGroup
-                  aria-label={t("settings.theme")}
-                  selectionMode="single"
-                  disallowEmptySelection
-                  size="sm"
-                  selectedKeys={[theme]}
-                  onSelectionChange={keys => {
-                    const [picked] = keys;
-                    if (picked !== undefined) setTheme(String(picked) as Theme);
-                  }}
-                >
-                  <ToggleButton id="light">
-                    <Sun className="size-4" />
-                    {t("theme.light")}
-                  </ToggleButton>
-                  <ToggleButton id="dark">
-                    <ToggleButtonGroup.Separator />
-                    <Moon className="size-4" />
-                    {t("theme.dark")}
-                  </ToggleButton>
-                </ToggleButtonGroup>
-              </SettingRow>
-            </SettingList>
-          </Section>
+        <SettingsSection id="lists" title={t("settings.lists")}>
+          <Lists />
         </SettingsSection>
-
-        {isAdmin && (
-          <>
-            <SettingsSection id="users" title={t("nav.users")}>
-              <Users />
-            </SettingsSection>
-            <SettingsSection id="groups" title={t("nav.groups")}>
-              <Groups />
-            </SettingsSection>
-            <SettingsSection id="lists" title={t("settings.lists")}>
-              <Lists />
-            </SettingsSection>
-            <SettingsSection id="wealth" title={t("settings.wealth")}>
-              <WealthSettings />
-            </SettingsSection>
-            <SettingsSection id="deleteRecords" title={t("settings.deleteRecords")}>
-              <DeleteRecords />
-            </SettingsSection>
-          </>
-        )}
+        <SettingsSection id="deleteRecords" title={t("settings.deleteRecords")}>
+          <DeleteRecords />
+        </SettingsSection>
       </Accordion>
       </div>
 
-      <FormModal
-        isOpen={editing === "password"}
-        onOpenChange={open => !open && close()}
-        title={t("settings.changePassword")}
-        icon={<Key className="size-5" />}
-        size="sm"
-      >
-        <PasswordForm
-          currentLabel={t("settings.currentPassword")}
-          send={json => request(api.auth.password.$post({ json }))}
-          onSaved={close}
-        />
-      </FormModal>
-
-      <FormModal
-        isOpen={editing === "workspaceEmail"}
-        onOpenChange={open => !open && close()}
-        title={t("settings.changeEmail")}
-        icon={<At className="size-5" />}
-        size="sm"
-      >
-        <WorkspaceEmailForm email={workspace.data?.email ?? ""} onSaved={close} />
-      </FormModal>
-
-      <FormModal
-        isOpen={editing === "workspacePassword"}
-        onOpenChange={open => !open && close()}
-        title={t("settings.changeWorkspacePassword")}
-        icon={<Key className="size-5" />}
-        size="sm"
-      >
-        <PasswordForm
-          currentLabel={t("settings.currentWorkspacePassword")}
-          send={json => request(api.auth.workspace.password.$post({ json }))}
-          onSaved={close}
-        />
-      </FormModal>
+      {dialogs}
     </>
   );
 }
 
 // Accounts, categories, places, currencies, crypto coins, ETF funds and planned payments, one tab each. A link can pick the tab.
 function Lists() {
-  const { t } = useI18n();
-  const { tab = "accounts" } = route.useSearch();
-  const [selected, setSelected] = useState<ListTab>(tab);
-  useEffect(() => setSelected(tab), [tab]);
-  const labels: Record<ListTab, TranslationKey> = {
-    accounts: "accounts.tab",
-    categories: "expenses.categories",
-    places: "places.tab",
-    currencies: "currency.tab",
-    coins: "settings.cryptoCoins",
-    etfFunds: "settings.etfFunds",
-    planned: "planned.tab",
-  };
-  const panels: Record<ListTab, ReactNode> = {
-    accounts: <Accounts />,
-    categories: <Categories />,
-    places: <Places />,
-    currencies: <Currencies />,
-    coins: <Coins />,
-    etfFunds: <Funds />,
-    planned: <Planned />,
-  };
   return (
-    <Tabs selectedKey={selected} onSelectionChange={key => setSelected(key as ListTab)}>
+    <SectionTabs
+      label="settings.lists"
+      ids={LIST_TABS}
+      labels={{
+        accounts: "accounts.tab",
+        categories: "expenses.categories",
+        places: "places.tab",
+        currencies: "currency.tab",
+        coins: "settings.cryptoCoins",
+        etfFunds: "settings.etfFunds",
+        planned: "planned.tab",
+      }}
+      panels={{
+        accounts: <Accounts />,
+        categories: <Categories />,
+        places: <Places />,
+        currencies: <Currencies />,
+        coins: <Coins />,
+        etfFunds: <Funds />,
+        planned: <Planned />,
+      }}
+    />
+  );
+}
+
+// Users, then a tab per group; `&tab=groups` in the link opens the first group.
+function People() {
+  const { tab } = route.useSearch();
+  return <UsersAndGroups users={<Users />} linked={PEOPLE_TABS.find(id => id === tab)} />;
+}
+
+// A section's tabs, the first one open at first; `&tab=` in the link opens another of them.
+function SectionTabs<T extends SettingsTab>({
+  label,
+  ids,
+  labels,
+  panels,
+}: {
+  label: TranslationKey;
+  ids: readonly T[];
+  labels: Record<T, TranslationKey>;
+  panels: Record<T, ReactNode>;
+}) {
+  const { t } = useI18n();
+  const { tab } = route.useSearch();
+  const linked = ids.find(id => id === tab) ?? ids[0]!;
+  const [picked, setSelected] = useState<T>(linked);
+  useEffect(() => setSelected(linked), [linked]);
+  // A tab that is gone (e.g. the admin's, after switching to another user) gives way to the first.
+  const selected = ids.includes(picked) ? picked : ids[0]!;
+  return (
+    <Tabs selectedKey={selected} onSelectionChange={key => setSelected(key as T)}>
       <Tabs.ListContainer className="mb-6">
-        <Tabs.List aria-label={t("settings.lists")}>
-          {LIST_TABS.map(id => (
+        <Tabs.List aria-label={t(label)}>
+          {ids.map(id => (
             <Tabs.Tab key={id} id={id} className="whitespace-nowrap">
               {t(labels[id])}
               <Tabs.Indicator />
@@ -366,7 +445,7 @@ function Lists() {
           ))}
         </Tabs.List>
       </Tabs.ListContainer>
-      {LIST_TABS.map(id => (
+      {ids.map(id => (
         <Tabs.Panel key={id} id={id}>
           {panels[id]}
         </Tabs.Panel>

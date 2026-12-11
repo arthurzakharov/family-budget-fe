@@ -1,11 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, errorCode, request } from "@client/api";
 import { none, queries, useSaveMutation } from "@client/queries";
 import { useI18n } from "@client/context/i18n";
 import { usePendingIds } from "@client/utils/pending";
 import { notify } from "@client/utils/notify";
-import { Button, Spinner, Tabs } from "@heroui/react";
+import { Button, Tabs } from "@heroui/react";
 import { FolderPlus, PersonPlus, PersonXmark, Plus } from "@gravity-ui/icons";
 import { FormModal, submitWith, useAppForm } from "@client/components/form";
 import { IconAction, Message, PanelActions, Section } from "@client/components/ui";
@@ -14,7 +14,15 @@ import type { Group, PublicUser } from "@arthurzakharov/family-budget-be-client"
 
 const column = recordColumns<PublicUser>();
 
-export function Groups() {
+// The tab that stands for the groups while there are none: it holds only the Add button.
+const NO_GROUPS = "groups";
+const USERS = "users";
+
+// The users and the groups in one row of tabs: "Users" (`users`, its own panel) first, then a tab per
+// group with its members. Each tab's Add button adds what it lists: a user, or a group, whose tab
+// then opens. While there is no group, a "Groups" tab holds just the Add button. `linked` is the tab
+// a link asked for: the users, or the (first) group.
+export function UsersAndGroups({ users: usersPanel, linked }: { users: ReactNode; linked: "users" | "groups" | undefined }) {
   const { t } = useI18n();
   const qc = useQueryClient();
   const groupsQuery = useQuery(queries.groups);
@@ -24,9 +32,21 @@ export function Groups() {
   const [error, setError] = useState<string | null>(null);
   // Whether the "Create group" dialog is open
   const [creating, setCreating] = useState(false);
-  // The group whose tab is open; the first one until another is picked.
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const selected = groups.find(g => g.id === selectedId)?.id ?? groups[0]?.id;
+  // The tab picked; null until one is, then the one the link asked for is open.
+  const [picked, setPicked] = useState<string | null>(null);
+  useEffect(() => setPicked(null), [linked]);
+  const firstGroup = groups[0]?.id ?? NO_GROUPS;
+  const selected =
+    picked === null
+      ? linked === "groups"
+        ? firstGroup
+        : USERS
+      : picked === USERS || groups.some(g => g.id === picked)
+        ? picked
+        : // The "Groups" tab is gone once a group is made (and a group's tab once it is not there).
+          picked === NO_GROUPS
+          ? firstGroup
+          : USERS;
 
   // Membership lives on the user, so update the user's groupIds in the cache after the server agrees.
   type Membership = { group: Group; userId: string; member: boolean };
@@ -118,36 +138,44 @@ export function Groups() {
         onCreated={group => {
           setCreating(false);
           setError(null);
-          setSelectedId(group.id);
+          setPicked(group.id);
           notify.created(t("groups.created"), group.name);
         }}
       />
 
-      {groupsQuery.isPending ? (
-        <div role="status" className="flex items-center gap-2 text-sm text-muted">
-          <Spinner size="sm" />
-          {t("common.loading")}
-        </div>
-      ) : groups.length === 0 ? (
-        <>
-          {addButton}
-          <Message error={error} />
-          <p className="text-sm text-muted">{t("groups.empty")}</p>
-        </>
-      ) : (
-        // One tab per group, like the money flow setup; each holds the group's members.
-        <Tabs selectedKey={selected} onSelectionChange={key => setSelectedId(String(key))}>
-          <Tabs.ListContainer className="mb-6">
-            <Tabs.List aria-label={t("nav.groups")}>
-              {groups.map(g => (
-                <Tabs.Tab key={g.id} id={g.id} className="whitespace-nowrap">
-                  {g.name}
+      <Tabs selectedKey={selected} onSelectionChange={key => setPicked(String(key))}>
+        <Tabs.ListContainer className="mb-6">
+          <Tabs.List aria-label={t("settings.usersAndGroups")}>
+            <Tabs.Tab id={USERS} className="whitespace-nowrap">
+              {t("nav.users")}
+              <Tabs.Indicator />
+            </Tabs.Tab>
+            {/* The groups' tabs wait for the groups. */}
+            {!groupsQuery.isPending &&
+              (groups.length === 0 ? (
+                <Tabs.Tab id={NO_GROUPS} className="whitespace-nowrap">
+                  {t("nav.groups")}
                   <Tabs.Indicator />
                 </Tabs.Tab>
+              ) : (
+                groups.map(g => (
+                  <Tabs.Tab key={g.id} id={g.id} className="whitespace-nowrap">
+                    {g.name}
+                    <Tabs.Indicator />
+                  </Tabs.Tab>
+                ))
               ))}
-            </Tabs.List>
-          </Tabs.ListContainer>
-          {groups.map(g => {
+          </Tabs.List>
+        </Tabs.ListContainer>
+        <Tabs.Panel id={USERS}>{usersPanel}</Tabs.Panel>
+        {groups.length === 0 ? (
+          <Tabs.Panel id={NO_GROUPS}>
+            {addButton}
+            <Message error={error} />
+            <p className="text-sm text-muted">{t("groups.empty")}</p>
+          </Tabs.Panel>
+        ) : (
+          groups.map(g => {
             const members = users.filter(u => u.groupIds.includes(g.id));
             // The admin stands apart and is never offered.
             const others = users.filter(u => u.role !== "admin" && !u.groupIds.includes(g.id));
@@ -173,9 +201,9 @@ export function Groups() {
                 </TablesLoading>
               </Tabs.Panel>
             );
-          })}
-        </Tabs>
-      )}
+          })
+        )}
+      </Tabs>
     </>
   );
 }
