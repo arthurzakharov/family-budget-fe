@@ -1,12 +1,6 @@
 import { expect, test } from "bun:test";
 import type { PlannedPayment } from "@arthurzakharov/family-budget-be-client";
-import {
-  amountOn,
-  covers,
-  monthAmount,
-  periodOf,
-  sameSides,
-} from "@shared/planned";
+import { amountOn, covers, monthAmount, periodOf, sameSides } from "@shared/planned";
 
 const plan: PlannedPayment = {
   id: "p",
@@ -48,9 +42,7 @@ test("periods count from the anchor's month; the end's is the last", () => {
   expect(covers(plan, "2025-01-01")).toBe(true);
   expect(covers(plan, "2026-10-31")).toBe(true);
   expect(covers(plan, "2026-11-01")).toBe(false);
-  expect(covers({ ...plan, startDate: "2026-05-01" }, "2026-04-30")).toBe(
-    false,
-  );
+  expect(covers({ ...plan, startDate: "2026-05-01" }, "2026-04-30")).toBe(false);
 });
 
 test("a record moves its money when its sides and place are the same", () => {
@@ -70,21 +62,13 @@ test("a month counts a spread plan's part, any other plan whole only when due", 
     intervalMonths: 6 as const,
   };
   const whole = { ...swim, spreadMonthly: false };
-  expect(
-    ["2026-12", "2027-02", "2027-03", "2027-08"].map((m) =>
-      monthAmount(whole, m),
-    ),
-  ).toEqual([0, 13800, 0, 13800]);
-  expect(
-    ["2026-12", "2027-02", "2027-03"].map((m) => monthAmount(swim, m)),
-  ).toEqual([2300, 2300, 2300]);
+  expect(["2026-12", "2027-02", "2027-03", "2027-08"].map(m => monthAmount(whole, m))).toEqual([0, 13800, 0, 13800]);
+  expect(["2026-12", "2027-02", "2027-03"].map(m => monthAmount(swim, m))).toEqual([2300, 2300, 2300]);
   // Monthly: every month it covers; none after its end.
   const monthly = {
     ...whole,
     intervalMonths: 1 as const,
     endDate: "2027-01-31",
   };
-  expect(
-    ["2026-12", "2027-01", "2027-02"].map((m) => monthAmount(monthly, m)),
-  ).toEqual([13800, 13800, 0]);
+  expect(["2026-12", "2027-01", "2027-02"].map(m => monthAmount(monthly, m))).toEqual([13800, 13800, 0]);
 });

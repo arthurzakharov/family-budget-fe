@@ -1,7 +1,4 @@
-import type {
-  PlannedPayment,
-  SavingsGoal,
-} from "@arthurzakharov/family-budget-be-client";
+import type { PlannedPayment, SavingsGoal, UpcomingPayment } from "@arthurzakharov/family-budget-be-client";
 import { isSpread, monthAmount, monthlyShare } from "@shared/planned";
 import type { Entry } from "@shared/expenses";
 import { convertCents, type Convert } from "@shared/currencies";
@@ -24,31 +21,22 @@ export const daysInMonth = (month: string) => {
 };
 
 export const firstDay = (month: string) => `${month}-01`;
-export const lastDay = (month: string) =>
-  `${month}-${String(daysInMonth(month)).padStart(2, "0")}`;
+export const lastDay = (month: string) => `${month}-${String(daysInMonth(month)).padStart(2, "0")}`;
 
 // The group's savings goal for a month: the month's own, or else the latest earlier one.
 // Goals come sorted by month.
-export function goalFor(
-  goals: SavingsGoal[],
-  groupId: string,
-  month: string,
-): number {
+export function goalFor(goals: SavingsGoal[], groupId: string, month: string): number {
   let amount = 0;
   for (const goal of goals) {
-    if (goal.groupId === groupId && goal.month <= month)
-      amount = goal.amountCents;
+    if (goal.groupId === groupId && goal.month <= month) amount = goal.amountCents;
   }
   return amount;
 }
 
 // Whether the group's own goal of the month is marked as already moved to savings; a month keeping
 // an earlier goal is not.
-export const goalSaved = (
-  goals: SavingsGoal[],
-  groupId: string,
-  month: string,
-) => goals.some((g) => g.groupId === groupId && g.month === month && g.saved);
+export const goalSaved = (goals: SavingsGoal[], groupId: string, month: string) =>
+  goals.some(g => g.groupId === groupId && g.month === month && g.saved);
 
 // All in cents.
 export type MonthBudget = {
@@ -59,6 +47,9 @@ export type MonthBudget = {
   plannedTransfers: number;
   // Expenses of the month no planned payment covers
   otherSpent: number;
+  // Planned expenses and transfers of the month not paid yet: those due this month that no
+  // transaction has fulfilled, and the parts set aside for spread ones until the month is over
+  stillToPay: number;
   goal: number;
   // The goal is already moved to savings
   saved: boolean;
@@ -78,6 +69,8 @@ type MonthBudgetParams = {
   today: string;
   groupId: string;
   entries: Entry[];
+  // Planned payments not fulfilled yet (any group, any time)
+  upcoming: UpcomingPayment[];
   // All planned payments (any group)
   plans: PlannedPayment[];
   goals: SavingsGoal[];
@@ -87,12 +80,8 @@ type MonthBudgetParams = {
 
 // The month's parts of the group's spread planned payments (see `monthlyShare`): expenses and
 // transfers, in the plans' currencies.
-export function monthShares(
-  plans: PlannedPayment[],
-  groupId: string,
-  month: string,
-) {
-  return plans.flatMap((plan) => {
+export function monthShares(plans: PlannedPayment[], groupId: string, month: string) {
+  return plans.flatMap(plan => {
     if (plan.groupId !== groupId || !isSpread(plan)) return [];
     const share = monthlyShare(plan, month);
     return share ? [{ plan, ...share }] : [];
@@ -107,6 +96,7 @@ export function monthBudget({
   today,
   groupId,
   entries,
+  upcoming,
   plans,
   goals,
   convert,
@@ -114,48 +104,46 @@ export function monthBudget({
   const planned = { income: 0, expense: 0, transfer: 0 };
   for (const plan of plans) {
     if (plan.groupId !== groupId) continue;
-    const cents = convertCents(
-      convert,
-      monthAmount(plan, month),
-      plan.currency,
-    );
+    const cents = convertCents(convert, monthAmount(plan, month), plan.currency);
     if (cents !== null) planned[plan.kind] += cents;
   }
 
   let otherSpent = 0;
   for (const e of entries) {
-    if (
-      e.groupId !== groupId ||
-      monthOf(e.date) !== month ||
-      e.kind !== "expense"
-    )
-      continue;
+    if (e.groupId !== groupId || monthOf(e.date) !== month || e.kind !== "expense") continue;
     if (e.plannedPaymentId !== null) continue; // counted by its plan
     otherSpent += convertCents(convert, e.amountCents, e.currency) ?? 0;
   }
 
-  const goal = goalFor(goals, groupId, month);
-  const free =
-    planned.income - planned.expense - planned.transfer - otherSpent - goal;
   const thisMonth = monthOf(today);
+  const spread = new Set(plans.filter(isSpread).map(p => p.id));
+  let stillToPay = 0;
+  for (const u of upcoming) {
+    if (u.groupId !== groupId || monthOf(u.date) !== month || u.kind === "income") continue;
+    if (spread.has(u.plannedPaymentId)) continue; // its part counts below
+    stillToPay += convertCents(convert, u.amountCents, u.currency) ?? 0;
+  }
+  // A spread payment's part is set aside, not paid: it waits until the month's last day.
+  if (month >= thisMonth) {
+    for (const share of monthShares(plans, groupId, month)) {
+      stillToPay += convertCents(convert, share.cents, share.plan.currency) ?? 0;
+    }
+  }
+
+  const goal = goalFor(goals, groupId, month);
+  const free = planned.income - planned.expense - planned.transfer - otherSpent - goal;
   const daysLeft =
-    month < thisMonth
-      ? 0
-      : month > thisMonth
-        ? daysInMonth(month)
-        : daysInMonth(month) - Number(today.slice(8)) + 1;
+    month < thisMonth ? 0 : month > thisMonth ? daysInMonth(month) : daysInMonth(month) - Number(today.slice(8)) + 1;
   // Whole cents, rounded down so following the advice never overspends.
   const perDay = daysLeft > 0 ? Math.floor(free / daysLeft) : null;
-  const perWeek =
-    perDay === null
-      ? null
-      : Math.floor((free * Math.min(7, daysLeft)) / daysLeft);
+  const perWeek = perDay === null ? null : Math.floor((free * Math.min(7, daysLeft)) / daysLeft);
 
   return {
     plannedIncome: planned.income,
     plannedExpenses: planned.expense,
     plannedTransfers: planned.transfer,
     otherSpent,
+    stillToPay,
     goal,
     saved: goalSaved(goals, groupId, month),
     free,
