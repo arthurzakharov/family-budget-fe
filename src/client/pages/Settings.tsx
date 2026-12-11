@@ -18,7 +18,7 @@ import { notify } from "@client/utils/notify";
 import { api, errorCode, request } from "@client/api";
 import { queries } from "@client/queries";
 import { FormModal, useAppForm } from "@client/components/form";
-import { IconAction, Message, PageHeader, PanelActions, Section } from "@client/components/ui";
+import { IconAction, Message, PageHeader, PanelActions, Section, SelectField } from "@client/components/ui";
 import { getRouteApi } from "@tanstack/react-router";
 import { Users } from "@client/pages/Users";
 import { UsersAndGroups } from "@client/pages/Groups";
@@ -233,49 +233,41 @@ export function Settings() {
           <>
             <Section>
               <SettingList>
-                <SettingRow label={t("settings.language")}>
-                  <ToggleButtonGroup
-                    aria-label={t("settings.language")}
-                    selectionMode="single"
-                    disallowEmptySelection
-                    size="sm"
-                    selectedKeys={[language]}
-                    onSelectionChange={keys => {
-                      const [l] = keys;
-                      if (l !== undefined) setLanguage(String(l) as Language);
-                    }}
-                  >
-                    {(Object.keys(languages) as Language[]).map((l, i) => (
-                      <ToggleButton key={l} id={l}>
-                        {i > 0 && <ToggleButtonGroup.Separator />}
-                        {languageNames[l]}
-                      </ToggleButton>
-                    ))}
-                  </ToggleButtonGroup>
-                </SettingRow>
-                <SettingRow label={t("settings.theme")}>
+                <PreferenceRow label={t("settings.language")}>
+                  <div className={PREFERENCE_WIDTH}>
+                    <SelectField
+                      label={t("settings.language")}
+                      hideLabel
+                      value={language}
+                      onChange={l => l && setLanguage(l as Language)}
+                      options={(Object.keys(languages) as Language[]).map(l => ({ id: l, label: languageNames[l] }))}
+                    />
+                  </div>
+                </PreferenceRow>
+                <PreferenceRow label={t("settings.theme")}>
                   <ToggleButtonGroup
                     aria-label={t("settings.theme")}
                     selectionMode="single"
                     disallowEmptySelection
                     size="sm"
+                    className={PREFERENCE_WIDTH}
                     selectedKeys={[theme]}
                     onSelectionChange={keys => {
                       const [picked] = keys;
                       if (picked !== undefined) setTheme(String(picked) as Theme);
                     }}
                   >
-                    <ToggleButton id="light">
+                    <ToggleButton id="light" className="flex-1">
                       <Sun className="size-4" />
                       {t("theme.light")}
                     </ToggleButton>
-                    <ToggleButton id="dark">
+                    <ToggleButton id="dark" className="flex-1">
                       <ToggleButtonGroup.Separator />
                       <Moon className="size-4" />
                       {t("theme.dark")}
                     </ToggleButton>
                   </ToggleButtonGroup>
-                </SettingRow>
+                </PreferenceRow>
               </SettingList>
             </Section>
           </>
@@ -530,6 +522,19 @@ function SettingsSection({ id, title, children }: { id: SettingsSectionId; title
 // Rows separated by thin lines
 function SettingList({ children }: { children: ReactNode }) {
   return <div className="flex flex-col divide-y divide-separator">{children}</div>;
+}
+
+// How wide what sets a preference is, the same for all, so they line up in a column.
+const PREFERENCE_WIDTH = "w-56";
+
+// A preference: its name on the left, what sets it on the right.
+function PreferenceRow({ label, children }: { label: ReactNode; children: ReactNode }) {
+  return (
+    <div className="flex min-h-14 items-center justify-between gap-4 py-3 first:pt-0 last:pb-0">
+      <span className="font-medium">{label}</span>
+      {children}
+    </div>
+  );
 }
 
 // One thing that can be seen or changed: its name above its value, and an action on the right.

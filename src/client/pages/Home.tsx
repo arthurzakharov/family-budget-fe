@@ -14,7 +14,7 @@ import { useMoney } from "@client/context/currency";
 import { AccountWithIcon } from "@client/components/AccountIcon";
 import { useFundTotals } from "@client/components/etf/Split";
 import { MultiSelectField, PageHeader } from "@client/components/ui";
-import { WEALTH_PARTS } from "@client/pages/WealthSettings";
+import { useWealth, WEALTH_PARTS } from "@client/context/wealth";
 import { visibleGroups } from "@client/utils/access";
 import { formatCents } from "@client/utils/format";
 import { convertCents } from "@shared/currencies";
@@ -169,34 +169,6 @@ function Lines({ isLoading, children }: { isLoading: boolean; children: ReactNod
   return <div className="flex flex-col divide-y divide-separator">{children}</div>;
 }
 
-// Each part of a group's wealth now, in cents of the default currency; null while a currency has
-// no exchange rate. Money in the accounts belongs to the whole household, so every group counts
-// all of it.
-function useWealth() {
-  const { convert } = useMoney();
-  const expenses = useExpenses();
-  const deposit = useDeposit();
-  const etf = useEtf();
-  const crypto = useCrypto();
-  const everyday = expenses.accounts.filter(a => a.purposes.includes("current"));
-  const sum = (amounts: (number | null)[]) =>
-    amounts.some(a => a === null) ? null : amounts.reduce<number>((total, a) => total + (a ?? 0), 0);
-  return {
-    isLoading: expenses.isLoading || deposit.isLoading || etf.isLoading || crypto.isLoading,
-    partsOf: (groupId: string): Record<WealthPart, number | null> => {
-      const etfShown = etf.transactions.filter(tx => tx.groupId === groupId);
-      const coins = crypto.transactions.filter(tx => tx.groupId === groupId);
-      return {
-        moneyFlow: sum(everyday.map(a => convertCents(convert, a.balanceCents, a.currency))),
-        deposit: convertCents(convert, forGroups(deposit.interest, [groupId]).balance, deposit.currency),
-        etf: convertCents(convert, etfShown.reduce((total, tx) => total + signedAmount(tx), 0), etfShown[0]?.currency ?? deposit.currency),
-        // Crypto's worth is in whole units of the default currency.
-        crypto: Math.round(summarizeCrypto(coins, crypto.prices, convert, [groupId]).value * 100),
-      };
-    },
-  };
-}
-
 // A group's total wealth: the parts the admin picked, or those the user picks here (only for now).
 function Summary({ groupId }: { groupId: string }) {
   const { t } = useI18n();
@@ -205,7 +177,7 @@ function Summary({ groupId }: { groupId: string }) {
   const [picked, setPicked] = useState<WealthPart[] | null>(null);
   const included = picked ?? settings.data?.parts ?? WEALTH_PARTS;
   const { isLoading, partsOf } = useWealth();
-  const parts = partsOf(groupId);
+  const parts = partsOf([groupId]);
   const total = included.reduce<number | null>((sum, p) => (sum === null || parts[p] === null ? null : sum + parts[p]), 0);
   return (
     <div className="flex flex-col gap-4" onClick={e => e.stopPropagation()}>

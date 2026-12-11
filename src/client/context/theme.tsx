@@ -1,5 +1,11 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { flushSync } from "react-dom";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 
 export const themes = ["light", "dark"] as const;
 
@@ -13,6 +19,9 @@ type ThemeContextValue = {
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 const STORAGE_KEY = "theme";
+
+// How long switching the theme takes: every colour eases from the old look to the new one.
+const SWITCH_MS = 500;
 
 function initialTheme(): Theme {
   try {
@@ -41,20 +50,25 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     } catch {}
   }, [theme]);
 
-  // Switching crossfades the whole page from the old colours to the new ones (the duration is in
-  // index.css). Browsers without view transitions, and people who asked for less motion, get
-  // the switch at once.
+  // Switching eases every colour (backgrounds, text, borders, icons) to the new theme's: while
+  // `theme-switching` is on <html>, index.css gives them all a transition of `--theme-switch`.
+  // People who asked for less motion get the switch at once.
+  const switching = useRef<ReturnType<typeof setTimeout>>(undefined);
   const setTheme = (next: Theme) => {
-    const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (next === theme || reduceMotion || !document.startViewTransition) {
-      setThemeState(next);
-      return;
+    if (next === theme) return;
+    const root = document.documentElement;
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      clearTimeout(switching.current);
+      root.style.setProperty("--theme-switch", `${SWITCH_MS}ms`);
+      root.classList.add("theme-switching");
+      switching.current = setTimeout(
+        () => root.classList.remove("theme-switching"),
+        SWITCH_MS,
+      );
     }
-    document.startViewTransition(() => {
-      // The new look must be in place when the callback returns, so apply it right away.
-      applyTheme(next);
-      flushSync(() => setThemeState(next));
-    });
+    // Right away, in the same frame as the class, so the colours change under the transition.
+    applyTheme(next);
+    setThemeState(next);
   };
 
   return <ThemeContext value={{ theme, setTheme }}>{children}</ThemeContext>;

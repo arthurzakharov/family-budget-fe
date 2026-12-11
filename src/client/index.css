@@ -11,9 +11,14 @@ body {
   min-height: 100%;
 }
 
-/* Switching the theme crossfades the whole page (see context/theme.tsx). */
-::view-transition-old(root),
-::view-transition-new(root) {
-  animation-duration: 700ms;
-  animation-timing-function: ease-in-out;
+/* Switching the theme eases every colour to the new one (see context/theme.tsx, which sets the
+   class and the duration for the length of the switch). */
+html.theme-switching,
+html.theme-switching *,
+html.theme-switching *::before,
+html.theme-switching *::after {
+  transition-property: background-color, border-color, color, fill, stroke, outline-color, text-decoration-color, box-shadow !important;
+  transition-duration: var(--theme-switch) !important;
+  transition-timing-function: ease-in-out !important;
+  transition-delay: 0s !important;
 }
