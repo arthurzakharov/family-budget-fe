@@ -151,7 +151,7 @@ export function Planned() {
             <div className="flex flex-col items-start gap-0.5">
               <span className="font-medium">{name(p)}</span>
               {!p.active && (
-                <Chip size="sm" variant="soft">
+                <Chip size="sm" variant="soft" className="whitespace-nowrap">
                   {p.endDate !== null && periodOf(p, p.endDate) < periodOf(p, today)
                     ? t("planned.ended")
                     : t("planned.notStarted")}

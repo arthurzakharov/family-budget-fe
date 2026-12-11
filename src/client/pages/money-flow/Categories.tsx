@@ -85,9 +85,9 @@ export function Categories() {
       header: t("expenses.categoryType"),
       enableSorting: true,
       sortFn: "text",
-      meta: { headerClassName: "w-32" },
+      meta: { headerClassName: "w-32 whitespace-nowrap" },
       cell: ({ row: { original: c }, getValue }) => (
-        <Chip size="sm" color={c.names === null ? "accent" : "warning"} variant="soft">
+        <Chip size="sm" color={c.names === null ? "accent" : "warning"} variant="soft" className="whitespace-nowrap">
           {getValue()}
         </Chip>
       ),
