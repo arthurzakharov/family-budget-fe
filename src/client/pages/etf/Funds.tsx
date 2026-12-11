@@ -18,7 +18,7 @@ import type { Etf } from "@arthurzakharov/family-budget-be-client";
 
 const column = recordColumns<Etf>();
 
-// Admin only, in the settings: the funds the family saves in, by ISIN and name, with their last
+// Admin only, a tab of the settings' lists: the funds the family saves in, by ISIN and name, with their last
 // fetched price. Money put into ETFs is split among them on the Manage records tab. A fund some
 // split names cannot be deleted.
 export function Funds() {
@@ -108,11 +108,12 @@ export function Funds() {
   return (
     <>
       <PanelActions>
+        <PricesUpdater update={updatePrices} pricesFetchedAt={pricesFetchedAt} />
+        {/* Add stays at the right edge, as on the other settings tabs. */}
         <Button onPress={() => open(null)}>
           <Plus className="size-4" />
           {t("common.add")}
         </Button>
-        <PricesUpdater update={updatePrices} pricesFetchedAt={pricesFetchedAt} />
       </PanelActions>
       <Section>
         <Message error={errorCode(remove.error ?? funds.error)} />

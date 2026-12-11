@@ -23,10 +23,10 @@ import { canOpenGroupTab } from "@client/utils/access";
 import { queries, queryClient } from "@client/queries";
 import { canEdit } from "@shared/roles";
 import {
-  MONEY_FLOW_SETUP_TABS,
+  LIST_TABS,
   Settings,
   SETTINGS_SECTIONS,
-  type MoneyFlowSetupTab,
+  type ListTab,
   type SettingsSectionId,
 } from "@client/pages/Settings";
 import { Login } from "@client/pages/login/Login";
@@ -170,9 +170,9 @@ const moneyFlowTransfersRoute = createRoute({
 const settingsRoute = createRoute({
   getParentRoute: () => protectedRoute,
   path: "/settings",
-  validateSearch: (search: Record<string, unknown>): { section?: SettingsSectionId; tab?: MoneyFlowSetupTab } => {
+  validateSearch: (search: Record<string, unknown>): { section?: SettingsSectionId; tab?: ListTab } => {
     const section = SETTINGS_SECTIONS.find(s => s === search.section);
-    const tab = MONEY_FLOW_SETUP_TABS.find(t => t === search.tab);
+    const tab = LIST_TABS.find(t => t === search.tab);
     return { ...(section && { section }), ...(tab && { tab }) };
   },
   component: Settings,

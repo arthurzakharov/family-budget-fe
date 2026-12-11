@@ -51,17 +51,15 @@ export const SETTINGS_SECTIONS = [
   "preferences",
   "users",
   "groups",
-  "moneyFlow",
-  "etfFunds",
-  "cryptoCoins",
+  "lists",
   "wealth",
   "deleteRecords",
 ] as const;
 export type SettingsSectionId = (typeof SETTINGS_SECTIONS)[number];
 
-// The money flow lists the admin keeps (accounts, categories, places, currencies, planned payments), as tabs of one section; `&tab=places` picks one.
-export const MONEY_FLOW_SETUP_TABS = ["accounts", "categories", "places", "currencies", "planned"] as const;
-export type MoneyFlowSetupTab = (typeof MONEY_FLOW_SETUP_TABS)[number];
+// The lists the admin keeps (accounts, categories, places, currencies, crypto coins, ETF funds, planned payments), as tabs of one section; `&tab=places` picks one.
+export const LIST_TABS = ["accounts", "categories", "places", "currencies", "coins", "etfFunds", "planned"] as const;
+export type ListTab = (typeof LIST_TABS)[number];
 
 const route = getRouteApi("/protected/settings");
 
@@ -277,14 +275,8 @@ export function Settings() {
             <SettingsSection id="groups" title={t("nav.groups")}>
               <Groups />
             </SettingsSection>
-            <SettingsSection id="moneyFlow" title={t("settings.moneyFlowSetup")}>
-              <MoneyFlowSetup />
-            </SettingsSection>
-            <SettingsSection id="etfFunds" title={t("settings.etfFunds")}>
-              <Funds />
-            </SettingsSection>
-            <SettingsSection id="cryptoCoins" title={t("settings.cryptoCoins")}>
-              <Coins />
+            <SettingsSection id="lists" title={t("settings.lists")}>
+              <Lists />
             </SettingsSection>
             <SettingsSection id="wealth" title={t("settings.wealth")}>
               <WealthSettings />
@@ -338,31 +330,35 @@ export function Settings() {
   );
 }
 
-// Accounts, categories, places and currencies, one tab each. A link can pick the tab.
-function MoneyFlowSetup() {
+// Accounts, categories, places, currencies, crypto coins, ETF funds and planned payments, one tab each. A link can pick the tab.
+function Lists() {
   const { t } = useI18n();
   const { tab = "accounts" } = route.useSearch();
-  const [selected, setSelected] = useState<MoneyFlowSetupTab>(tab);
+  const [selected, setSelected] = useState<ListTab>(tab);
   useEffect(() => setSelected(tab), [tab]);
-  const labels: Record<MoneyFlowSetupTab, TranslationKey> = {
+  const labels: Record<ListTab, TranslationKey> = {
     accounts: "accounts.tab",
     categories: "expenses.categories",
     places: "places.tab",
     currencies: "currency.tab",
+    coins: "settings.cryptoCoins",
+    etfFunds: "settings.etfFunds",
     planned: "planned.tab",
   };
-  const panels: Record<MoneyFlowSetupTab, ReactNode> = {
+  const panels: Record<ListTab, ReactNode> = {
     accounts: <Accounts />,
     categories: <Categories />,
     places: <Places />,
     currencies: <Currencies />,
+    coins: <Coins />,
+    etfFunds: <Funds />,
     planned: <Planned />,
   };
   return (
-    <Tabs selectedKey={selected} onSelectionChange={key => setSelected(key as MoneyFlowSetupTab)}>
+    <Tabs selectedKey={selected} onSelectionChange={key => setSelected(key as ListTab)}>
       <Tabs.ListContainer className="mb-6">
-        <Tabs.List aria-label={t("settings.moneyFlowSetup")}>
-          {MONEY_FLOW_SETUP_TABS.map(id => (
+        <Tabs.List aria-label={t("settings.lists")}>
+          {LIST_TABS.map(id => (
             <Tabs.Tab key={id} id={id} className="whitespace-nowrap">
               {t(labels[id])}
               <Tabs.Indicator />
@@ -370,7 +366,7 @@ function MoneyFlowSetup() {
           ))}
         </Tabs.List>
       </Tabs.ListContainer>
-      {MONEY_FLOW_SETUP_TABS.map(id => (
+      {LIST_TABS.map(id => (
         <Tabs.Panel key={id} id={id}>
           {panels[id]}
         </Tabs.Panel>

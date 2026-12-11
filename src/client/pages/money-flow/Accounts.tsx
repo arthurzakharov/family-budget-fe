@@ -153,7 +153,7 @@ export function Accounts() {
         <SetupNeeded
           isAdmin
           text={t("setup.needCurrency")}
-          action={{ label: t("setup.toCurrencies"), onPress: () => navigate({ to: "/settings", search: { section: "moneyFlow", tab: "currencies" } }) }}
+          action={{ label: t("setup.toCurrencies"), onPress: () => navigate({ to: "/settings", search: { section: "lists", tab: "currencies" } }) }}
         />
       )}
       <Message error={errorCode(remove.error ?? accounts.error)} />

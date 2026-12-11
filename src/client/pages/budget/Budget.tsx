@@ -126,7 +126,6 @@ export function Budget() {
               tone={budget.free < 0 ? "danger" : "accent"}
             />
           </StatGrid>
-          <p className="-mt-3 mb-6 text-sm text-muted">{t("budget.freeHint")}</p>
 
           <TitledSection title={t("budget.free")}>
             <p className="mb-4 text-sm text-muted">

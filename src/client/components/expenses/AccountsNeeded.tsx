@@ -19,7 +19,7 @@ export function useAccountsNeeded(): { missing: boolean; notice: ReactNode } {
       <SetupNeeded
         isAdmin={user.role === "admin"}
         text={t("setup.needAccounts")}
-        action={{ label: t("setup.toAccounts"), onPress: () => navigate({ to: "/settings", search: { section: "moneyFlow", tab: "accounts" } }) }}
+        action={{ label: t("setup.toAccounts"), onPress: () => navigate({ to: "/settings", search: { section: "lists", tab: "accounts" } }) }}
       />
     ),
   };

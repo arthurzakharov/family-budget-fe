@@ -1,13 +1,11 @@
-import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Button } from "@heroui/react";
-import { Gear } from "@gravity-ui/icons";
+import { Alert, Chip, Spinner, Switch } from "@heroui/react";
 import { api, errorCode, request } from "@client/api";
-import { none, queries, useReplaceMutation } from "@client/queries";
+import { queries, useReplaceMutation } from "@client/queries";
 import { useI18n } from "@client/context/i18n";
+import { usePendingIds } from "@client/utils/pending";
 import { notify } from "@client/utils/notify";
-import { FormModal, useAppForm } from "@client/components/form";
-import { CheckboxField, PanelActions, Section } from "@client/components/ui";
+import { Message, Section } from "@client/components/ui";
 import { RecordTable, recordColumns } from "@client/components/RecordTable";
 import { COINS } from "@shared/crypto";
 import type { CoinSymbol } from "@arthurzakharov/family-budget-be-client";
@@ -16,151 +14,93 @@ type Coin = (typeof COINS)[number];
 
 const column = recordColumns<Coin>();
 
-// Admin only, in the settings: which coins can be picked for new records. Existing records keep
-// their coin. The list shows the coins that are on; they are switched on and off in a dialog.
+// Admin only, a tab of the settings' lists: which coins can be picked for new records, each
+// turned on and off in place, like currencies. A coin some record is of is marked in use; it can
+// still be turned off, and its records keep their coin.
 export function Coins() {
   const { t } = useI18n();
-  const { data: enabled } = useQuery(queries.cryptoCoins);
-  const [choosing, setChoosing] = useState(false);
-
-  // In the order of the full list, like everywhere coins are offered.
-  const shown = useMemo(() => COINS.filter(c => enabled?.includes(c.symbol)), [enabled]);
-
-  const columns = useMemo(
-    () => [
-      column.accessor("symbol", {
-        header: t("crypto.coin"),
-        enableSorting: true,
-        sortFn: "text",
-        meta: { isRowHeader: true, className: "font-medium" },
-      }),
-      column.accessor("name", { header: t("crypto.name"), enableSorting: true, sortFn: "text" }),
-    ],
-    [t],
-  );
-
-  return (
-    <>
-      <PanelActions>
-        {/* The dialog starts from the saved coins, so it can only open once they are loaded. */}
-        <Button onPress={() => setChoosing(true)} isDisabled={!enabled}>
-          <Gear className="size-4" />
-          {t("crypto.chooseCoins")}
-        </Button>
-      </PanelActions>
-
-      <ChooseCoinsModal
-        isOpen={choosing}
-        onOpenChange={setChoosing}
-        enabled={enabled ?? none}
-        onSaved={() => {
-          setChoosing(false);
-          notify.updated(t("crypto.coinsSaved"));
-        }}
-      />
-
-      <Section>
-        <RecordTable
-          label={t("crypto.coins")}
-          emptyText={t("crypto.noCoins")}
-          data={shown}
-          columns={columns}
-          getRowId={c => c.symbol}
-          paged={false}
-        />
-      </Section>
-    </>
-  );
-}
-
-// The "Choose coins" dialog: a checkbox per coin. Closes once the choice is saved; a failure is
-// shown inside it, so the ticked boxes are not lost.
-function ChooseCoinsModal({
-  isOpen,
-  onOpenChange,
-  enabled,
-  onSaved,
-}: {
-  isOpen: boolean;
-  onOpenChange: (isOpen: boolean) => void;
-  // The coins that are on now
-  enabled: CoinSymbol[];
-  onSaved: () => void;
-}) {
-  const { t } = useI18n();
-  return (
-    <FormModal
-      isOpen={isOpen}
-      onOpenChange={onOpenChange}
-      title={t("crypto.chooseCoins")}
-      description={t("crypto.coinsHint")}
-      icon={<Gear className="size-5" />}
-      size="md"
-    >
-      <ChooseCoinsForm enabled={enabled} onSaved={onSaved} />
-    </FormModal>
-  );
-}
-
-// Starts from the saved coins each time the dialog opens.
-function ChooseCoinsForm({ enabled, onSaved }: { enabled: CoinSymbol[]; onSaved: () => void }) {
-  const { t } = useI18n();
+  const coins = useQuery(queries.cryptoCoins);
+  const on = coins.data ?? [];
+  // Whether a coin is in use changes with every record, so it is fetched afresh here.
+  const inUse = useQuery({ ...queries.cryptoCoinsInUse, refetchOnMount: "always" }).data ?? [];
   // The server answers with the new list of coins.
-  const save = useReplaceMutation(queries.cryptoCoins, (coins: CoinSymbol[]) =>
-    request(api.crypto.coins.$put({ json: { enabled: coins } })),
+  const save = useReplaceMutation(queries.cryptoCoins, (enabled: CoinSymbol[]) =>
+    request(api.crypto.coins.$put({ json: { enabled } })),
   );
-  const form = useAppForm({
-    defaultValues: { enabled },
-    onSubmit: async ({ value }) => {
-      // Kept in the order of the list rather than the order they were ticked.
-      const coins = COINS.map(c => c.symbol).filter(c => value.enabled.includes(c));
-      try {
-        await save.mutateAsync(coins);
-      } catch {
-        return; // shown from save.error
-      }
-      onSaved();
-    },
-  });
+  const switching = usePendingIds<boolean>();
+
+  const toggle = (symbol: CoinSymbol, turnOn: boolean) => {
+    // Kept in the order of the full list, like everywhere coins are offered.
+    const enabled = COINS.map(c => c.symbol).filter(s => (s === symbol ? turnOn : on.includes(s)));
+    return switching.track(symbol, () => save.mutateAsync(enabled), turnOn).then(
+      () => notify.updated(t(turnOn ? "crypto.turnedOn" : "crypto.turnedOff"), symbol),
+      () => {}, // shown from save.error
+    );
+  };
+
+  const columns = [
+    column.accessor("symbol", {
+      header: t("crypto.coin"),
+      meta: { isRowHeader: true, className: "font-medium" },
+    }),
+    column.accessor("name", { header: t("crypto.name") }),
+    column.display({
+      id: "status",
+      header: t("currency.status"),
+      cell: ({
+        row: {
+          original: { symbol },
+        },
+      }) =>
+        (on.includes(symbol) || inUse.includes(symbol)) && (
+          <Chip size="sm" color={inUse.includes(symbol) ? "success" : "default"} variant="soft">
+            {t(inUse.includes(symbol) ? "common.inUse" : "common.notInUse")}
+          </Chip>
+        ),
+    }),
+    column.display({
+      id: "on",
+      header: t("currency.on"),
+      meta: { headerClassName: "w-64" },
+      cell: ({
+        row: {
+          original: { symbol },
+        },
+      }) => {
+        const busy = switching.isPending(symbol);
+        return (
+          <div className="flex items-center gap-2">
+            <Switch
+              aria-label={symbol}
+              isSelected={busy ? switching.pendingValue(symbol) : on.includes(symbol)}
+              isDisabled={busy || coins.isPending}
+              onChange={turnOn => toggle(symbol, turnOn)}
+            >
+              <Switch.Content>
+                <Switch.Control>
+                  <Switch.Thumb />
+                </Switch.Control>
+              </Switch.Content>
+            </Switch>
+            {busy && <Spinner size="sm" aria-label={t("common.loading")} />}
+          </div>
+        );
+      },
+    }),
+  ];
 
   return (
-    <form.AppForm>
-      <form.ModalForm error={errorCode(save.error)} submitLabel={t("common.saveChanges")} requireChange>
-        <form.Field name="enabled">
-          {field => (
-            <RecordTable
-              label={t("crypto.coins")}
-              data={COINS}
-              columns={[
-                column.display({
-                  id: "available",
-                  header: t("crypto.available"),
-                  meta: { headerClassName: "w-24" },
-                  cell: ({ row: { original: c } }) => (
-                    <CheckboxField
-                      label=""
-                      aria-label={c.name}
-                      isSelected={field.state.value.includes(c.symbol)}
-                      onChange={on =>
-                        field.handleChange(
-                          on ? [...field.state.value, c.symbol] : field.state.value.filter(s => s !== c.symbol),
-                        )
-                      }
-                    />
-                  ),
-                }),
-                column.accessor("symbol", {
-                  header: t("crypto.coin"),
-                  meta: { isRowHeader: true, className: "font-medium" },
-                }),
-                column.accessor("name", { header: t("crypto.name") }),
-              ]}
-              getRowId={c => c.symbol}
-              paged={false}
-            />
-          )}
-        </form.Field>
-      </form.ModalForm>
-    </form.AppForm>
+    <Section>
+      {coins.data && on.length === 0 && (
+        <Alert status="warning" className="mb-4">
+          <Alert.Indicator />
+          <Alert.Content>
+            <Alert.Description>{t("crypto.noneOn")}</Alert.Description>
+          </Alert.Content>
+        </Alert>
+      )}
+      <Message error={errorCode(save.error ?? coins.error)} />
+      <RecordTable label={t("crypto.coins")} data={COINS} columns={columns} getRowId={c => c.symbol} paged={false} />
+    </Section>
   );
 }

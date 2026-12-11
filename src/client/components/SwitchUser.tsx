@@ -2,7 +2,6 @@ import { useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button, Input, Popover, Spinner } from "@heroui/react";
 import { ArrowRightArrowLeft, Check } from "@gravity-ui/icons";
-import { useNavigate } from "@tanstack/react-router";
 import { api, errorCode } from "@client/api";
 import { none, queries } from "@client/queries";
 import { useI18n } from "@client/context/i18n";
@@ -22,7 +21,6 @@ export function SwitchUser() {
   const { status } = useAuth();
   const me = useCurrentUser();
   const free = status.stage === "user" && status.adminVerified;
-  const navigate = useNavigate();
   const [isOpen, setOpen] = useState(false);
   // The user whose password is being asked for; null while none is.
   const [picked, setPicked] = useState<string | null>(null);
@@ -53,9 +51,9 @@ export function SwitchUser() {
       return; // shown under the password field
     }
     onOpenChange(false);
+    // The user stays on the settings screen; the new user's data loads afresh, as the cache
+    // of the previous one is dropped when the logged-in user changes.
     notify.updated(t("settings.switchedTo"), m.name);
-    // The new user's data loads afresh, from the home page.
-    void navigate({ to: "/" });
   };
 
   const pick = (m: Member) => {
