@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api, request } from "@client/api";
 import { queries, useReplaceMutation } from "@client/queries";
@@ -15,16 +15,24 @@ export function useMoney() {
   const rates = useQuery(queries.exchangeRates);
   const current = settings.data ?? noCurrencies;
   const base = current.default;
+  // Kept while the currency and rates stay the same, so charts built from them are not rebuilt.
+  const convert = useMemo(() => converter(base, rates.data?.rates ?? {}), [base, rates.data]);
+  const formatters = useMemo(
+    () => ({
+      formatBase: (amount: number) => formatAmount(amount, base ?? "EUR"),
+      formatBaseCents: (cents: number) => formatAmount(cents / 100, base ?? "EUR"),
+    }),
+    [base],
+  );
   return {
     isLoading: settings.isPending,
     settings: current,
     // The default currency; null while the admin has turned none on
     base,
     rates: rates.data,
-    convert: converter(base, rates.data?.rates ?? {}),
+    convert,
     // An amount in the default currency (cents: see formatBaseCents)
-    formatBase: (amount: number) => formatAmount(amount, base ?? "EUR"),
-    formatBaseCents: (cents: number) => formatAmount(cents / 100, base ?? "EUR"),
+    ...formatters,
   };
 }
 

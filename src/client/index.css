@@ -22,3 +22,13 @@ html.theme-switching *::after {
   transition-timing-function: ease-in-out !important;
   transition-delay: 0s !important;
 }
+
+/* Charts (components/charts.tsx): text in the page's colour, the tooltip drawn like a popover. */
+.app-chart {
+  color: var(--foreground);
+  --ts-chart-tooltip-background: var(--overlay);
+  --ts-chart-tooltip-color: var(--overlay-foreground);
+  --ts-chart-tooltip-border: 1px solid var(--border);
+  --ts-chart-tooltip-border-radius: 0.75rem;
+  --ts-chart-tooltip-shadow: var(--overlay-shadow);
+}

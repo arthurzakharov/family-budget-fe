@@ -1,5 +1,7 @@
+import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { TitledSection } from "@client/components/PeriodFilter";
+import { OverviewSection, OverviewSections } from "@client/components/OverviewSections";
+import { Statistics } from "@client/components/expenses/Statistics";
 import { Receipt } from "@gravity-ui/icons";
 import { queries } from "@client/queries";
 import { useI18n } from "@client/context/i18n";
@@ -7,7 +9,7 @@ import { NoRecords } from "@client/components/NoRecords";
 import { useExpenses } from "@client/context/expenses";
 import { GroupTotalsTable } from "@client/components/expenses/GroupTotalsTable";
 import { EntryRecords, FilterTitle, useEntryFilter } from "@client/components/expenses/EntryRecords";
-import {CurrencyNote, Stat, StatGrid } from "@client/components/ui";
+import { CurrencyNote, Stat, StatGrid } from "@client/components/ui";
 import { summarizeEntries } from "@shared/expenses";
 import { convertCents } from "@shared/currencies";
 import { ALL } from "@client/components/PeriodFilter";
@@ -20,7 +22,10 @@ export function Overview({ groupIds }: { groupIds: string[] }) {
   const { t } = useI18n();
   const { groups, categories, entries, accounts, isLoading } = useExpenses();
   const { base, convert, formatBaseCents } = useMoney();
-  const shown = entries.filter(e => groupIds.includes(e.groupId));
+  // The pages pass a new list on every render; its content is what counts.
+  const groupKey = groupIds.join(",");
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const shown = useMemo(() => entries.filter(e => groupIds.includes(e.groupId)), [entries, groupKey]);
   const filter = useEntryFilter(shown);
   // Balances change with every record, so the accounts are fetched afresh here.
   useQuery({ ...queries.accounts, refetchOnMount: "always" });
@@ -45,11 +50,6 @@ export function Overview({ groupIds }: { groupIds: string[] }) {
     filter.period.isAllTime && filter.account === ALL && !converted.includes(null)
       ? converted.reduce<number>((sum, c) => sum + (c ?? 0), 0)
       : null;
-  const perGroup = groupIds.length > 1 && (
-    <TitledSection title={t("perGroup.title")}>
-      <GroupTotalsTable summary={summary} groupIds={groupIds} groups={groups} />
-    </TitledSection>
-  );
 
   return (
     <>
@@ -75,9 +75,22 @@ export function Overview({ groupIds }: { groupIds: string[] }) {
         )}
       </StatGrid>
 
-      {perGroup}
+      <OverviewSections defaultOpen="stats">
+        <OverviewSection id="stats" title={t("stats.title")} bare>
+          <Statistics records={filter.records} summary={summary} />
+        </OverviewSection>
 
-      <EntryRecords entries={shown} filter={filter} />
+        {groupIds.length > 1 && (
+          <OverviewSection id="perGroup" title={t("perGroup.title")}>
+            <GroupTotalsTable summary={summary} groupIds={groupIds} groups={groups} />
+          </OverviewSection>
+        )}
+
+        {/* The records card brings its own card and filters. */}
+        <OverviewSection id="records" title={t("transactions.title")} bare>
+          <EntryRecords entries={shown} filter={filter} />
+        </OverviewSection>
+      </OverviewSections>
     </>
   );
 }

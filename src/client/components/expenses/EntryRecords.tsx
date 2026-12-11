@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useI18n } from "@client/context/i18n";
 import { useAccountLabel, useCategoryName, useExpenses, usePlaceName } from "@client/context/expenses";
 import { Section } from "@client/components/ui";
@@ -20,12 +20,17 @@ export function useEntryFilter(entries: Entry[]) {
   const [account, setAccount] = useState(ALL);
   const [category, setCategory] = useState(ALL);
   const [place, setPlace] = useState(ALL);
-  const matching = entries.filter(
-    e =>
-      (account === ALL || entryAccount(e).accountId === account) &&
-      (category === ALL || (e.categoryId ?? NONE) === category) &&
-      (place === ALL || (e.placeId ?? NONE) === place),
-  );
+  const { from, to } = period.range;
+  // Kept while the records and filters stay the same, so the charts built from it are not redone.
+  const records = useMemo(() => {
+    const matching = entries.filter(
+      e =>
+        (account === ALL || entryAccount(e).accountId === account) &&
+        (category === ALL || (e.categoryId ?? NONE) === category) &&
+        (place === ALL || (e.placeId ?? NONE) === place),
+    );
+    return periodRecords(matching, dayRange(from, to));
+  }, [entries, account, category, place, from, to]);
   return {
     period,
     account,
@@ -42,7 +47,7 @@ export function useEntryFilter(entries: Entry[]) {
       setCategory(ALL);
       setPlace(ALL);
     },
-    records: periodRecords(matching, dayRange(period.range.from, period.range.to)),
+    records,
   };
 }
 

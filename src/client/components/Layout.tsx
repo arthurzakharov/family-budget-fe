@@ -36,7 +36,7 @@ export function Layout() {
   return (
     <div className="min-h-screen">
       <header className="sticky top-0 z-40 border-b border-separator bg-background/80 backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl items-center gap-4 px-4 py-3">
+        <div className="mx-auto flex max-w-[78rem] items-center gap-4 px-4 py-3">
           <Link to="/" className="flex shrink-0 items-center" aria-label={t("auth.welcome")}>
             <img src={theme === "dark" ? logoDark : logoLight} alt="" className="size-14" />
           </Link>
@@ -71,7 +71,7 @@ export function Layout() {
         </div>
       </header>
 
-      <main className="mx-auto min-w-0 max-w-6xl px-4 py-6 sm:py-8">
+      <main className="mx-auto min-w-0 max-w-[78rem] px-4 py-6 sm:py-8">
         <RatesUpdater />
         <Outlet />
       </main>

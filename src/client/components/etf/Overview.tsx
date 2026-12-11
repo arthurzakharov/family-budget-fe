@@ -1,5 +1,7 @@
+import { useMemo } from "react";
 import { ChartAreaStacked } from "@gravity-ui/icons";
-import { TitledSection } from "@client/components/PeriodFilter";
+import { OverviewSection, OverviewSections } from "@client/components/OverviewSections";
+import { Statistics } from "@client/components/etf/Statistics";
 import { useI18n } from "@client/context/i18n";
 import { useEtf } from "@client/context/etf";
 import { NoRecords } from "@client/components/NoRecords";
@@ -21,7 +23,10 @@ export function Overview({ groupIds }: { groupIds: string[] }) {
   const { t } = useI18n();
   const { groups, members, accounts, transactions, allocations, isLoading, formatEtf } = useEtf();
   const details = useSplitDetails();
-  const shown = transactions.filter(tx => groupIds.includes(tx.groupId));
+  // The pages pass a new list on every render; its content is what counts.
+  const groupKey = groupIds.join(",");
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const shown = useMemo(() => transactions.filter(tx => groupIds.includes(tx.groupId)), [transactions, groupKey]);
 
   if (!isLoading && shown.length === 0) {
     return <NoRecords icon={ChartAreaStacked} title="empty.etf" manage="/etf/manage" />;
@@ -46,51 +51,57 @@ export function Overview({ groupIds }: { groupIds: string[] }) {
         <Stat label={t("etf.transfers")} value={shown.length} />
       </StatGrid>
 
-      {holders.size > 1 && (
-        <TitledSection title={t("etf.byAccount")}>
-          <SummaryTable
-            label={t("etf.byAccount")}
-            nameHeader={t("savings.account")}
+      <OverviewSections defaultOpen="stats">
+        <OverviewSection id="stats" title={t("stats.title")} bare>
+          <Statistics transactions={shown} />
+        </OverviewSection>
+
+        {holders.size > 1 && (
+          <OverviewSection id="byAccount" title={t("etf.byAccount")}>
+            <SummaryTable
+              label={t("etf.byAccount")}
+              nameHeader={t("savings.account")}
+              transactions={shown}
+              keyOf={byAccount}
+              nameOf={accountName}
+              iconOf={accountIcon}
+              format={formatEtf}
+            />
+          </OverviewSection>
+        )}
+
+        {/* Once some transfer is split among funds. */}
+        {allocations.length > 0 && (
+          <OverviewSection id="byFund" title={t("etf.byFund")}>
+            <FundsTable transactions={shown} />
+          </OverviewSection>
+        )}
+
+        <OverviewSection id="transactions" title={t("transactions.title")}>
+          <TransactionTable
             transactions={shown}
-            keyOf={byAccount}
-            nameOf={accountName}
-            iconOf={accountIcon}
             format={formatEtf}
+            label="transactions.title"
+            emptyText="etf.empty"
+            members={members}
+            renderDetails={details}
           />
-        </TitledSection>
-      )}
+        </OverviewSection>
 
-      {/* Once some transfer is split among funds. */}
-      {allocations.length > 0 && (
-        <TitledSection title={t("etf.byFund")}>
-          <FundsTable transactions={shown} />
-        </TitledSection>
-      )}
-
-      <TitledSection title={t("transactions.title")}>
-        <TransactionTable
-          transactions={shown}
-          format={formatEtf}
-          label="transactions.title"
-          emptyText="etf.empty"
-          members={members}
-          renderDetails={details}
-        />
-      </TitledSection>
-
-      {/* With one group the table would only repeat the totals above, as on the other pages. */}
-      {groupIds.length > 1 && (
-        <TitledSection title={t("perGroup.title")}>
-          <SummaryTable
-            label={t("perGroup.title")}
-            nameHeader={t("transactions.group")}
-            transactions={shown}
-            keyOf={byGroup}
-            nameOf={id => nameOf(groups, id)}
-            format={formatEtf}
-          />
-        </TitledSection>
-      )}
+        {/* With one group the table would only repeat the totals above, as on the other pages. */}
+        {groupIds.length > 1 && (
+          <OverviewSection id="perGroup" title={t("perGroup.title")}>
+            <SummaryTable
+              label={t("perGroup.title")}
+              nameHeader={t("transactions.group")}
+              transactions={shown}
+              keyOf={byGroup}
+              nameOf={id => nameOf(groups, id)}
+              format={formatEtf}
+            />
+          </OverviewSection>
+        )}
+      </OverviewSections>
     </>
   );
 }
