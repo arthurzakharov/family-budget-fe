@@ -10,7 +10,8 @@ import { usePendingIds } from "@client/utils/pending";
 import { notify } from "@client/utils/notify";
 import { closedDialog, FormModal, useAppForm, type RecordDialog } from "@client/components/form";
 import { RecordTable, recordColumns } from "@client/components/RecordTable";
-import { editingRow, Message, PanelActions, RowActions, Section } from "@client/components/ui";
+import { ListTitle } from "@client/components/PeriodFilter";
+import { editingRow, matchesName, Message, NameSearch, RowActions, Section } from "@client/components/ui";
 import { useConfirmDelete } from "@client/components/ConfirmDelete";
 import { MAX_PLACE_LENGTH } from "@shared/expenses";
 import type { CategoryKind, Place } from "@arthurzakharov/family-budget-be-client";
@@ -32,6 +33,9 @@ export function Places() {
   const places = useQuery({ ...queries.places, refetchOnMount: "always" });
   const categoryName = useCategoryName();
   const [dialog, setDialog] = useState<RecordDialog<Place>>(closedDialog);
+  // What is typed in the search box: only places whose name holds it are listed.
+  const [search, setSearch] = useState("");
+  const shown = (places.data ?? none).filter(p => matchesName(p.name, search));
   // The server answers with the full, updated list.
   const remove = useReplaceMutation(
     queries.places,
@@ -113,18 +117,25 @@ export function Places() {
 
   return (
     <>
-      <PanelActions>
-        <Button onPress={() => open(null)}>
-          <Plus className="size-4" />
-          {t("common.add")}
-        </Button>
-      </PanelActions>
       <Message error={errorCode(remove.error ?? places.error)} />
+      {/* What the list is, searching it and adding to it, as on Categories */}
+      <ListTitle
+        title={t("places.title")}
+        actions={
+          <>
+            <NameSearch value={search} onChange={setSearch} />
+            <Button onPress={() => open(null)}>
+              <Plus className="size-4" />
+              {t("common.add")}
+            </Button>
+          </>
+        }
+      />
       <Section>
         <RecordTable
           label={t("places.title")}
-          emptyText={t("places.empty")}
-          data={places.data ?? none}
+          emptyText={search.trim() ? t("common.noMatches", { query: search.trim() }) : t("places.empty")}
+          data={shown}
           columns={columns}
           getRowId={p => p.id}
           rowClassName={p => editingRow(dialog.open && p.id === dialog.record?.id)}

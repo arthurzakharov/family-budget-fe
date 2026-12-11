@@ -13,7 +13,8 @@ import { PlannedPaymentForm } from "@client/components/expenses/PlannedPaymentFo
 import { NewPlannedForm } from "@client/components/expenses/NewPlannedForm";
 import { PlannedSidesStacked } from "@client/components/expenses/Planned";
 import { RecordTable, recordColumns } from "@client/components/RecordTable";
-import { editingRow, Message, Money, PanelActions, RowActions, Section } from "@client/components/ui";
+import { editingRow, matchesName, Message, Money, NameSearch, RowActions, Section } from "@client/components/ui";
+import { ListTitle } from "@client/components/PeriodFilter";
 import { useConfirmDelete } from "@client/components/ConfirmDelete";
 import { formatCents } from "@client/utils/format";
 import { addMonths, lastDay, monthOf } from "@shared/budget";
@@ -82,6 +83,10 @@ export function Planned() {
   };
 
   const [kind, setKind] = useState<TransactionKind>("income");
+  // What is typed in the search box: only payments whose category, place or note holds it are
+  // listed, in every tab. The tabs still count and total every payment.
+  const [search, setSearch] = useState("");
+  const noMatches = search.trim() ? t("common.noMatches", { query: search.trim() }) : t("planned.empty");
   const rows = useMemo(() => {
     const next = new Map<string, string>();
     for (const u of upcoming.data ?? none) if (!next.has(u.plannedPaymentId)) next.set(u.plannedPaymentId, u.date);
@@ -227,13 +232,6 @@ export function Planned() {
 
   return (
     <>
-      <p className="mb-4 text-sm text-muted">{t("planned.hint")}</p>
-      <PanelActions>
-        <Button onPress={() => setDialog({ open: true, record: null })}>
-          <Plus className="size-4" />
-          {t("common.add")}
-        </Button>
-      </PanelActions>
       <Message error={errorCode(remove.error ?? payments.error)} />
       {planGroups.length > 1 && (
         <Tabs selectedKey={shownGroup?.id} onSelectionChange={key => setGroupId(String(key))}>
@@ -274,15 +272,28 @@ export function Planned() {
             })}
           </Tabs.List>
         </Tabs.ListContainer>
+        {/* What the list is, searching it and adding to it, as on Categories */}
+        <ListTitle
+          title={t("planned.title")}
+          actions={
+            <>
+              <NameSearch value={search} onChange={setSearch} />
+              <Button onPress={() => setDialog({ open: true, record: null })}>
+                <Plus className="size-4" />
+                {t("common.add")}
+              </Button>
+            </>
+          }
+        />
         {kinds.map(k => {
-          const ofKind = inGroup.filter(p => p.kind === k);
+          const ofKind = inGroup.filter(p => p.kind === k && matchesName(title(p), search));
           const inactive = ofKind.filter(p => !p.active);
           return (
             <Tabs.Panel key={k} id={k} className="flex flex-col gap-4">
               <Section>
                 <RecordTable
                   label={t(`planned.kind.${k}`)}
-                  emptyText={t("planned.empty")}
+                  emptyText={noMatches}
                   data={ofKind.filter(p => p.active)}
                   columns={columns}
                   getRowId={p => p.id}

@@ -11,7 +11,7 @@ import { categoryKinds } from "@shared/expenses";
 import { Button, Chip, Spinner, Switch, Tabs } from "@heroui/react";
 import { CirclePlus, Pencil, Plus } from "@gravity-ui/icons";
 import { FormModal, useAppForm } from "@client/components/form";
-import { Message, RowActions, Section } from "@client/components/ui";
+import { matchesName, Message, NameSearch, RowActions, Section } from "@client/components/ui";
 import { ListTitle } from "@client/components/PeriodFilter";
 import { RecordTable, recordColumns } from "@client/components/RecordTable";
 import type { Category, CategoryKind, CategoryNames } from "@arthurzakharov/family-budget-be-client";
@@ -34,6 +34,9 @@ export function Categories() {
   const [tab, setTab] = useState<CategoryKind>("expense");
   // The category dialog: creating one in a list, or editing a custom category's names; null while closed
   const [dialog, setDialog] = useState<CategoryDialog | null>(null);
+  // What is typed in the search box: only categories whose name (in the current language) holds
+  // it are listed, in either tab. The tabs still count every category.
+  const [search, setSearch] = useState("");
 
   // Showing or hiding a category; the server answers with the full, updated category list.
   const save = useReplaceMutation(queries.expenseCategories, ({ id, hidden }: { id: string; hidden: boolean }) =>
@@ -178,14 +181,17 @@ export function Categories() {
             ))}
           </Tabs.List>
         </Tabs.ListContainer>
-        {/* What the list shown is, and adding to it */}
+        {/* What the list shown is, searching it and adding to it */}
         <ListTitle
           title={t(tab === "income" ? "expenses.incomeCategories" : "expenses.expenseCategories")}
           actions={
-            <Button onPress={() => setDialog({ kind: tab, editing: null })}>
-              <Plus className="size-4" />
-              {t("common.add")}
-            </Button>
+            <>
+              <NameSearch value={search} onChange={setSearch} />
+              <Button onPress={() => setDialog({ kind: tab, editing: null })}>
+                <Plus className="size-4" />
+                {t("common.add")}
+              </Button>
+            </>
           }
         />
         {TABS.map(k => {
@@ -195,7 +201,8 @@ export function Categories() {
               <Section>
                 <RecordTable
                   label={title}
-                  data={categories.filter(c => c.kind === k)}
+                  {...(search.trim() && { emptyText: t("common.noMatches", { query: search.trim() }) })}
+                  data={categories.filter(c => c.kind === k && matchesName(categoryName(t, c.id), search))}
                   columns={columns}
                   getRowId={c => c.id}
                   paged={false}

@@ -373,7 +373,6 @@ export const ru: Record<TranslationKey, string> = {
   "expenses.plannedCheck": "Плановый (повторяется)",
   "planned.tab": "Плановые платежи",
   "planned.title": "Плановые платежи",
-  "planned.hint": "Плановый платёж появляется, когда транзакцию при редактировании отмечают как плановую. Сам он транзакций не создаёт: он показывает, что ещё предстоит, а похожие транзакции (тот же тип, место, счета и сумма) привязываются к нему, по одной за период.",
   "planned.updated": "Плановый платёж изменён",
   "planned.deleted": "Плановый платёж удалён",
   "planned.confirmDelete": "Удалить плановый платёж {name}? Привязанные транзакции останутся, но отвяжутся.",
@@ -534,6 +533,8 @@ export const ru: Record<TranslationKey, string> = {
   "crypto.confirmDelete": "Удалить запись «{type}»: {amount} {coin} от {date}?",
 
   "common.add": "Добавить",
+  "common.searchByName": "Поиск по названию",
+  "common.noMatches": "Ничего не найдено по запросу «{query}»",
   "common.create": "Создать",
   "accounts.all": "Все счета",
   "filters.reset": "Сбросить фильтры",

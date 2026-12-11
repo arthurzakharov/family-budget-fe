@@ -370,7 +370,6 @@ export const en = {
   "expenses.plannedCheck": "Planned (repeats)",
   "planned.tab": "Planned payments",
   "planned.title": "Planned payments",
-  "planned.hint": "A planned payment is made by marking a transaction planned when editing it. It never adds transactions: it shows what is still to come, and transactions like it (same kind, place, accounts and amount) link to it, one per period.",
   "planned.updated": "Planned payment updated",
   "planned.deleted": "Planned payment deleted",
   "planned.confirmDelete": "Delete the planned payment {name}? Its transactions stay, unlinked.",
@@ -531,6 +530,8 @@ export const en = {
   "crypto.confirmDelete": "Delete the “{type}” record of {amount} {coin} on {date}?",
 
   "common.add": "Add",
+  "common.searchByName": "Search by name",
+  "common.noMatches": "Nothing matches «{query}»",
   "common.create": "Create",
   "accounts.all": "All accounts",
   "filters.reset": "Reset filters",

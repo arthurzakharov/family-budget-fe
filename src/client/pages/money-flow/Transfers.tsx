@@ -15,7 +15,7 @@ import { tradeMoney } from "@client/components/crypto/TradeLinks";
 import { closedDialog, FormModal, type RecordDialog } from "@client/components/form";
 import { dialogIcon, formKey, TransactionForm } from "@client/components/expenses/TransactionForm";
 import { RecordTable, recordColumns } from "@client/components/RecordTable";
-import { editingRow, Message, Money, PendingChip, RowActions, Section } from "@client/components/ui";
+import { editingRow, matchesName, Message, Money, NameSearch, PendingChip, RowActions, Section } from "@client/components/ui";
 import {
   ALL,
   FilterBar,
@@ -46,16 +46,26 @@ const fromKey = (tr: Transfer) => sideKey(tr.fromAccountId, tr.fromPurpose);
 const toKey = (tr: Transfer) => sideKey(tr.toAccountId, tr.toPurpose);
 
 // What the transfers card shows: the days from one to another (all time at first),
-// where the money left from and where it arrived (each ALL or one side), and the transfers that
-// match, newest first (by day, then the last added first).
+// where the money left from and where it arrived (each ALL or one side), what is typed in the
+// search box (matched against both sides' names and the note), and the transfers that match,
+// newest first (by day, then the last added first).
 type TransferFilter = ReturnType<typeof useTransferFilter>;
 function useTransferFilter(transfers: Transfer[]) {
+  const { t } = useI18n();
+  const sideName = useSideName();
   const period = usePeriodFilter(transfers.map(tr => tr.date));
   const [from, setFrom] = useState(ALL);
   const [to, setTo] = useState(ALL);
+  const [search, setSearch] = useState("");
+  const searchText = (tr: Transfer) =>
+    [sideName(t, tr.fromAccountId, tr.fromPurpose), sideName(t, tr.toAccountId, tr.toPurpose), tr.note ?? ""].join(" ");
   const records = transfers
     .filter(
-      tr => period.includes(tr.date) && (from === ALL || fromKey(tr) === from) && (to === ALL || toKey(tr) === to),
+      tr =>
+        period.includes(tr.date) &&
+        (from === ALL || fromKey(tr) === from) &&
+        (to === ALL || toKey(tr) === to) &&
+        matchesName(searchText(tr), search),
     )
     .reverse()
     .sort((a, b) => b.date.localeCompare(a.date));
@@ -65,11 +75,14 @@ function useTransferFilter(transfers: Transfer[]) {
     setFrom,
     to,
     setTo,
-    isFiltered: period.isFiltered || from !== ALL || to !== ALL,
+    search,
+    setSearch,
+    isFiltered: period.isFiltered || from !== ALL || to !== ALL || search.trim() !== "",
     reset: () => {
       period.reset();
       setFrom(ALL);
       setTo(ALL);
+      setSearch("");
     },
     records,
   };
@@ -253,10 +266,13 @@ export function Transfers() {
       <ListTitle
         title={title}
         actions={
-          <Button isDisabled={missing} onPress={() => open(null)}>
-            <Plus className="size-4" />
-            {t("common.add")}
-          </Button>
+          <>
+            <NameSearch value={filter.search} onChange={filter.setSearch} />
+            <Button isDisabled={missing} onPress={() => open(null)}>
+              <Plus className="size-4" />
+              {t("common.add")}
+            </Button>
+          </>
         }
       />
       <Section>
@@ -267,9 +283,13 @@ export function Transfers() {
         <Message error={errorCode(remove.error ?? transactionsError)} />
         {/* Other filters start on the first page with every row closed. */}
         <RecordTable
-          key={`${range.from}:${range.to}:${filter.from}:${filter.to}`}
+          key={`${range.from}:${range.to}:${filter.from}:${filter.to}:${filter.search.trim()}`}
           label={t("transfers.title")}
-          emptyText={t(all.length > 0 ? "transfers.emptyPeriod" : "transfers.empty")}
+          emptyText={
+            filter.search.trim()
+              ? t("common.noMatches", { query: filter.search.trim() })
+              : t(all.length > 0 ? "transfers.emptyPeriod" : "transfers.empty")
+          }
           data={filter.records}
           columns={columns}
           getRowId={tr => tr.id}

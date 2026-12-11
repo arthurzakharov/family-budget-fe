@@ -1,7 +1,7 @@
 // Small building blocks on top of HeroUI, so every page lays out forms, tables and
 // messages the same way.
 import { useId, type ComponentProps, type FormEvent, type ReactNode } from "react";
-import { Alert, Button, Card, Checkbox, Chip, Input, Label, ListBox, Select, Spinner, Table, Tooltip } from "@heroui/react";
+import { Alert, Button, Card, Checkbox, Chip, Input, Label, ListBox, SearchField, Select, Spinner, Table, Tooltip } from "@heroui/react";
 import type { Key } from "@heroui/react";
 import { Pencil, TrashBin } from "@gravity-ui/icons";
 import { useI18n } from "@client/context/i18n";
@@ -269,6 +269,24 @@ export function Message({ error, success }: { error?: string | null; success?: s
   );
 }
 
+// A search box over a list that narrows it down by name as it is typed; Escape or its × clears it.
+export function NameSearch({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const { t } = useI18n();
+  return (
+    <SearchField aria-label={t("common.searchByName")} value={value} onChange={onChange} className="w-56">
+      <SearchField.Group>
+        <SearchField.SearchIcon />
+        <SearchField.Input placeholder={t("common.searchByName")} />
+        <SearchField.ClearButton />
+      </SearchField.Group>
+    </SearchField>
+  );
+}
+
+// Whether `name` holds what was typed in a NameSearch, case aside; everything matches an empty search.
+export const matchesName = (name: string, query: string) =>
+  name.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase());
+
 // Edit and Delete icon buttons for a table row, named by their tooltips.
 // While `isDeleting`, the delete button shows a spinner and both are locked.
 export function RowActions({
@@ -341,17 +359,17 @@ export function IconAction({
 }) {
   const button = (
     <Button
-        isIconOnly
-        size="sm"
-        variant={danger ? "danger-soft" : "ghost"}
-        aria-label={label}
-        className={className}
-        onPress={onPress}
-        isPending={isPending}
-        isDisabled={isDisabled}
-      >
-        {isPending ? <Spinner color="current" size="sm" /> : icon}
-      </Button>
+      isIconOnly
+      size="sm"
+      variant={danger ? "danger-soft" : "ghost"}
+      aria-label={label}
+      className={className}
+      onPress={onPress}
+      isPending={isPending}
+      isDisabled={isDisabled}
+    >
+      {isPending ? <Spinner color="current" size="sm" /> : icon}
+    </Button>
   );
   // A disabled button gets no hover, so a wrapper around it shows why it is disabled.
   if (isDisabled && disabledReason)
