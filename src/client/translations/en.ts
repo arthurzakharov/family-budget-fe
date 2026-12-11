@@ -576,6 +576,7 @@ export const en = {
   "empty.deposit": "No deposit transactions yet",
   "empty.expenses": "No income or expenses yet",
   "empty.editorHint": "Go to Manage records to add the first one.",
+  "empty.editorHintBelow": "Add the first one below.",
   "empty.viewerHint": "Records your family adds will show up here.",
   "common.addedBy": "Added by",
   "common.selectUser": "Select user",

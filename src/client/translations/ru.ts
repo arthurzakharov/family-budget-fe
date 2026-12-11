@@ -579,6 +579,7 @@ export const ru: Record<TranslationKey, string> = {
   "empty.deposit": "Пока нет операций по вкладу",
   "empty.expenses": "Пока нет доходов и расходов",
   "empty.editorHint": "Перейдите в «Управление записями», чтобы добавить первую.",
+  "empty.editorHintBelow": "Добавьте первую ниже.",
   "empty.viewerHint": "Здесь появятся записи, которые добавит ваша семья.",
   "common.addedBy": "Добавил(а)",
   "common.selectUser": "Выберите пользователя",

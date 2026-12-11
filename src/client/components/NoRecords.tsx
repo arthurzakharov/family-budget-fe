@@ -11,13 +11,13 @@ type Props = {
   icon: ComponentType<SVGProps<SVGSVGElement>>;
   // e.g. "No crypto transactions yet"
   title: TranslationKey;
-  // Where records of this section are added
-  manage: "/crypto/manage" | "/deposit/manage" | "/etf/manage" | "/money-flow/manage";
+  // Where records of this section are added. Without it they are added in the tables below.
+  manage?: "/money-flow/manage";
 };
 
 // Shown on a money page's overview tabs instead of empty tables and zero totals while there are
-// no records yet. People who may add records get a way to the Manage records tab; viewers,
-// who have no such tab, are told that records will show up here.
+// no records yet. People who may add records get a way to the Manage records tab, or are pointed to
+// the tables below where they add them; viewers are told that records will show up here.
 export function NoRecords({ icon: Icon, title, manage }: Props) {
   const { t } = useI18n();
   const navigate = useNavigate();
@@ -31,8 +31,8 @@ export function NoRecords({ icon: Icon, title, manage }: Props) {
             <Icon className="size-8" />
           </span>
           <h2 className="text-lg font-semibold text-foreground">{t(title)}</h2>
-          <p className="max-w-sm">{t(editor ? "empty.editorHint" : "empty.viewerHint")}</p>
-          {editor && (
+          <p className="max-w-sm">{t(!editor ? "empty.viewerHint" : manage ? "empty.editorHint" : "empty.editorHintBelow")}</p>
+          {editor && manage && (
             <Button className="mt-2" onPress={() => navigate({ to: manage })}>
               {t("tabs.manage")}
               <ArrowRight className="size-4" />

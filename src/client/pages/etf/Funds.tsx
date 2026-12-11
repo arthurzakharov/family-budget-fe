@@ -19,7 +19,7 @@ import type { Etf } from "@arthurzakharov/family-budget-be-client";
 const column = recordColumns<Etf>();
 
 // Admin only, a tab of the settings' lists: the funds the family saves in, by ISIN and name, with their last
-// fetched price. Money put into ETFs is split among them on the Manage records tab. A fund some
+// fetched price. Money put into ETFs is split among them in the ETF page's transactions table. A fund some
 // split names cannot be deleted.
 export function Funds() {
   const { t } = useI18n();

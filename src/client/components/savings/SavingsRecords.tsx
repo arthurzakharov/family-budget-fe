@@ -12,10 +12,9 @@ import { notify } from "@client/utils/notify";
 import { FormModal } from "@client/components/form";
 import { dialogIcon, formKey, TransactionForm, type SideValue } from "@client/components/expenses/TransactionForm";
 import { everyday } from "@client/components/expenses/fields";
-import { TransactionTable } from "@client/components/deposit/TransactionTable";
-import { Message, Section, SetupNeeded } from "@client/components/ui";
-import { ListTitle } from "@client/components/PeriodFilter";
+import { Message, PanelActions, SetupNeeded } from "@client/components/ui";
 import { useConfirmDelete } from "@client/components/ConfirmDelete";
+import { TransactionTable, type Totals } from "@client/components/deposit/TransactionTable";
 import type { SavingsTransaction, Transaction } from "@arthurzakharov/family-budget-be-client";
 
 type SavingsPurpose = "deposit" | "etf" | "crypto";
@@ -26,12 +25,14 @@ type Props = {
   format: (cents: number) => string;
   // What the table says without rows
   emptyText: TranslationKey;
-  // The list's title; "Transactions" by default
+  // The table's accessible label; "Transactions" by default
   title?: TranslationKey;
   // A button on each row to split it (e.g. among ETFs) and its colour, and what opens under a row
   onSplit?: (transaction: SavingsTransaction) => void;
   renderDetails?: (transaction: SavingsTransaction) => ReactNode;
   splitTone?: (transaction: SavingsTransaction) => string | undefined;
+  // Totals under the table (the deposit's balance and interest)
+  totals?: Totals;
 };
 
 // The dialog: whether it is open, the transaction it edits (null: adding), and where added money starts.
@@ -43,7 +44,8 @@ type Dialog = {
   initial?: { from: SideValue; to: SideValue };
 };
 
-// The list of a savings' transactions (the deposit's or ETFs') with adding, editing and deleting.
+// The list of a savings' transactions (the deposit's, ETFs' or the crypto exchange's) with adding,
+// editing and deleting, inside an overview's foldable section (which has the title and the card).
 // Each is a transaction to or from an account's purpose, so the transaction form records it: money
 // put in starts as a transfer from everyday money, money taken out goes back to it; either side can
 // be changed, e.g. to the world everydaySide (interest paid in). Only for admins and contributors.
@@ -56,6 +58,7 @@ export function SavingsRecords({
   onSplit,
   renderDetails,
   splitTone,
+  totals,
 }: Props) {
   const { t } = useI18n();
   const navigate = useNavigate();
@@ -111,47 +114,41 @@ export function SavingsRecords({
           action={{ label: t("setup.toAccounts"), onPress: () => navigate({ to: "/settings", search: { section: "lists", tab: "accounts" } }) }}
         />
       )}
-      <ListTitle
-        title={t(title)}
-        actions={
-          <>
-            <Button
-              variant="secondary"
-              isDisabled={holder === undefined}
-              onPress={() => setDialog({ open: true, record: null, initial: { from: savings, to: everydaySide } })}
-            >
-              <ArrowUp className="size-4" />
-              {t("savings.withdraw")}
-            </Button>
-            <Button
-              isDisabled={holder === undefined}
-              onPress={() => setDialog({ open: true, record: null, initial: { from: everydaySide, to: savings } })}
-            >
-              <ArrowDown className="size-4" />
-              {t("savings.putIn")}
-            </Button>
-          </>
+      <PanelActions>
+        <Button
+          variant="secondary"
+          isDisabled={holder === undefined}
+          onPress={() => setDialog({ open: true, record: null, initial: { from: savings, to: everydaySide } })}
+        >
+          <ArrowUp className="size-4" />
+          {t("savings.withdraw")}
+        </Button>
+        <Button
+          isDisabled={holder === undefined}
+          onPress={() => setDialog({ open: true, record: null, initial: { from: everydaySide, to: savings } })}
+        >
+          <ArrowDown className="size-4" />
+          {t("savings.putIn")}
+        </Button>
+      </PanelActions>
+      <Message error={errorCode(remove.error ?? transactionsError)} />
+      <TransactionTable
+        transactions={transactions}
+        format={format}
+        label={title}
+        emptyText={emptyText}
+        members={members}
+        onSplit={onSplit}
+        renderDetails={renderDetails}
+        splitTone={splitTone}
+        totals={totals}
+        onEdit={onEdit}
+        onDelete={onDelete}
+        isDeleting={deleting.isPending}
+        editingId={
+          dialog.open && dialog.record ? transactions.find(tx => tx.transferId === dialog.record?.id)?.id : undefined
         }
       />
-      <Section>
-        <Message error={errorCode(remove.error ?? transactionsError)} />
-        <TransactionTable
-          transactions={transactions}
-          format={format}
-          label={title}
-          emptyText={emptyText}
-          members={members}
-          onSplit={onSplit}
-          renderDetails={renderDetails}
-          splitTone={splitTone}
-          onEdit={onEdit}
-          onDelete={onDelete}
-          isDeleting={deleting.isPending}
-          editingId={
-            dialog.open && dialog.record ? transactions.find(tx => tx.transferId === dialog.record?.id)?.id : undefined
-          }
-        />
-      </Section>
 
       <FormModal
         isOpen={dialog.open}

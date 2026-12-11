@@ -13,13 +13,18 @@ import { CurrencyNote, PanelActions, Stat, StatGrid } from "@client/components/u
 import { TransactionTable } from "@client/components/deposit/TransactionTable";
 import { useMoney } from "@client/context/currency";
 import { summarizeCrypto } from "@shared/crypto";
+import { canEdit } from "@shared/roles";
+import { useCurrentUser } from "@client/context/auth";
+import { TradeRecords } from "@client/components/crypto/TradeRecords";
+import { SavingsRecords } from "@client/components/savings/SavingsRecords";
 
 type Props = {
   // The groups whose coins are shown
   groupIds: string[];
 };
 
-// Read-only view of the crypto holdings, narrowed to some groups.
+// The crypto holdings, narrowed to some groups. Admins and contributors add, edit and delete buys,
+// sells and exchange transfers right in their tables; viewers only look.
 export function Overview({ groupIds }: Props) {
   const { t } = useI18n();
   // "Update prices" at the top of the holdings; its error shows under it.
@@ -33,10 +38,57 @@ export function Overview({ groupIds }: Props) {
   const moved = transfers.filter(tx => groupIds.includes(tx.groupId));
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const summary = useMemo(() => summarizeCrypto(shown, prices, convert, groupIds), [shown, prices, convert, groupKey]);
+  const editor = canEdit(useCurrentUser());
+
+  const transactionsSection = (
+    <OverviewSection id="transactions" title={t("transactions.title")}>
+      {editor ? (
+        <TradeRecords transactions={shown} transfers={moved} />
+      ) : (
+        <CryptoTransactionTable transactions={shown} members={members} transfers={transfers} />
+      )}
+    </OverviewSection>
+  );
+
+  // Money moved to and from the exchange: transfers to and from accounts' crypto purpose.
+  const exchangeSection = (
+    <OverviewSection id="exchange" title={t("crypto.exchange")}>
+      {editor ? (
+        <SavingsRecords
+          purpose="crypto"
+          transactions={moved}
+          format={formatTransfer}
+          title="crypto.exchange"
+          emptyText="crypto.exchangeEmpty"
+        />
+      ) : (
+        <TransactionTable
+          transactions={moved}
+          format={formatTransfer}
+          label="crypto.exchange"
+          emptyText="crypto.exchangeEmpty"
+          members={members}
+        />
+      )}
+    </OverviewSection>
+  );
+
   // Nothing recorded for these groups yet (once the data has arrived): say so instead of
-  // showing empty tables and zero totals.
+  // showing empty tables and zero totals. Editors get the tables to add the first records in.
   if (!isLoading && shown.length === 0) {
-    return <NoRecords icon={ChartLine} title="empty.crypto" manage="/crypto/manage" />;
+    return (
+      <>
+        <NoRecords icon={ChartLine} title="empty.crypto" />
+        {editor && (
+          <div className="mt-6">
+            <OverviewSections defaultOpen="transactions">
+              {transactionsSection}
+              {exchangeSection}
+            </OverviewSections>
+          </div>
+        )}
+      </>
+    );
   }
   const gain = summary.value - summary.added;
 
@@ -73,19 +125,9 @@ export function Overview({ groupIds }: Props) {
           </OverviewSection>
         )}
 
-        <OverviewSection id="transactions" title={t("transactions.title")}>
-          <CryptoTransactionTable transactions={shown} members={members} transfers={transfers} />
-        </OverviewSection>
+        {transactionsSection}
 
-        <OverviewSection id="exchange" title={t("crypto.exchange")}>
-          <TransactionTable
-            transactions={moved}
-            format={formatTransfer}
-            label="crypto.exchange"
-            emptyText="crypto.exchangeEmpty"
-            members={members}
-          />
-        </OverviewSection>
+        {exchangeSection}
       </OverviewSections>
     </>
   );

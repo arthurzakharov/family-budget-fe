@@ -5,7 +5,7 @@ import { SectionTabs } from "@client/components/SectionTabs";
 import { PageHeader } from "@client/components/ui";
 import { TablesLoading } from "@client/components/RecordTable";
 
-// The ETF page: tabs (General, one per group, Manage records) above the open tab. The admin keeps
+// The ETF page: tabs (General, one per group for the admin) above the open tab. The admin keeps
 // the fund list in the settings.
 export function Etf() {
   const { t } = useI18n();

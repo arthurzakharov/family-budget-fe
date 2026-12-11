@@ -5,7 +5,7 @@ import { SectionTabs } from "@client/components/SectionTabs";
 import { PageHeader } from "@client/components/ui";
 import { TablesLoading } from "@client/components/RecordTable";
 
-// The deposit page: tabs (General, one per group, Manage records) above the open tab.
+// The deposit page: tabs (General, one per group for the admin) above the open tab.
 export function Deposit() {
   const { t } = useI18n();
   const { isLoading } = useDeposit();

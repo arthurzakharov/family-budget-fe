@@ -10,18 +10,23 @@ import { useCrypto } from "@client/context/crypto";
 import { closedDialog, FormModal, type RecordDialog } from "@client/components/form";
 import { CryptoTransactionForm } from "@client/components/crypto/CryptoTransactionForm";
 import { CryptoTransactionTable } from "@client/components/crypto/CryptoTransactionTable";
-import { Message, Section } from "@client/components/ui";
-import { ListTitle } from "@client/components/PeriodFilter";
+import { Message, PanelActions } from "@client/components/ui";
 import { useConfirmDelete } from "@client/components/ConfirmDelete";
 import { LinkTradeForm, TradeMatches } from "@client/components/crypto/TradeLinks";
-import { SavingsRecords } from "@client/components/savings/SavingsRecords";
-import type { CryptoTransaction } from "@arthurzakharov/family-budget-be-client";
+import type { CryptoTransaction, SavingsTransaction } from "@arthurzakharov/family-budget-be-client";
 
-// Adding, editing and deleting buys and sells. Only for admins and contributors, and only
-// within the groups they may see. Adding and editing happen in a dialog; the tab shows the list.
-export function Manage() {
+type Props = {
+  // The buys and sells shown, and the transfers they can be linked to
+  transactions: CryptoTransaction[];
+  transfers: SavingsTransaction[];
+};
+
+// Buys and sells with adding, editing, deleting and linking to transfers, inside an overview's
+// foldable section (which has the title and the card). Only for admins and contributors, and only
+// within the groups they may see. Adding and editing happen in a dialog.
+export function TradeRecords({ transactions, transfers }: Props) {
   const { t } = useI18n();
-  const { groups, members, coins, transactions, transfers, formatTransfer } = useCrypto();
+  const { groups, members, coins } = useCrypto();
   // The trade being linked to a transfer
   const [linking, setLinking] = useState<CryptoTransaction | null>(null);
   const [dialog, setDialog] = useState<RecordDialog<CryptoTransaction>>(closedDialog);
@@ -60,29 +65,23 @@ export function Manage() {
   return (
     <>
       <TradeMatches trades={transactions} transfers={transfers} />
-
-      <ListTitle
-        title={t("transactions.title")}
-        actions={
-          <Button onPress={() => open(null)}>
-            <Plus className="size-4" />
-            {t("common.add")}
-          </Button>
-        }
+      <PanelActions>
+        <Button onPress={() => open(null)}>
+          <Plus className="size-4" />
+          {t("common.add")}
+        </Button>
+      </PanelActions>
+      <Message error={errorCode(remove.error)} />
+      <CryptoTransactionTable
+        transactions={transactions}
+        members={members}
+        transfers={transfers}
+        onLink={setLinking}
+        onEdit={open}
+        onDelete={onDelete}
+        isDeleting={deleting.isPending}
+        editingId={dialog.open ? dialog.record?.id : undefined}
       />
-      <Section>
-        <Message error={errorCode(remove.error)} />
-        <CryptoTransactionTable
-          transactions={transactions}
-          members={members}
-          transfers={transfers}
-          onLink={setLinking}
-          onEdit={open}
-          onDelete={onDelete}
-          isDeleting={deleting.isPending}
-          editingId={dialog.open ? dialog.record?.id : undefined}
-        />
-      </Section>
 
       <FormModal
         isOpen={dialog.open}
@@ -90,22 +89,8 @@ export function Manage() {
         title={dialog.record ? t("common.edit") : t("transactions.add")}
         icon={dialog.record ? <Pencil className="size-5" /> : <Plus className="size-5" />}
       >
-        <CryptoTransactionForm
-          editing={dialog.record}
-          groups={groups}
-          members={members}
-          coins={coins}
-          onSaved={onSaved}
-        />
+        <CryptoTransactionForm editing={dialog.record} groups={groups} members={members} coins={coins} onSaved={onSaved} />
       </FormModal>
-
-      <SavingsRecords
-        purpose="crypto"
-        transactions={transfers}
-        format={formatTransfer}
-        title="crypto.exchange"
-        emptyText="crypto.exchangeEmpty"
-      />
 
       <FormModal
         isOpen={linking !== null}

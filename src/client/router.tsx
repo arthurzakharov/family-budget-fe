@@ -4,7 +4,6 @@ import { Home } from "@client/pages/Home";
 import { Crypto } from "@client/pages/crypto/Crypto";
 import { General as CryptoGeneral } from "@client/pages/crypto/General";
 import { GroupTab as CryptoGroupTab } from "@client/pages/crypto/GroupTab";
-import { Manage as CryptoManage } from "@client/pages/crypto/Manage";
 import { MoneyFlow } from "@client/pages/money-flow/MoneyFlow";
 import { General as MoneyFlowGeneral } from "@client/pages/money-flow/General";
 import { GroupTab as MoneyFlowGroupTab } from "@client/pages/money-flow/GroupTab";
@@ -15,10 +14,8 @@ import { Deposit } from "@client/pages/deposit/Deposit";
 import { Etf } from "@client/pages/etf/Etf";
 import { EtfGeneral } from "@client/pages/etf/General";
 import { EtfGroupTab } from "@client/pages/etf/GroupTab";
-import { EtfManage } from "@client/pages/etf/Manage";
 import { General } from "@client/pages/deposit/General";
 import { GroupTab } from "@client/pages/deposit/GroupTab";
-import { Manage } from "@client/pages/deposit/Manage";
 import { canOpenGroupTab } from "@client/utils/access";
 import { queries, queryClient } from "@client/queries";
 import { canEdit } from "@shared/roles";
@@ -92,6 +89,12 @@ async function groupTabGuard({ context, params }: { context: RouterContext; para
   if (!groups.some(g => g.id === params.groupId)) throw redirect({ to: "/" });
 }
 
+// A group's tab on the deposit, ETF and crypto pages: only the admin has them.
+async function adminGroupTabGuard(args: { context: RouterContext; params: { groupId: string } }) {
+  if (args.context.auth.stage !== "user" || args.context.auth.user.role !== "admin") throw redirect({ to: "/" });
+  await groupTabGuard(args);
+}
+
 // Adding and changing records: not for viewers.
 function editorGuard({ context }: { context: RouterContext }) {
   if (context.auth.stage !== "user" || !canEdit(context.auth.user)) throw redirect({ to: "/" });
@@ -102,14 +105,8 @@ const depositGeneralRoute = createRoute({ getParentRoute: () => depositRoute, pa
 const depositGroupRoute = createRoute({
   getParentRoute: () => depositRoute,
   path: "/groups/$groupId",
-  beforeLoad: groupTabGuard,
+  beforeLoad: adminGroupTabGuard,
   component: GroupTab,
-});
-const depositManageRoute = createRoute({
-  getParentRoute: () => depositRoute,
-  path: "/manage",
-  beforeLoad: editorGuard,
-  component: Manage,
 });
 
 // ETF tabs: the same as the deposit's (the admin's fund list is in the settings).
@@ -117,14 +114,8 @@ const etfGeneralRoute = createRoute({ getParentRoute: () => etfRoute, path: "/",
 const etfGroupRoute = createRoute({
   getParentRoute: () => etfRoute,
   path: "/groups/$groupId",
-  beforeLoad: groupTabGuard,
+  beforeLoad: adminGroupTabGuard,
   component: EtfGroupTab,
-});
-const etfManageRoute = createRoute({
-  getParentRoute: () => etfRoute,
-  path: "/manage",
-  beforeLoad: editorGuard,
-  component: EtfManage,
 });
 
 // Crypto tabs: the same as the deposit's (the admin's coin list is in the settings).
@@ -132,17 +123,11 @@ const cryptoGeneralRoute = createRoute({ getParentRoute: () => cryptoRoute, path
 const cryptoGroupRoute = createRoute({
   getParentRoute: () => cryptoRoute,
   path: "/groups/$groupId",
-  beforeLoad: groupTabGuard,
+  beforeLoad: adminGroupTabGuard,
   component: CryptoGroupTab,
 });
-const cryptoManageRoute = createRoute({
-  getParentRoute: () => cryptoRoute,
-  path: "/manage",
-  beforeLoad: editorGuard,
-  component: CryptoManage,
-});
 
-// Expenses tabs: the same as the deposit's, plus transfers.
+// Expenses tabs: General and a tab per group, Manage records and transfers.
 const moneyFlowGeneralRoute = createRoute({
   getParentRoute: () => moneyFlowRoute,
   path: "/",
@@ -192,7 +177,7 @@ const routeTree = rootRoute.addChildren([
   chooseUserRoute,
   protectedRoute.addChildren([
     homeRoute,
-    cryptoRoute.addChildren([cryptoGeneralRoute, cryptoGroupRoute, cryptoManageRoute]),
+    cryptoRoute.addChildren([cryptoGeneralRoute, cryptoGroupRoute]),
     moneyFlowRoute.addChildren([
       moneyFlowGeneralRoute,
       moneyFlowGroupRoute,
@@ -200,8 +185,8 @@ const routeTree = rootRoute.addChildren([
       moneyFlowTransfersRoute,
     ]),
     budgetRoute,
-    depositRoute.addChildren([depositGeneralRoute, depositGroupRoute, depositManageRoute]),
-    etfRoute.addChildren([etfGeneralRoute, etfGroupRoute, etfManageRoute]),
+    depositRoute.addChildren([depositGeneralRoute, depositGroupRoute]),
+    etfRoute.addChildren([etfGeneralRoute, etfGroupRoute]),
     settingsRoute,
   ]),
   notFoundRoute,
