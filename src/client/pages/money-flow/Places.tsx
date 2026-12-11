@@ -11,6 +11,7 @@ import { notify } from "@client/utils/notify";
 import { closedDialog, FormModal, useAppForm, type RecordDialog } from "@client/components/form";
 import { RecordTable, recordColumns } from "@client/components/RecordTable";
 import { ListTitle } from "@client/components/PeriodFilter";
+import { KindTabs, shownKindTab, type KindTab } from "@client/components/KindTabs";
 import { editingRow, matchesName, Message, NameSearch, RowActions, Section } from "@client/components/ui";
 import { useConfirmDelete } from "@client/components/ConfirmDelete";
 import { MAX_PLACE_LENGTH } from "@shared/expenses";
@@ -27,6 +28,9 @@ const changesEntries = { invalidates: [queries.transactions.queryKey] };
 // Admin only: the places records name (where money is spent or comes from) and the category each
 // suggests for its expenses and for its income. Records add places themselves; here the admin
 // adds them ahead, sets their categories, renames (or merges) and deletes them.
+// Tabs split them as on Categories: a place is of expenses when it has expenses or an expense
+// category, of income likewise, and "Both" lists those that are both (there only while there are
+// such). A place with neither (only transfers, or nothing yet) is listed under expenses.
 export function Places() {
   const { t } = useI18n();
   // How many records name each place changes with every record, so the list is fetched afresh here.
@@ -35,7 +39,18 @@ export function Places() {
   const [dialog, setDialog] = useState<RecordDialog<Place>>(closedDialog);
   // What is typed in the search box: only places whose name holds it are listed.
   const [search, setSearch] = useState("");
-  const shown = (places.data ?? none).filter(p => matchesName(p.name, search));
+  const [picked, setPicked] = useState<KindTab>("expense");
+  const all = places.data ?? none;
+  const isIncome = (p: Place) => p.incomeCount > 0 || p.incomeCategoryId !== null;
+  const isExpense = (p: Place) => p.expenseCount > 0 || p.expenseCategoryId !== null || !isIncome(p);
+  const ofTab = (k: KindTab) =>
+    all.filter(p => (k === "both" ? isExpense(p) && isIncome(p) : k === "income" ? isIncome(p) : isExpense(p)));
+  const counts: Record<KindTab, number> = {
+    expense: ofTab("expense").length,
+    income: ofTab("income").length,
+    both: ofTab("both").length,
+  };
+  const tab = shownKindTab(picked, counts);
   // The server answers with the full, updated list.
   const remove = useReplaceMutation(
     queries.places,
@@ -118,29 +133,39 @@ export function Places() {
   return (
     <>
       <Message error={errorCode(remove.error ?? places.error)} />
-      {/* What the list is, searching it and adding to it, as on Categories */}
-      <ListTitle
-        title={t("places.title")}
-        actions={
-          <>
-            <NameSearch value={search} onChange={setSearch} />
-            <Button onPress={() => open(null)}>
-              <Plus className="size-4" />
-              {t("common.add")}
-            </Button>
-          </>
+      <KindTabs
+        label={t("places.title")}
+        selected={tab}
+        onChange={setPicked}
+        counts={counts}
+        // What the list is, searching it and adding to it, as on Categories
+        header={
+          <ListTitle
+            title={t("places.title")}
+            actions={
+              <>
+                <NameSearch value={search} onChange={setSearch} />
+                <Button onPress={() => open(null)}>
+                  <Plus className="size-4" />
+                  {t("common.add")}
+                </Button>
+              </>
+            }
+          />
         }
+        panel={k => (
+          <Section>
+            <RecordTable
+              label={t("places.title")}
+              emptyText={search.trim() ? t("common.noMatches", { query: search.trim() }) : t("places.empty")}
+              data={ofTab(k).filter(p => matchesName(p.name, search))}
+              columns={columns}
+              getRowId={p => p.id}
+              rowClassName={p => editingRow(dialog.open && p.id === dialog.record?.id)}
+            />
+          </Section>
+        )}
       />
-      <Section>
-        <RecordTable
-          label={t("places.title")}
-          emptyText={search.trim() ? t("common.noMatches", { query: search.trim() }) : t("places.empty")}
-          data={shown}
-          columns={columns}
-          getRowId={p => p.id}
-          rowClassName={p => editingRow(dialog.open && p.id === dialog.record?.id)}
-        />
-      </Section>
 
       <FormModal
         isOpen={dialog.open}

@@ -3,40 +3,60 @@ import { useStore } from "@tanstack/react-form";
 import { api, errorCode, request } from "@client/api";
 import { queries, useReplaceMutation } from "@client/queries";
 import { useConfirmDelete } from "@client/components/ConfirmDelete";
-import { useI18n } from "@client/context/i18n";
+import { useI18n, type TranslationKey } from "@client/context/i18n";
 import { usePendingIds } from "@client/utils/pending";
 import { notify } from "@client/utils/notify";
 import { useCategoryName, useExpenses } from "@client/context/expenses";
 import { categoryKinds } from "@shared/expenses";
-import { Button, Chip, Spinner, Switch, Tabs } from "@heroui/react";
+import { Button, Chip, Spinner, Switch } from "@heroui/react";
 import { CirclePlus, Pencil, Plus } from "@gravity-ui/icons";
 import { FormModal, useAppForm } from "@client/components/form";
 import { matchesName, Message, NameSearch, RowActions, Section } from "@client/components/ui";
 import { ListTitle } from "@client/components/PeriodFilter";
 import { RecordTable, recordColumns } from "@client/components/RecordTable";
+import { KindTabs, shownKindTab, type KindTab } from "@client/components/KindTabs";
 import type { Category, CategoryKind, CategoryNames } from "@arthurzakharov/family-budget-be-client";
 
 const column = recordColumns<Category>();
 
-// The tabs, in order: one list of categories each.
-const TABS: CategoryKind[] = ["expense", "income"];
+// Each tab's list title.
+const titles: Record<KindTab, TranslationKey> = {
+  expense: "expenses.expenseCategories",
+  income: "expenses.incomeCategories",
+  both: "expenses.bothCategories",
+};
 
 // Admin only: show or hide categories, create new ones in either list, name custom ones in each
 // language, and delete those no record uses. Each shows whether it is a default (built-in) or a
 // custom one, and how many records have it. Hidden categories cannot be picked for new records;
 // existing records keep theirs.
-// Lists are in alphabetical order of the names in the current language.
+// Lists are in alphabetical order of the names in the current language. A third tab, "Both", lists
+// the categories named the same (in the current language, in any case) in both lists, each pair
+// together; it is there only while there are such.
 export function Categories() {
   const { t } = useI18n();
   const { categories } = useExpenses();
   const categoryName = useCategoryName();
-  // The list shown: expenses' categories or income's
-  const [tab, setTab] = useState<CategoryKind>("expense");
+  // The list picked: expenses' categories, income's, or those named the same in both
+  const [picked, setPicked] = useState<KindTab>("expense");
   // The category dialog: creating one in a list, or editing a custom category's names; null while closed
   const [dialog, setDialog] = useState<CategoryDialog | null>(null);
   // What is typed in the search box: only categories whose name (in the current language) holds
   // it are listed, in either tab. The tabs still count every category.
   const [search, setSearch] = useState("");
+
+  // A name's form for comparing: the same name in another case matches.
+  const key = (c: Category) => categoryName(t, c.id).trim().toLocaleLowerCase();
+  const namesOf = (kind: CategoryKind) => new Set(categories.filter(c => c.kind === kind).map(key));
+  const named = { expense: namesOf("expense"), income: namesOf("income") };
+  const inBoth = (c: Category) => named[c.kind === "expense" ? "income" : "expense"].has(key(c));
+  const ofTab = (k: KindTab) => categories.filter(c => (k === "both" ? inBoth(c) : c.kind === k));
+  const counts: Record<KindTab, number> = {
+    expense: ofTab("expense").length,
+    income: ofTab("income").length,
+    both: ofTab("both").length,
+  };
+  const tab = shownKindTab(picked, counts);
 
   // Showing or hiding a category; the server answers with the full, updated category list.
   const save = useReplaceMutation(queries.expenseCategories, ({ id, hidden }: { id: string; hidden: boolean }) =>
@@ -82,6 +102,23 @@ export function Categories() {
         <span className={c.hidden ? "text-muted line-through" : ""}>{getValue()}</span>
       ),
     }),
+    // Which list it is in; only the "Both" tab, which has both, shows it.
+    ...(tab === "both"
+      ? [
+          column.accessor(c => t(c.kind === "income" ? "type.income" : "type.expense"), {
+            id: "kind",
+            header: t("expenses.list"),
+            enableSorting: true,
+            sortFn: "text",
+            meta: { headerClassName: "w-32 whitespace-nowrap" },
+            cell: ({ row: { original: c }, getValue }) => (
+              <Chip size="sm" color={c.kind === "income" ? "success" : "danger"} variant="soft" className="whitespace-nowrap">
+                {getValue()}
+              </Chip>
+            ),
+          }),
+        ]
+      : []),
     // Built-in (default) or the admin's own (custom)
     column.accessor(c => t(c.names === null ? "expenses.default" : "expenses.custom"), {
       id: "type",
@@ -166,52 +203,45 @@ export function Categories() {
 
       <Message error={errorCode(save.error ?? remove.error)} />
 
-      {/* One list at a time, full width: expenses' categories or income's. */}
-      <Tabs selectedKey={tab} onSelectionChange={key => setTab(key as CategoryKind)}>
-        <Tabs.ListContainer className="mb-4">
-          <Tabs.List aria-label={t("expenses.categories")}>
-            {TABS.map(k => (
-              <Tabs.Tab key={k} id={k} className="h-auto flex-col gap-0 py-1.5 whitespace-nowrap">
-                <span>{t(k === "income" ? "expenses.tabIncome" : "expenses.tabExpenses")}</span>
-                <span className="text-xs font-normal tabular-nums opacity-80">
-                  {categories.filter(c => c.kind === k).length}
-                </span>
-                <Tabs.Indicator />
-              </Tabs.Tab>
-            ))}
-          </Tabs.List>
-        </Tabs.ListContainer>
-        {/* What the list shown is, searching it and adding to it */}
-        <ListTitle
-          title={t(tab === "income" ? "expenses.incomeCategories" : "expenses.expenseCategories")}
-          actions={
-            <>
-              <NameSearch value={search} onChange={setSearch} />
-              <Button onPress={() => setDialog({ kind: tab, editing: null })}>
-                <Plus className="size-4" />
-                {t("common.add")}
-              </Button>
-            </>
-          }
-        />
-        {TABS.map(k => {
-          const title = t(k === "income" ? "expenses.incomeCategories" : "expenses.expenseCategories");
+      {/* One list at a time, full width: expenses' categories, income's, or those in both. */}
+      <KindTabs
+        label={t("expenses.categories")}
+        selected={tab}
+        onChange={setPicked}
+        counts={counts}
+        // What the list shown is, searching it and adding to it; from "Both", the dialog asks which list.
+        header={
+          <ListTitle
+            title={t(titles[tab])}
+            actions={
+              <>
+                <NameSearch value={search} onChange={setSearch} />
+                <Button onPress={() => setDialog({ kind: tab === "income" ? "income" : "expense", editing: null })}>
+                  <Plus className="size-4" />
+                  {t("common.add")}
+                </Button>
+              </>
+            }
+          />
+        }
+        panel={k => {
+          const shown = ofTab(k).filter(c => matchesName(categoryName(t, c.id), search));
+          // Each pair together, expenses' first.
+          if (k === "both") shown.sort((a, b) => key(a).localeCompare(key(b)) || (a.kind === "expense" ? -1 : 1));
           return (
-            <Tabs.Panel key={k} id={k}>
-              <Section>
-                <RecordTable
-                  label={title}
-                  {...(search.trim() && { emptyText: t("common.noMatches", { query: search.trim() }) })}
-                  data={categories.filter(c => c.kind === k && matchesName(categoryName(t, c.id), search))}
-                  columns={columns}
-                  getRowId={c => c.id}
-                  paged={false}
-                />
-              </Section>
-            </Tabs.Panel>
+            <Section>
+              <RecordTable
+                label={t(titles[k])}
+                {...(search.trim() && { emptyText: t("common.noMatches", { query: search.trim() }) })}
+                data={shown}
+                columns={columns}
+                getRowId={c => c.id}
+                paged={false}
+              />
+            </Section>
           );
-        })}
-      </Tabs>
+        }}
+      />
 
       {confirmDialog}
     </>
