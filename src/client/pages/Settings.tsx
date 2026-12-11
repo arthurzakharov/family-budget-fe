@@ -2,7 +2,6 @@ import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, typ
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Accordion, Button, Chip, Tabs, Skeleton, ToggleButton, ToggleButtonGroup } from "@heroui/react";
 import {
-  ArrowRightArrowLeft,
   ArrowRightFromSquare,
   At,
   Key,
@@ -34,6 +33,7 @@ import { DeleteRecords } from "@client/pages/DeleteRecords";
 import { WealthSettings } from "@client/pages/WealthSettings";
 import { useTheme, type Theme } from "@client/context/theme";
 import { UserAvatar, useAvatarPicker } from "@client/components/UserAvatar";
+import { SwitchUser } from "@client/components/SwitchUser";
 
 // Language names are shown in their own language, so they are not translated.
 const languageNames: Record<Language, string> = {
@@ -74,7 +74,6 @@ export function Settings() {
   const user = useCurrentUser();
   const isAdmin = user.role === "admin";
   const workspace = useQuery(queries.workspace);
-  const switchUser = useAuthMutation(() => api.auth["switch-user"].$post());
   const logout = useAuthMutation(() => api.auth.logout.$post());
   const { theme, setTheme } = useTheme();
   const avatar = useAvatarPicker(user.id);
@@ -123,10 +122,7 @@ export function Settings() {
       >
         <SettingsSection id="account" title={t("settings.account")}>
           <PanelActions>
-            <Button variant="secondary" isDisabled={switchUser.isPending} onPress={() => switchUser.mutate()}>
-              <ArrowRightArrowLeft className="size-4" />
-              {t("settings.switchUser")}
-            </Button>
+            <SwitchUser />
             <Button variant="danger-soft" isDisabled={logout.isPending} onPress={() => logout.mutate()}>
               <ArrowRightFromSquare className="size-4" />
               {t("auth.logout")}
