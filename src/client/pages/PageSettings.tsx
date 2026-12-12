@@ -48,6 +48,8 @@ export function PageSettings() {
                 className={`relative whitespace-nowrap ${dragging === page ? "opacity-40" : ""}`}
               >
                 <span className={`flex items-center gap-1.5 ${isHidden ? "opacity-50" : ""}`}>
+                  {/* Shows the tab can be dragged, as the sections' grips do. */}
+                  <Grip className="size-4 text-muted" />
                   {isHidden && <EyeSlash className="size-4" />}
                   {t(pageNames[page])}
                 </span>
