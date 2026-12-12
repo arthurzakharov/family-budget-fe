@@ -49,6 +49,7 @@ const HIDDEN_PASSWORD = "••••••••";
 // The sections of the page, one open at a time. `/settings?section=lists` opens a given one.
 export const SETTINGS_SECTIONS = [
   "general",
+  "pages",
   "usersAndGroups",
   "lists",
   "deleteRecords",
@@ -63,7 +64,7 @@ export type ListTab = (typeof LIST_TABS)[number];
 // as tabs of one section; `&tab=preferences` picks one.
 export const GENERAL_TABS = ["account", "workspace", "preferences", "wealth"] as const;
 export type GeneralTab = (typeof GENERAL_TABS)[number];
-// The tabs anyone but the admin has: no section around them, and the workspace's email on the account tab.
+// The tabs anyone but the admin has, with the workspace's email on the account tab.
 const USER_TABS: GeneralTab[] = ["account", "preferences"];
 
 // The users and the groups, in one section's row of tabs; `&tab=groups` opens the first group.
@@ -232,48 +233,45 @@ export function Settings() {
           </>
         ),
         preferences: (
-          <>
-            <Section>
-              <SettingList>
-                <PreferenceRow label={t("settings.language")}>
-                  <div className={PREFERENCE_WIDTH}>
-                    <SelectField
-                      label={t("settings.language")}
-                      hideLabel
-                      value={language}
-                      onChange={l => l && setLanguage(l as Language)}
-                      options={(Object.keys(languages) as Language[]).map(l => ({ id: l, label: languageNames[l] }))}
-                    />
-                  </div>
-                </PreferenceRow>
-                <PreferenceRow label={t("settings.theme")}>
-                  <ToggleButtonGroup
-                    aria-label={t("settings.theme")}
-                    selectionMode="single"
-                    disallowEmptySelection
-                    size="sm"
-                    className={PREFERENCE_WIDTH}
-                    selectedKeys={[theme]}
-                    onSelectionChange={keys => {
-                      const [picked] = keys;
-                      if (picked !== undefined) setTheme(String(picked) as Theme);
-                    }}
-                  >
-                    <ToggleButton id="light" className="flex-1">
-                      <Sun className="size-4" />
-                      {t("theme.light")}
-                    </ToggleButton>
-                    <ToggleButton id="dark" className="flex-1">
-                      <ToggleButtonGroup.Separator />
-                      <Moon className="size-4" />
-                      {t("theme.dark")}
-                    </ToggleButton>
-                  </ToggleButtonGroup>
-                </PreferenceRow>
-              </SettingList>
-            </Section>
-            {canEdit(user) && <PageSettings />}
-          </>
+          <Section>
+            <SettingList>
+              <PreferenceRow label={t("settings.language")}>
+                <div className={PREFERENCE_WIDTH}>
+                  <SelectField
+                    label={t("settings.language")}
+                    hideLabel
+                    value={language}
+                    onChange={l => l && setLanguage(l as Language)}
+                    options={(Object.keys(languages) as Language[]).map(l => ({ id: l, label: languageNames[l] }))}
+                  />
+                </div>
+              </PreferenceRow>
+              <PreferenceRow label={t("settings.theme")}>
+                <ToggleButtonGroup
+                  aria-label={t("settings.theme")}
+                  selectionMode="single"
+                  disallowEmptySelection
+                  size="sm"
+                  className={PREFERENCE_WIDTH}
+                  selectedKeys={[theme]}
+                  onSelectionChange={keys => {
+                    const [picked] = keys;
+                    if (picked !== undefined) setTheme(String(picked) as Theme);
+                  }}
+                >
+                  <ToggleButton id="light" className="flex-1">
+                    <Sun className="size-4" />
+                    {t("theme.light")}
+                  </ToggleButton>
+                  <ToggleButton id="dark" className="flex-1">
+                    <ToggleButtonGroup.Separator />
+                    <Moon className="size-4" />
+                    {t("theme.dark")}
+                  </ToggleButton>
+                </ToggleButtonGroup>
+              </PreferenceRow>
+            </SettingList>
+          </Section>
         ),
         wealth: <WealthSettings />,
       }}
@@ -323,8 +321,8 @@ export function Settings() {
     </>
   );
 
-  // Anyone but the admin has only that: its tabs, without the sections around them.
-  if (!isAdmin) {
+  // Viewers have only that: its tabs, without the sections around them.
+  if (!canEdit(user)) {
     return (
       <>
         <PageHeader title={t("nav.settings")} />
@@ -357,16 +355,24 @@ export function Settings() {
         <SettingsSection id="general" title={t("settings.general")}>
           {general}
         </SettingsSection>
+        <SettingsSection id="pages" title={t("pageSettings.title")}>
+          <PageSettings />
+        </SettingsSection>
 
-        <SettingsSection id="usersAndGroups" title={t("settings.usersAndGroups")}>
-          <People />
-        </SettingsSection>
-        <SettingsSection id="lists" title={t("settings.lists")}>
-          <Lists />
-        </SettingsSection>
-        <SettingsSection id="deleteRecords" title={t("settings.deleteRecords")}>
-          <DeleteRecords />
-        </SettingsSection>
+        {/* The people, the lists and deleting records are the admin's. */}
+        {isAdmin && (
+          <>
+            <SettingsSection id="usersAndGroups" title={t("settings.usersAndGroups")}>
+              <People />
+            </SettingsSection>
+            <SettingsSection id="lists" title={t("settings.lists")}>
+              <Lists />
+            </SettingsSection>
+            <SettingsSection id="deleteRecords" title={t("settings.deleteRecords")}>
+              <DeleteRecords />
+            </SettingsSection>
+          </>
+        )}
       </Accordion>
       </div>
 

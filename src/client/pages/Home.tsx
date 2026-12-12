@@ -4,7 +4,8 @@ import { Link, useNavigate, type LinkProps } from "@tanstack/react-router";
 import { Card, Skeleton, Tabs } from "@heroui/react";
 import { ChartAreaStacked, ChartLine, ChevronRight, Receipt, Sack, Vault } from "@gravity-ui/icons";
 import { none, queries } from "@client/queries";
-import { useI18n } from "@client/context/i18n";
+import { useI18n, type TranslationKey } from "@client/context/i18n";
+import { useShownPages, type PageId } from "@client/context/pageLayout";
 import { useCurrentUser } from "@client/context/auth";
 import { useExpenses } from "@client/context/expenses";
 import { useDeposit } from "@client/context/deposit";
@@ -23,13 +24,33 @@ import { forGroups } from "@shared/interest";
 import { signedAmount } from "@shared/transactions";
 import type { Group, WealthPart } from "@arthurzakharov/family-budget-be-client";
 
+// The panels below the summary, one per part of the wealth; the budget has none.
+const panels: Partial<
+  Record<
+    PageId,
+    {
+      title: TranslationKey;
+      icon: ComponentType<SVGProps<SVGSVGElement>>;
+      to: NonNullable<LinkProps["to"]>;
+      state: (groupId: string) => ReactNode;
+    }
+  >
+> = {
+  crypto: { title: "nav.crypto", icon: ChartLine, to: "/crypto", state: groupId => <CryptoState groupId={groupId} /> },
+  deposit: { title: "nav.deposit", icon: Vault, to: "/deposit", state: groupId => <DepositState groupId={groupId} /> },
+  etf: { title: "nav.etf", icon: ChartAreaStacked, to: "/etf", state: groupId => <EtfState groupId={groupId} /> },
+  moneyFlow: { title: "nav.moneyFlow", icon: Receipt, to: "/money-flow", state: () => <MoneyFlowState /> },
+};
+
 // The home screen: a summary with the household's total wealth on top, then one panel per part of
-// it (money flow, the deposit, ETFs, crypto) with its current state. Each panel has a tab per group
-// the user sees and opens its page when clicked.
+// it (crypto, the deposit, ETFs, money flow) with its current state, in the user's page order and
+// without the pages they hid. Each panel has a tab per group the user sees and opens its page when
+// clicked.
 export function Home() {
   const { t } = useI18n();
   const me = useCurrentUser();
   const groups = visibleGroups(me, useQuery(queries.groups).data ?? none);
+  const pages = useShownPages();
   return (
     <>
       <PageHeader title={t("nav.home")} />
@@ -40,26 +61,18 @@ export function Home() {
           </GroupTabs>
         </Panel>
         <div className="grid gap-4 lg:grid-cols-2">
-          <Panel title={t("nav.moneyFlow")} icon={Receipt} to="/money-flow">
-            <GroupTabs groups={groups} label={t("nav.moneyFlow")}>
-              {() => <MoneyFlowState />}
-            </GroupTabs>
-          </Panel>
-          <Panel title={t("nav.deposit")} icon={Vault} to="/deposit">
-            <GroupTabs groups={groups} label={t("nav.deposit")}>
-              {groupId => <DepositState groupId={groupId} />}
-            </GroupTabs>
-          </Panel>
-          <Panel title={t("nav.etf")} icon={ChartAreaStacked} to="/etf">
-            <GroupTabs groups={groups} label={t("nav.etf")}>
-              {groupId => <EtfState groupId={groupId} />}
-            </GroupTabs>
-          </Panel>
-          <Panel title={t("nav.crypto")} icon={ChartLine} to="/crypto">
-            <GroupTabs groups={groups} label={t("nav.crypto")}>
-              {groupId => <CryptoState groupId={groupId} />}
-            </GroupTabs>
-          </Panel>
+          {pages.map(page => {
+            const panel = panels[page];
+            return (
+              panel && (
+                <Panel key={page} title={t(panel.title)} icon={panel.icon} to={panel.to}>
+                  <GroupTabs groups={groups} label={t(panel.title)}>
+                    {panel.state}
+                  </GroupTabs>
+                </Panel>
+              )
+            );
+          })}
         </div>
       </div>
     </>

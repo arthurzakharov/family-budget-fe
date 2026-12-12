@@ -14,7 +14,7 @@ import { formatCents } from "@client/utils/format";
 import { useMoney } from "@client/context/currency";
 import { notify } from "@client/utils/notify";
 import { CheckboxField, Field, Message, Money, PageHeader, SelectField, Stat, StatGrid } from "@client/components/ui";
-import { TitledSection } from "@client/components/PeriodFilter";
+import { OverviewSection, OverviewSections } from "@client/components/OverviewSections";
 import { addMonths, firstDay, goalFor, goalSaved, lastDay, monthBudget, monthOf, monthShares } from "@shared/budget";
 import { isSpread } from "@shared/planned";
 import { canEdit } from "@shared/roles";
@@ -37,6 +37,7 @@ export function Budget() {
   const goals = useQuery(queries.savingsGoals);
   const plans = useQuery(queries.plannedPayments);
   const { convert, formatBaseCents } = useMoney();
+  const shares = monthShares(plans.data ?? none, groupId, month);
 
   const budget = monthBudget({
     month,
@@ -127,32 +128,40 @@ export function Budget() {
             />
           </StatGrid>
 
-          <TitledSection title={t("budget.free")}>
-            <p className="mb-4 text-sm text-muted">
-              {budget.daysLeft > 0 ? t("budget.daysLeft", { days: budget.daysLeft }) : t("budget.monthOver")}
-            </p>
-            {budget.free < 0 && <Message error="budget.overGoal" />}
-            {budget.perDay !== null && (
-              <StatGrid>
-                <Stat
-                  label={t("budget.perDay")}
-                  value={formatBaseCents(budget.perDay)}
-                  tone={budget.perDay < 0 ? "danger" : "accent"}
-                />
-                <Stat
-                  label={t("budget.perWeek")}
-                  value={formatBaseCents(budget.perWeek!)}
-                  tone={budget.perWeek! < 0 ? "danger" : "accent"}
-                />
-              </StatGrid>
+          {/* Free to spend, what is still to pay and what is set aside, laid out as the user likes. */}
+          <OverviewSections page="budget">
+            <OverviewSection id="free" title={t("budget.free")}>
+              <p className="mb-4 text-sm text-muted">
+                {budget.daysLeft > 0 ? t("budget.daysLeft", { days: budget.daysLeft }) : t("budget.monthOver")}
+              </p>
+              {budget.free < 0 && <Message error="budget.overGoal" />}
+              {budget.perDay !== null && (
+                <StatGrid>
+                  <Stat
+                    label={t("budget.perDay")}
+                    value={formatBaseCents(budget.perDay)}
+                    tone={budget.perDay < 0 ? "danger" : "accent"}
+                  />
+                  <Stat
+                    label={t("budget.perWeek")}
+                    value={formatBaseCents(budget.perWeek!)}
+                    tone={budget.perWeek! < 0 ? "danger" : "accent"}
+                  />
+                </StatGrid>
+              )}
+              {canEdit(me) && groupId && (
+                <GoalForm key={`${groupId}-${month}`} groupId={groupId} month={month} goals={goals.data ?? none} />
+              )}
+            </OverviewSection>
+            <OverviewSection id="upcoming" title={t("budget.upcoming")}>
+              <UpcomingList month={month} groupId={groupId} />
+            </OverviewSection>
+            {shares.length > 0 && (
+              <OverviewSection id="setAside" title={t("budget.setAside")}>
+                <SetAsideList shares={shares} />
+              </OverviewSection>
             )}
-            {canEdit(me) && groupId && (
-              <GoalForm key={`${groupId}-${month}`} groupId={groupId} month={month} goals={goals.data ?? none} />
-            )}
-          </TitledSection>
-
-          <UpcomingList month={month} groupId={groupId} />
-          <SetAsideList month={month} groupId={groupId} />
+          </OverviewSections>
         </>
       )}
     </>
@@ -246,7 +255,7 @@ function UpcomingList({ month, groupId }: { month: string; groupId: string }) {
   );
 
   return (
-    <TitledSection title={t("budget.upcoming")}>
+    <>
       {list.length === 0 ? (
         <p className="text-muted">{t("budget.noUpcoming")}</p>
       ) : (
@@ -271,20 +280,17 @@ function UpcomingList({ month, groupId }: { month: string; groupId: string }) {
           ))}
         </ul>
       )}
-    </TitledSection>
+    </>
   );
 }
 
 // The month's parts of the group's payments that repeat less often than monthly (see
 // `monthlyShare`): each with its whole amount, how often it comes and when the next one is due.
-function SetAsideList({ month, groupId }: { month: string; groupId: string }) {
+function SetAsideList({ shares }: { shares: ReturnType<typeof monthShares> }) {
   const { t } = useI18n();
-  const plans = useQuery(queries.plannedPayments);
-  const shares = monthShares(plans.data ?? none, groupId, month);
-  if (shares.length === 0) return null;
 
   return (
-    <TitledSection title={t("budget.setAside")}>
+    <>
       <p className="mb-2 text-sm text-muted">{t("budget.setAsideHint")}</p>
       <ul className="flex flex-col divide-y divide-separator">
         {shares.map(({ plan, date, totalCents, cents }) => (
@@ -311,6 +317,6 @@ function SetAsideList({ month, groupId }: { month: string; groupId: string }) {
           </li>
         ))}
       </ul>
-    </TitledSection>
+    </>
   );
 }

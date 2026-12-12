@@ -6,9 +6,7 @@ import { useCurrentUser } from "@client/context/auth";
 import { useTheme } from "@client/context/theme";
 import { UserAvatar } from "@client/components/UserAvatar";
 import { RatesUpdater } from "@client/context/currency";
-import { useQuery } from "@tanstack/react-query";
-import { queries } from "@client/queries";
-import { canEdit } from "@shared/roles";
+import { useShownPages, type PageId } from "@client/context/pageLayout";
 import logoLight from "@client/assets/logos/familienbudget-light.svg";
 import logoDark from "@client/assets/logos/familienbudget-dark.svg";
 
@@ -16,16 +14,16 @@ type NavItem = {
   to: NonNullable<LinkProps["to"]>;
   label: TranslationKey;
   icon: ComponentType<SVGProps<SVGSVGElement>>;
-  adminOnly?: boolean;
 };
 
-const navItems: NavItem[] = [
-  { to: "/crypto", label: "nav.crypto", icon: ChartLine },
-  { to: "/deposit", label: "nav.deposit", icon: Vault },
-  { to: "/etf", label: "nav.etf", icon: ChartAreaStacked },
-  { to: "/money-flow", label: "nav.moneyFlow", icon: Receipt },
-  { to: "/budget", label: "nav.budget", icon: Wallet },
-];
+// The menu has the pages in the user's order, without those they hid (see `pageLayout`).
+export const navItems: Record<PageId, NavItem> = {
+  crypto: { to: "/crypto", label: "nav.crypto", icon: ChartLine },
+  deposit: { to: "/deposit", label: "nav.deposit", icon: Vault },
+  etf: { to: "/etf", label: "nav.etf", icon: ChartAreaStacked },
+  moneyFlow: { to: "/money-flow", label: "nav.moneyFlow", icon: Receipt },
+  budget: { to: "/budget", label: "nav.budget", icon: Wallet },
+};
 
 const linkClass =
   "flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-3 py-2 md:px-4 text-base font-medium text-muted outline-none transition-colors duration-500 hover:bg-default hover:text-foreground focus-visible:bg-default focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-focus";
@@ -35,8 +33,8 @@ export function Layout() {
   const { t } = useI18n();
   const user = useCurrentUser();
   const { theme } = useTheme();
-  // Fetched on start, so the money pages open with the user's own layout.
-  useQuery({ ...queries.pageLayouts, enabled: canEdit(user) });
+  // Also fetches the user's page layouts on start, so the money pages open with them.
+  const pages = useShownPages();
 
   return (
     <div className="min-h-screen">
@@ -47,8 +45,8 @@ export function Layout() {
           </Link>
 
           <nav className="-mx-1 -my-1 flex min-w-0 flex-1 gap-1 overflow-x-auto px-1 py-1">
-            {navItems
-              .filter(item => !item.adminOnly || user.role === "admin")
+            {pages
+              .map(page => navItems[page])
               .map(({ to, label, icon: Icon }) => (
                 <Link
                   key={to}
