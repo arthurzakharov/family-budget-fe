@@ -46,7 +46,7 @@ export function Overview({ groupIds }: { groupIds: string[] }) {
   // Transfers are neither income nor expense; editors change them here, viewers only look.
   const moved = transfers.filter(tr => groupIds.includes(tr.groupId));
   const transfersSection = (
-    <OverviewSection id="transfers" title={t("transfers.title")}>
+    <OverviewSection id="transfers" title={t("transfers.title")} bare>
       <TransferRecords transfers={moved} />
     </OverviewSection>
   );

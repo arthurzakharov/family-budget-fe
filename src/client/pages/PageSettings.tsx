@@ -16,7 +16,6 @@ const pageNames: Record<PageId, "nav.crypto" | "nav.deposit" | "nav.etf" | "nav.
 
 // How the money pages lay out their foldable sections, a tab per page. The tabs are dragged
 // sideways to reorder the pages (in the menu and on the home page); a hidden page's tab is faded.
-// Not for viewers, who always get the default layout.
 export function PageSettings() {
   const { t } = useI18n();
   const { pages, updatePages } = usePageLayouts();

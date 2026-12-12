@@ -10,7 +10,7 @@ import { useCrypto } from "@client/context/crypto";
 import { closedDialog, FormModal, type RecordDialog } from "@client/components/form";
 import { CryptoTransactionForm } from "@client/components/crypto/CryptoTransactionForm";
 import { CryptoTransactionTable } from "@client/components/crypto/CryptoTransactionTable";
-import { Message, PanelActions } from "@client/components/ui";
+import { Message, PanelActions, Section } from "@client/components/ui";
 import { useConfirmDelete } from "@client/components/ConfirmDelete";
 import { LinkTradeForm, TradeMatches } from "@client/components/crypto/TradeLinks";
 import type { CryptoTransaction, SavingsTransaction } from "@arthurzakharov/family-budget-be-client";
@@ -71,17 +71,19 @@ export function TradeRecords({ transactions, transfers }: Props) {
           {t("common.add")}
         </Button>
       </PanelActions>
-      <Message error={errorCode(remove.error)} />
-      <CryptoTransactionTable
-        transactions={transactions}
-        members={members}
-        transfers={transfers}
-        onLink={setLinking}
-        onEdit={open}
-        onDelete={onDelete}
-        isDeleting={deleting.isPending}
-        editingId={dialog.open ? dialog.record?.id : undefined}
-      />
+      <Section>
+        <Message error={errorCode(remove.error)} />
+        <CryptoTransactionTable
+          transactions={transactions}
+          members={members}
+          transfers={transfers}
+          onLink={setLinking}
+          onEdit={open}
+          onDelete={onDelete}
+          isDeleting={deleting.isPending}
+          editingId={dialog.open ? dialog.record?.id : undefined}
+        />
+      </Section>
 
       <FormModal
         isOpen={dialog.open}

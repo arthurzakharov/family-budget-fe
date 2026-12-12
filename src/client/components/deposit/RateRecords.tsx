@@ -7,7 +7,7 @@ import { useDeposit } from "@client/context/deposit";
 import { closedDialog, FormModal, type RecordDialog } from "@client/components/form";
 import { RateForm } from "@client/components/deposit/RateForm";
 import { RateTable } from "@client/components/deposit/RateTable";
-import { PanelActions } from "@client/components/ui";
+import { PanelActions, Section } from "@client/components/ui";
 import type { DepositRate } from "@arthurzakharov/family-budget-be-client";
 
 // The deposit's rates with adding and editing, inside an overview's foldable section (which has
@@ -34,12 +34,14 @@ export function RateRecords() {
           {t("common.add")}
         </Button>
       </PanelActions>
-      <RateTable
-        rates={rates}
-        members={members}
-        onEdit={open}
-        editingId={dialog.open ? dialog.record?.id : undefined}
-      />
+      <Section>
+        <RateTable
+          rates={rates}
+          members={members}
+          onEdit={open}
+          editingId={dialog.open ? dialog.record?.id : undefined}
+        />
+      </Section>
 
       <FormModal
         isOpen={dialog.open}

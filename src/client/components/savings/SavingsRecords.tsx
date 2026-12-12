@@ -12,7 +12,7 @@ import { notify } from "@client/utils/notify";
 import { FormModal } from "@client/components/form";
 import { dialogIcon, formKey, TransactionForm, type SideValue } from "@client/components/expenses/TransactionForm";
 import { everyday } from "@client/components/expenses/fields";
-import { Message, PanelActions, SetupNeeded } from "@client/components/ui";
+import { Message, PanelActions, Section, SetupNeeded } from "@client/components/ui";
 import { useConfirmDelete } from "@client/components/ConfirmDelete";
 import { TransactionTable, type Totals } from "@client/components/deposit/TransactionTable";
 import type { SavingsTransaction, Transaction } from "@arthurzakharov/family-budget-be-client";
@@ -131,24 +131,26 @@ export function SavingsRecords({
           {t("savings.putIn")}
         </Button>
       </PanelActions>
-      <Message error={errorCode(remove.error ?? transactionsError)} />
-      <TransactionTable
-        transactions={transactions}
-        format={format}
-        label={title}
-        emptyText={emptyText}
-        members={members}
-        onSplit={onSplit}
-        renderDetails={renderDetails}
-        splitTone={splitTone}
-        totals={totals}
-        onEdit={onEdit}
-        onDelete={onDelete}
-        isDeleting={deleting.isPending}
-        editingId={
-          dialog.open && dialog.record ? transactions.find(tx => tx.transferId === dialog.record?.id)?.id : undefined
-        }
-      />
+      <Section>
+        <Message error={errorCode(remove.error ?? transactionsError)} />
+        <TransactionTable
+          transactions={transactions}
+          format={format}
+          label={title}
+          emptyText={emptyText}
+          members={members}
+          onSplit={onSplit}
+          renderDetails={renderDetails}
+          splitTone={splitTone}
+          totals={totals}
+          onEdit={onEdit}
+          onDelete={onDelete}
+          isDeleting={deleting.isPending}
+          editingId={
+            dialog.open && dialog.record ? transactions.find(tx => tx.transferId === dialog.record?.id)?.id : undefined
+          }
+        />
+      </Section>
 
       <FormModal
         isOpen={dialog.open}

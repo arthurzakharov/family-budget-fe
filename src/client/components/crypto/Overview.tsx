@@ -41,7 +41,7 @@ export function Overview({ groupIds }: Props) {
   const editor = canEdit(useCurrentUser());
 
   const transactionsSection = (
-    <OverviewSection id="transactions" title={t("transactions.title")}>
+    <OverviewSection id="transactions" title={t("transactions.title")} bare={editor}>
       {editor ? (
         <TradeRecords transactions={shown} transfers={moved} />
       ) : (
@@ -52,7 +52,7 @@ export function Overview({ groupIds }: Props) {
 
   // Money moved to and from the exchange: transfers to and from accounts' crypto purpose.
   const exchangeSection = (
-    <OverviewSection id="exchange" title={t("crypto.exchange")}>
+    <OverviewSection id="exchange" title={t("crypto.exchange")} bare={editor}>
       {editor ? (
         <SavingsRecords
           purpose="crypto"

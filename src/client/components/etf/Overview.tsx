@@ -38,7 +38,7 @@ export function Overview({ groupIds }: { groupIds: string[] }) {
   // Money put into and taken out of ETFs: transfers to and from accounts' ETF purpose, so they
   // show under Money flow's transfers too. Editors can split each among the funds the admin lists.
   const transactionsSection = (
-    <OverviewSection id="transactions" title={t("transactions.title")}>
+    <OverviewSection id="transactions" title={t("transactions.title")} bare={editor}>
       {editor ? (
         <EditableTransactions transactions={shown} />
       ) : (

@@ -16,7 +16,7 @@ import { tradeMoney } from "@client/components/crypto/TradeLinks";
 import { closedDialog, FormModal, type RecordDialog } from "@client/components/form";
 import { dialogIcon, formKey, TransactionForm } from "@client/components/expenses/TransactionForm";
 import { RecordTable, recordColumns } from "@client/components/RecordTable";
-import { editingRow, matchesName, Message, Money, NameSearch, PanelActions, PendingChip, RowActions } from "@client/components/ui";
+import { editingRow, matchesName, Message, Money, NameSearch, PanelActions, PendingChip, RowActions, Section } from "@client/components/ui";
 import { ALL, FilterBar, SearchPicker, toDate, usePeriodFilter } from "@client/components/PeriodFilter";
 import { useAccountsNeeded } from "@client/components/expenses/AccountsNeeded";
 import { AccountIcon, SideName } from "@client/components/AccountIcon";
@@ -234,35 +234,38 @@ export function TransferRecords({ transfers: all }: { transfers: Transfer[] }) {
   return (
     <>
       {editor && notice}
-      <PanelActions>
-        <NameSearch value={filter.search} onChange={filter.setSearch} />
-        {editor && (
+      {editor && (
+        <PanelActions>
           <Button isDisabled={missing} onPress={() => open(null)}>
             <Plus className="size-4" />
             {t("common.add")}
           </Button>
-        )}
-      </PanelActions>
-      <FilterBar period={filter.period} isFiltered={filter.isFiltered} onReset={filter.reset}>
-        <SideFilter label={t("transfers.from")} allLabel={t("transfers.allFrom")} value={filter.from} onChange={filter.setFrom} />
-        <SideFilter label={t("transfers.to")} allLabel={t("transfers.allTo")} value={filter.to} onChange={filter.setTo} />
-      </FilterBar>
-      <Message error={errorCode(remove.error ?? transactionsError)} />
-      {/* Other filters start on the first page with every row closed. */}
-      <RecordTable
-        key={`${range.from}:${range.to}:${filter.from}:${filter.to}:${filter.search.trim()}`}
-        label={t("transfers.title")}
-        emptyText={
-          filter.search.trim()
-            ? t("common.noMatches", { query: filter.search.trim() })
-            : t(all.length > 0 ? "transfers.emptyPeriod" : "transfers.empty")
-        }
-        data={filter.records}
-        columns={columns}
-        getRowId={tr => tr.id}
-        rowClassName={tr => editingRow(dialog.open && tr.id === dialog.record?.id)}
-        renderDetails={details}
-      />
+        </PanelActions>
+      )}
+      {/* The card has only what filters it: the search and the filter bar. */}
+      <Section>
+        <FilterBar period={filter.period} isFiltered={filter.isFiltered} onReset={filter.reset}>
+          <NameSearch value={filter.search} onChange={filter.setSearch} />
+          <SideFilter label={t("transfers.from")} allLabel={t("transfers.allFrom")} value={filter.from} onChange={filter.setFrom} />
+          <SideFilter label={t("transfers.to")} allLabel={t("transfers.allTo")} value={filter.to} onChange={filter.setTo} />
+        </FilterBar>
+        <Message error={errorCode(remove.error ?? transactionsError)} />
+        {/* Other filters start on the first page with every row closed. */}
+        <RecordTable
+          key={`${range.from}:${range.to}:${filter.from}:${filter.to}:${filter.search.trim()}`}
+          label={t("transfers.title")}
+          emptyText={
+            filter.search.trim()
+              ? t("common.noMatches", { query: filter.search.trim() })
+              : t(all.length > 0 ? "transfers.emptyPeriod" : "transfers.empty")
+          }
+          data={filter.records}
+          columns={columns}
+          getRowId={tr => tr.id}
+          rowClassName={tr => editingRow(dialog.open && tr.id === dialog.record?.id)}
+          renderDetails={details}
+        />
+      </Section>
 
       <FormModal
         isOpen={dialog.open}

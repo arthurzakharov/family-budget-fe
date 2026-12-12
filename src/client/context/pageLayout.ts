@@ -1,14 +1,12 @@
 // How each money page lays out its foldable sections (their order, which ones are hidden, whether
 // several can be open at once, and whether the first one starts open), and the pages' own order
 // and which of them are hidden. Kept on the server per user, so it follows them to every device.
-// Viewers can't change it and get the defaults.
+// Anyone can change theirs, viewers too.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, errorCode, request } from "@client/api";
 import { queries } from "@client/queries";
 import { notify } from "@client/utils/notify";
-import { useCurrentUser } from "@client/context/auth";
 import { useI18n, type TranslationKey } from "@client/context/i18n";
-import { canEdit } from "@shared/roles";
 import type { LayoutPage, PageLayout as SavedLayout, PageLayouts } from "@arthurzakharov/family-budget-be-client";
 
 // Each page's sections, in their default order, with their titles. A page shows only those that
@@ -107,19 +105,18 @@ function useSaveLayouts() {
   });
 }
 
-// The current user's layouts (none for viewers, who don't fetch them), whether they have arrived,
+// The current user's layouts, whether they have arrived,
 // and a way to change one page's or put it back to the defaults.
 export function usePageLayouts() {
-  const editor = canEdit(useCurrentUser());
   const qc = useQueryClient();
-  const query = useQuery({ ...queries.pageLayouts, enabled: editor });
+  const query = useQuery(queries.pageLayouts);
   const save = useSaveLayouts();
   const layouts: PageLayouts = query.data ?? {};
   // The latest layouts, including changes still on their way to the server
   const current = () => qc.getQueryData<PageLayouts>(queries.pageLayouts.queryKey) ?? {};
   return {
-    // Viewers have nothing to wait for; a failed fetch leaves the defaults.
-    isReady: !editor || query.isFetched,
+    // A failed fetch leaves the defaults.
+    isReady: query.isFetched,
     layoutOf: (page: PageId) => complete(page, layouts[page]),
     update: (page: PageId, change: Partial<PageLayout>) =>
       save.mutate({
@@ -140,21 +137,17 @@ export function usePageLayouts() {
 // Whether the user hid the page (left out of the menu and the home page, and not reachable).
 export const isPageHidden = (layouts: PageLayouts, page: PageId) => completePages(layouts.pages).hidden.includes(page);
 
-// The pages in the current user's order, without those they hid (viewers get them all, in the
-// default order).
+// The pages in the current user's order, without those they hid.
 export function useShownPages(): PageId[] {
-  const editor = canEdit(useCurrentUser());
   const { pages } = usePageLayouts();
-  return editor ? pages.order.filter(page => !pages.hidden.includes(page)) : PAGES;
+  return pages.order.filter(page => !pages.hidden.includes(page));
 }
 
-// One page's layout as it applies to the current user (viewers always get the defaults), and
-// whether the user's own has arrived.
+// One page's layout as the current user set it, and whether theirs has arrived.
 export function usePageLayout(page: PageId): {
   layout: PageLayout;
   isReady: boolean;
 } {
-  const editor = canEdit(useCurrentUser());
   const { layoutOf, isReady } = usePageLayouts();
-  return { layout: editor ? layoutOf(page) : defaultLayout(page), isReady };
+  return { layout: layoutOf(page), isReady };
 }

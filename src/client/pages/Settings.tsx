@@ -32,7 +32,6 @@ import { Coins } from "@client/pages/crypto/Coins";
 import { DeleteRecords } from "@client/pages/DeleteRecords";
 import { WealthSettings } from "@client/pages/WealthSettings";
 import { PageSettings } from "@client/pages/PageSettings";
-import { canEdit } from "@shared/roles";
 import { useTheme, type Theme } from "@client/context/theme";
 import { UserAvatar, useAvatarPicker } from "@client/components/UserAvatar";
 import { SwitchUser } from "@client/components/SwitchUser";
@@ -320,17 +319,6 @@ export function Settings() {
     </FormModal>
     </>
   );
-
-  // Viewers have only that: its tabs, without the sections around them.
-  if (!canEdit(user)) {
-    return (
-      <>
-        <PageHeader title={t("nav.settings")} />
-        {general}
-        {dialogs}
-      </>
-    );
-  }
 
   return (
     <>

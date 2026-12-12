@@ -37,16 +37,17 @@ export function Overview({ groupIds, showRates = false }: Props) {
 
   const editor = canEdit(useCurrentUser());
 
-  // The deposit's rates, on General only. Editors change them there.
+  // The deposit's rates, on General only. Editors change them there: their buttons sit above the
+  // card, as everywhere (the editable parts bring their own card).
   const ratesSection = showRates && (
-    <OverviewSection id="rates" title={t("rates.title")}>
+    <OverviewSection id="rates" title={t("rates.title")} bare={editor}>
       {editor ? <RateRecords /> : <RateTable rates={rates} members={members} />}
     </OverviewSection>
   );
 
   // Transactions are transfers to and from accounts' deposit, so they show under Money flow's transfers too.
   const transactionsSection = (
-    <OverviewSection id="transactions" title={t("transactions.title")}>
+    <OverviewSection id="transactions" title={t("transactions.title")} bare={editor}>
       {editor ? (
         <SavingsRecords
           purpose="deposit"
