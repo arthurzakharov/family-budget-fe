@@ -195,8 +195,7 @@ test("free money is planned income less planned payments, other spending and the
   // 3000 - 900 - 200 - 500 - 500 = 900 € over the 17 days from the 15th to the 31st
   expect(budget).toEqual({
     plannedIncome: 300000,
-    plannedExpenses: 90000,
-    plannedTransfers: 20000,
+    plannedExpenses: 110000,
     otherSpent: 50000,
     stillToPay: 20000,
     goal: 50000,
@@ -270,10 +269,10 @@ test("a spread payment counts its part every month, and its payment not again", 
     plannedExpenses: 12000,
     otherSpent: 0,
   });
-  // A spread transfer sets its part aside as a planned transfer.
+  // A spread transfer sets its part aside as a planned expense.
   const saving = [{ ...swimming, kind: "transfer" as const, categoryId: null }];
   expect(monthBudget({ ...base, plans: saving, month: "2026-12", entries: [] })).toMatchObject({
-    plannedTransfers: 2000,
+    plannedExpenses: 2000,
   });
   // The month's own goal marked as saved.
   const goals = [{ groupId: "g1", month: "2026-12", amountCents: 100000, saved: true }];

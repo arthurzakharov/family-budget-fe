@@ -99,13 +99,10 @@ export function Budget() {
       ) : (
         <>
           <Message error={errorCode(upcoming.error ?? goals.error ?? plans.error)} />
-          {/* What the month plans, then where it stands today. */}
+          {/* What the month plans (planned transfers count as expenses), then where it stands today. */}
           <StatGrid>
             <Stat label={t("budget.plannedIncome")} value={formatBaseCents(budget.plannedIncome)} tone="success" />
             <Stat label={t("budget.plannedExpenses")} value={formatBaseCents(budget.plannedExpenses)} tone="danger" />
-            <Stat label={t("budget.plannedTransfers")} value={formatBaseCents(budget.plannedTransfers)} />
-          </StatGrid>
-          <StatGrid four>
             <Stat label={t("budget.otherSpent")} value={formatBaseCents(budget.otherSpent)} tone="danger" />
             <Stat label={t("budget.stillToPay")} value={formatBaseCents(budget.stillToPay)} tone="danger" />
             <Stat

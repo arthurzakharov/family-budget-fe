@@ -41,10 +41,11 @@ export const goalSaved = (goals: SavingsGoal[], groupId: string, month: string) 
 // All in cents.
 export type MonthBudget = {
   // What the group's planned payments bring and take this month, each as the month counts it (see
-  // `monthAmount`): spread ones their part, others whole in the months they are due, paid or not
+  // `monthAmount`): spread ones their part, others whole in the months they are due, paid or not.
+  // Planned transfers (e.g. to savings) count as expenses: for the budget they are money to hand
+  // over this month all the same.
   plannedIncome: number;
   plannedExpenses: number;
-  plannedTransfers: number;
   // Expenses of the month no planned payment covers
   otherSpent: number;
   // Planned expenses and transfers of the month not paid yet: those due this month that no
@@ -53,8 +54,8 @@ export type MonthBudget = {
   goal: number;
   // The goal is already moved to savings
   saved: boolean;
-  // What is left to spend freely: planned income less planned expenses and transfers, other
-  // spending and the goal
+  // What is left to spend freely: planned income less planned expenses, other spending and the
+  // goal
   free: number;
   // Days the free money has to last: from today to the month's end (all of a future month,
   // none of a past one)
@@ -140,8 +141,7 @@ export function monthBudget({
 
   return {
     plannedIncome: planned.income,
-    plannedExpenses: planned.expense,
-    plannedTransfers: planned.transfer,
+    plannedExpenses: planned.expense + planned.transfer,
     otherSpent,
     stillToPay,
     goal,
