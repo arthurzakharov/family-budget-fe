@@ -137,6 +137,9 @@ export function usePageLayouts() {
   };
 }
 
+// Whether the user hid the page (left out of the menu and the home page, and not reachable).
+export const isPageHidden = (layouts: PageLayouts, page: PageId) => completePages(layouts.pages).hidden.includes(page);
+
 // The pages in the current user's order, without those they hid (viewers get them all, in the
 // default order).
 export function useShownPages(): PageId[] {

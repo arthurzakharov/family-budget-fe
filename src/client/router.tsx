@@ -15,6 +15,8 @@ import { EtfGroupTab } from "@client/pages/etf/GroupTab";
 import { General } from "@client/pages/deposit/General";
 import { GroupTab } from "@client/pages/deposit/GroupTab";
 import { canOpenGroupTab } from "@client/utils/access";
+import { isPageHidden, type PageId } from "@client/context/pageLayout";
+import { canEdit } from "@shared/roles";
 import { queries, queryClient } from "@client/queries";
 import {
   SETTINGS_TABS,
@@ -67,12 +69,48 @@ const protectedRoute = createRoute({
   component: Layout,
 });
 
+// A money page the user hid can't be opened either: home instead, as for paths that don't exist.
+// Viewers can't hide pages.
+const pageGuard =
+  (page: PageId) =>
+  async ({ context }: { context: RouterContext }) => {
+    if (context.auth.stage !== "user" || !canEdit(context.auth.user)) return;
+    // The cached layouts when there are some, so opening a page needs no request.
+    const layouts = await queryClient.ensureQueryData(queries.pageLayouts).catch(() => ({}));
+    if (isPageHidden(layouts, page)) throw redirect({ to: "/" });
+  };
+
 const homeRoute = createRoute({ getParentRoute: () => protectedRoute, path: "/", component: Home });
-const cryptoRoute = createRoute({ getParentRoute: () => protectedRoute, path: "/crypto", component: Crypto });
-const moneyFlowRoute = createRoute({ getParentRoute: () => protectedRoute, path: "/money-flow", component: MoneyFlow });
-const depositRoute = createRoute({ getParentRoute: () => protectedRoute, path: "/deposit", component: Deposit });
-const etfRoute = createRoute({ getParentRoute: () => protectedRoute, path: "/etf", component: Etf });
-const budgetRoute = createRoute({ getParentRoute: () => protectedRoute, path: "/budget", component: Budget });
+const cryptoRoute = createRoute({
+  getParentRoute: () => protectedRoute,
+  path: "/crypto",
+  beforeLoad: pageGuard("crypto"),
+  component: Crypto,
+});
+const moneyFlowRoute = createRoute({
+  getParentRoute: () => protectedRoute,
+  path: "/money-flow",
+  beforeLoad: pageGuard("moneyFlow"),
+  component: MoneyFlow,
+});
+const depositRoute = createRoute({
+  getParentRoute: () => protectedRoute,
+  path: "/deposit",
+  beforeLoad: pageGuard("deposit"),
+  component: Deposit,
+});
+const etfRoute = createRoute({
+  getParentRoute: () => protectedRoute,
+  path: "/etf",
+  beforeLoad: pageGuard("etf"),
+  component: Etf,
+});
+const budgetRoute = createRoute({
+  getParentRoute: () => protectedRoute,
+  path: "/budget",
+  beforeLoad: pageGuard("budget"),
+  component: Budget,
+});
 
 // A group's tab: only for the admin, and only for groups that exist; otherwise home.
 async function groupTabGuard({ context, params }: { context: RouterContext; params: { groupId: string } }) {
