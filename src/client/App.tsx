@@ -16,8 +16,9 @@ export function App() {
   return (
     <>
       <RouterProvider router={router} context={{ auth: status }} />
-      {/* Toasts confirming changes (see utils/notify.ts) show in the top left corner. */}
-      <Toast.Provider placement="top start" />
+      {/* Toasts confirming changes (see utils/notify.ts) show in the top left corner, half as wide
+          as HeroUI's default (460px), and no wider (see index.css). */}
+      <Toast.Provider placement="top start" width={230} />
     </>
   );
 }

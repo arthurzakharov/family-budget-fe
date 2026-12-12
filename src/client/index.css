@@ -32,3 +32,13 @@ html.theme-switching *::after {
   --ts-chart-tooltip-border-radius: 0.75rem;
   --ts-chart-tooltip-shadow: var(--overlay-shadow);
 }
+
+/* Toasts (see App.tsx): HeroUI takes their width as a minimum and lets long text widen them;
+   they stay that wide, and long text wraps instead. */
+.toast-region {
+  max-width: min(var(--toast-width), calc(100vw - 2rem));
+}
+.toast-region .toast {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
