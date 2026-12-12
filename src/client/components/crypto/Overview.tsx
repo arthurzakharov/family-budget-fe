@@ -6,10 +6,10 @@ import { useI18n } from "@client/context/i18n";
 import { NoRecords } from "@client/components/NoRecords";
 import { useCrypto, useUpdatePrices } from "@client/context/crypto";
 import { HoldingsTable } from "@client/components/crypto/HoldingsTable";
-import { PricesError, PricesUpdater } from "@client/components/crypto/PricesUpdater";
+import { PricesCard, PricesError } from "@client/components/crypto/PricesUpdater";
 import { GroupHoldingsTable } from "@client/components/crypto/GroupHoldingsTable";
 import { CryptoTransactionTable } from "@client/components/crypto/CryptoTransactionTable";
-import { CurrencyNote, PanelActions, Stat, StatGrid } from "@client/components/ui";
+import { CurrencyNote, Stat, StatGrid } from "@client/components/ui";
 import { TransactionTable } from "@client/components/deposit/TransactionTable";
 import { useMoney } from "@client/context/currency";
 import { summarizeCrypto } from "@shared/crypto";
@@ -95,8 +95,9 @@ export function Overview({ groupIds }: Props) {
   return (
     <>
       {base && shown.some(tx => tx.currency !== base) && <CurrencyNote base={base} unconverted={summary.unconverted} />}
-      {/* The totals stay in sight above the foldable sections. */}
-      <StatGrid>
+      {/* The totals stay in sight above the foldable sections, with the prices they are worked out from. */}
+      <PricesError update={updatePrices} />
+      <StatGrid four>
         <Stat label={t("crypto.added")} value={formatBase(summary.added)} />
         <Stat label={t("crypto.value")} value={formatBase(summary.value)} tone="accent" />
         <Stat
@@ -104,6 +105,7 @@ export function Overview({ groupIds }: Props) {
           value={formatBase(gain)}
           tone={gain < 0 ? "danger" : gain > 0 ? "success" : undefined}
         />
+        <PricesCard update={updatePrices} pricesFetchedAt={pricesFetchedAt} />
       </StatGrid>
 
       <OverviewSections page="crypto">
@@ -112,10 +114,6 @@ export function Overview({ groupIds }: Props) {
         </OverviewSection>
 
         <OverviewSection id="holdings" title={t("crypto.holdings")}>
-          <PanelActions>
-            <PricesUpdater update={updatePrices} pricesFetchedAt={pricesFetchedAt} />
-          </PanelActions>
-          <PricesError update={updatePrices} />
           <HoldingsTable summary={summary} prices={prices} />
         </OverviewSection>
 

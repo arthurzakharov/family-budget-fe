@@ -3,7 +3,8 @@ import { ChartAreaStacked, ChartPie } from "@gravity-ui/icons";
 import { OverviewSection, OverviewSections } from "@client/components/OverviewSections";
 import { Statistics } from "@client/components/etf/Statistics";
 import { useI18n } from "@client/context/i18n";
-import { useEtf } from "@client/context/etf";
+import { useEtf, useUpdateEtfPrices } from "@client/context/etf";
+import { PricesCard, PricesError } from "@client/components/crypto/PricesUpdater";
 import { NoRecords } from "@client/components/NoRecords";
 import { AccountIcon } from "@client/components/AccountIcon";
 import { TransactionTable } from "@client/components/deposit/TransactionTable";
@@ -26,7 +27,13 @@ const byGroup = (tx: SavingsTransaction) => tx.groupId;
 // right in the transactions table; viewers only look.
 export function Overview({ groupIds }: { groupIds: string[] }) {
   const { t } = useI18n();
-  const { groups, members, accounts, transactions, allocations, isLoading, formatEtf } = useEtf();
+  const { groups, members, accounts, transactions, funds, allocations, isLoading, formatEtf } = useEtf();
+  const updatePrices = useUpdateEtfPrices();
+  // The latest price any fund has; prices are fetched for all funds at once.
+  const pricesFetchedAt = funds.reduce<string | null>(
+    (latest, f) => (f.priceFetchedAt && (!latest || f.priceFetchedAt > latest) ? f.priceFetchedAt : latest),
+    null,
+  );
   const details = useSplitDetails();
   // The pages pass a new list on every render; its content is what counts.
   const groupKey = groupIds.join(",");
@@ -81,10 +88,13 @@ export function Overview({ groupIds }: { groupIds: string[] }) {
 
   return (
     <>
-      <StatGrid>
+      <PricesError update={updatePrices} />
+      {/* The funds' prices can be updated from beside the totals, once the admin lists funds. */}
+      <StatGrid four={funds.length > 0}>
         <Stat label={t("etf.invested")} value={formatEtf(invested)} tone="accent" />
         <Stat label={t("etf.investedThisYear", { year: thisYear })} value={formatEtf(investedThisYear)} />
         <Stat label={t("etf.transfers")} value={shown.length} />
+        {funds.length > 0 && <PricesCard update={updatePrices} pricesFetchedAt={pricesFetchedAt} />}
       </StatGrid>
 
       <OverviewSections page="etf">
